@@ -76,6 +76,24 @@
 </th>
 {% endmacro %}
 
+{% macro news_items(items) %}
+{% for a in items %}
+<li class="news-item"{% if a.hidden %} data-headline="hidden"{% endif %}>
+  <span class="news-time"><bdi dir="ltr" class="num">{{ a.time }}</bdi></span>
+  <span class="news-body">
+    {% if a.url %}
+    <a class="news-title" href="{{ a.url }}" target="_blank" rel="noopener noreferrer nofollow">{% if a.hidden %}הכותרת לא מוצגת ↗{% else %}<bdi dir="ltr" lang="en">{{ a.headline }} ↗</bdi>{% endif %}</a>
+    {% elif a.hidden %}
+    <span class="news-title status">הכותרת לא מוצגת</span>
+    {% else %}
+    <span class="news-title"><bdi dir="ltr" lang="en">{{ a.headline }}</bdi></span>
+    {% endif %}
+    <span class="news-meta">{% if a.source %}מקור: <bdi dir="ltr">{{ a.source }}</bdi>{% endif %}{% if a.source and a.host %} · {% endif %}{% if a.host %}הקישור מוביל אל <bdi dir="ltr" class="tag">{{ a.host }}</bdi>{% endif %}</span>
+  </span>
+</li>
+{% endfor %}
+{% endmacro %}
+
 {% block content %}
 <section class="panel summary-head">
   <div class="summary-title">
@@ -326,6 +344,40 @@
     </div>
 
     <div class="alert alert-notice val-warning" role="note"><p><strong>זולה לא אומר ראויה להשקעה.</strong> המכפיל מתאר מה השוק משלם על כל דולר רווח, לא את איכות החברה ולא את הסיכון שלה.</p></div>
+  </div>
+</section>
+
+<section class="panel news" id="news" data-status="{{ w.status }}">
+  <div class="panel-head">
+    <h2>חדשות</h2>
+    {% if w.period %}
+    <p class="legend">כתבות על החברה מ-<bdi dir="ltr" class="num">{{ w.period.start }}</bdi> עד <bdi dir="ltr" class="num">{{ w.period.end }}</bdi>: שלושת החודשים האחרונים של הדוח, עד יום ההגשה.</p>
+    {% endif %}
+  </div>
+  <div class="news-wrap">
+    {% if w.status == 'ok' %}
+    <p class="val-sub news-count">
+      {% if w.received > w.shown %}מוצגות <bdi dir="ltr" class="num">{{ w.shown }}</bdi> האחרונות מתוך <bdi dir="ltr" class="num">{{ w.received }}</bdi> כתבות{% else %}<bdi dir="ltr" class="num">{{ w.received }}</bdi> כתבות{% endif %}
+      שפורסמו בין <bdi dir="ltr" class="num">{{ w.first }}</bdi> ל-<bdi dir="ltr" class="num">{{ w.last }}</bdi>, מהחדשה לישנה.
+      מקור: {{ w.provider }}{% if w.fetched_at %}, נכון ל-<bdi dir="ltr" class="num">{{ w.fetched_at }}</bdi>{% endif %}. השעות לפי שעון ישראל.
+    </p>
+    <ul class="news-list">
+      {{ news_items(w.top) }}
+    </ul>
+    {% if w.more %}
+    <details class="points news-more">
+      <summary>עוד <bdi dir="ltr" class="num">{{ w.more|length }}</bdi> כתבות</summary>
+      <ul class="news-list">
+        {{ news_items(w.more) }}
+      </ul>
+    </details>
+    {% endif %}
+    {% if w.any_hidden %}
+    <p class="news-note">כותרת שקוראת לפעולה במניה לא מוצגת. הקישור לכתבה נשאר.</p>
+    {% endif %}
+    {% else %}
+    <p class="status">{{ w.status_he }}</p>
+    {% endif %}
   </div>
 </section>
 {% endblock %}

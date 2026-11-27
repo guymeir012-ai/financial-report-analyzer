@@ -588,3 +588,46 @@ def build_niv_view(result: dict[str, Any] | None) -> dict[str, Any]:
         "highlights": [{"text_he": h["text_he"], "direction": h["direction"], "basis": h["basis"]}
                        for h in result["highlights"]],
     }
+
+
+# ---- news: the provider's articles for the period of the report, as they are ----
+
+NEWS_OPEN_COUNT = 20
+
+
+def _news_article(article: dict[str, Any]) -> dict[str, Any]:
+    hidden = bool(article.get("headline_hidden")) or not article.get("headline")
+    return {
+        "headline": None if hidden else article["headline"], "hidden": hidden,
+        "source": article.get("source") or "", "time": format_israel_time(article.get("published")),
+        "url": article.get("url"), "host": article.get("host") if article.get("url") else None,
+    }
+
+
+def build_news_view(news: dict[str, Any] | None) -> dict[str, Any]:
+    """View model of the news section; `news` is `build_news()` output or None."""
+    news = news or {}
+    status = news.get("status") or "unavailable"
+    period = news.get("period")
+    view: dict[str, Any] = {
+        "status": status, "status_he": news.get("status_he") or UNAVAILABLE_HE,
+        "provider": news.get("provider") or "",
+        "period": {"start": format_date(period.get("start")), "end": format_date(period.get("end"))} if period else None,
+        "top": [], "more": [], "received": 0, "shown": 0, "first": "", "last": "",
+        "fetched_at": format_israel_time(news.get("fetched_at")), "any_hidden": False,
+    }
+    articles = news.get("articles") or []
+    if status != "ok" or not articles:
+        if status == "ok":
+            view["status"], view["status_he"] = "unavailable", UNAVAILABLE_HE
+        return view
+    rows = [_news_article(a) for a in articles]
+    view.update({
+        "status_he": "", "top": rows[:NEWS_OPEN_COUNT], "more": rows[NEWS_OPEN_COUNT:],
+        "received": max(int(news.get("received") or 0), len(rows)), "shown": len(rows),
+        # the dates of everything that arrived, in the same clock as the rows
+        "first": format_israel_time(news.get("first") or articles[-1].get("published"))[:10],
+        "last": format_israel_time(news.get("last") or articles[0].get("published"))[:10],
+        "any_hidden": any(r["hidden"] for r in rows),
+    })
+    return view

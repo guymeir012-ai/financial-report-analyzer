@@ -341,3 +341,121 @@ def test_cache_entry_format_is_shared_with_sec_cache(tmp_path):
     client.quote("NVDA")
     (path,) = (tmp_path / "cache").iterdir()
     assert json.loads(path.read_text(encoding="utf-8")) == {"url": QUOTE_URL, "fetched_at": clock.now, "data": QUOTE}
+
+
+# ---- company news ----
+
+NEWS_URL = finnhub_url("/company-news", symbol="NVDA", to="2026-08-26", **{"from": "2026-04-27"})
+NEWS = [
+    {"category": "company", "datetime": 1787947200, "headline": "NVIDIA Announces Financial Results", "id": 7001,
+     "image": "https://static.example.com/x.png", "related": "NVDA", "source": "Yahoo",
+     "summary": "A summary the page never shows.", "url": "https://finance.yahoo.com/news/nvidia-results.html"},
+    {"category": "company", "datetime": 1787860800.0, "headline": "Second story", "id": "abc",
+     "source": "Reuters", "url": "https://www.reuters.com/x"},
+]
+
+
+def test_company_news_request_and_fields():
+    client, session, _ = finnhub({NEWS_URL: FakeResponse(200, NEWS)})
+    result = client.company_news("nvda", "2026-04-27", "2026-08-26")
+    (url, kwargs), = session.calls
+    assert url == NEWS_URL and "from=2026-04-27" in url and "to=2026-08-26" in url
+    assert KEY not in url and kwargs["headers"]["X-Finnhub-Token"] == KEY and kwargs["allow_redirects"] is False
+    assert result["fetched_at"] == 1_800_000_000.0
+    assert result["articles"] == [
+        {"id": 7001, "headline": "NVIDIA Announces Financial Results", "source": "Yahoo",
+         "url": "https://finance.yahoo.com/news/nvidia-results.html", "timestamp": 1787947200},
+        {"id": "abc", "headline": "Second story", "source": "Reuters", "url": "https://www.reuters.com/x",
+         "timestamp": 1787860800},
+    ]
+
+
+def test_company_news_keeps_the_text_as_received():
+    """The client checks shape only; cleaning and the link rule belong to backend.news."""
+    raw = [{"datetime": 1787947200, "headline": "<script>alert(1)</script>", "source": "<b>x</b>",
+            "url": "javascript:alert(1)", "id": 1}]
+    client, _, _ = finnhub({NEWS_URL: FakeResponse(200, raw)})
+    (item,) = client.company_news("NVDA", "2026-04-27", "2026-08-26")["articles"]
+    assert item["headline"] == "<script>alert(1)</script>" and item["url"] == "javascript:alert(1)"
+
+
+@pytest.mark.parametrize("item", [
+    None, "text", 7, [], {}, {"headline": "No time"}, {"datetime": 1787947200},
+    {"headline": 5, "datetime": 1787947200}, {"headline": "Zero", "datetime": 0},
+    {"headline": "Negative", "datetime": -5}, {"headline": "Text time", "datetime": "1787947200"},
+    {"headline": "Bool time", "datetime": True}, {"headline": "NaN", "datetime": float("nan")},
+    {"headline": "Huge time", "datetime": 10 ** 400},      # too large for a float: skipped, not a crash
+])
+def test_company_news_skips_malformed_items(item):
+    good = {"datetime": 1787947200, "headline": "Good", "id": 1, "source": 9, "url": None}
+    client = FinnhubClient(KEY, session=FakeSession({}), wall_clock=Clock(), sleep=Sleeper())
+    client._get = lambda path, params, ttl: ([item, good], 1.0)
+    assert client.company_news("NVDA", "2026-04-27", "2026-08-26")["articles"] == [
+        {"id": 1, "headline": "Good", "source": "", "url": "", "timestamp": 1787947200}]
+
+
+@pytest.mark.parametrize("body", [None, {}, {"error": "x"}, "text", 5, []])
+def test_company_news_wrong_shape_is_empty_list(body):
+    client, _, _ = finnhub({NEWS_URL: FakeResponse(200, body if body is not None else [])})
+    assert client.company_news("NVDA", "2026-04-27", "2026-08-26")["articles"] == []
+
+
+@pytest.mark.parametrize("start, end", [
+    ("2026-4-27", "2026-08-26"), ("27.04.2026", "2026-08-26"), ("2026-04-27", "2026-08-26T00:00"),
+    ("2026-04-27", "2026-13-01"), ("2026-04-27&token=x", "2026-08-26"), ("", "2026-08-26"),
+    (None, "2026-08-26"), ("2026-08-27", "2026-08-26"), ("2026-W18-1", "2026-08-26"),
+    ("٢٠٢٦-٠٤-٢٧", "2026-08-26"),
+])
+def test_company_news_rejects_bad_dates_before_any_request(start, end):
+    client, session, _ = finnhub({})
+    with pytest.raises((ValueError, TypeError)):
+        client.company_news("NVDA", start, end)
+    assert session.calls == []
+
+
+def test_company_news_rejects_bad_symbol_before_any_request():
+    client, session, _ = finnhub({})
+    with pytest.raises(InvalidTicker):
+        client.company_news("NVDA&from=x", "2026-04-27", "2026-08-26")
+    assert session.calls == []
+
+
+def test_company_news_is_cached_for_a_day_without_the_token(tmp_path):
+    clock = Clock()
+    client, session, _ = finnhub({NEWS_URL: FakeResponse(200, NEWS)}, tmp_path, clock)
+    client.company_news("NVDA", "2026-04-27", "2026-08-26")
+    clock.now += 24 * HOUR - 1
+    assert len(client.company_news("NVDA", "2026-04-27", "2026-08-26")["articles"]) == 2 and len(session.calls) == 1
+    clock.now += 2
+    client.company_news("NVDA", "2026-04-27", "2026-08-26")
+    assert len(session.calls) == 2
+    (path,) = sorted((tmp_path / "cache").iterdir())
+    assert path.name == hashlib.sha256(NEWS_URL.encode()).hexdigest() + ".json"
+    assert KEY not in path.read_text(encoding="utf-8")
+
+
+def test_company_news_failure_raises_and_stale_copy_serves_transient_failures(tmp_path):
+    client, _, _ = finnhub({NEWS_URL: FakeResponse(403)})
+    with pytest.raises(PriceError) as caught:
+        client.company_news("NVDA", "2026-04-27", "2026-08-26")
+    assert caught.value.status == 403
+    clock = Clock()
+    cached, session, _ = finnhub({NEWS_URL: [FakeResponse(200, NEWS), FakeResponse(503)]}, tmp_path, clock)
+    cached.company_news("NVDA", "2026-04-27", "2026-08-26")
+    clock.now += 25 * HOUR
+    assert len(cached.company_news("NVDA", "2026-04-27", "2026-08-26")["articles"]) == 2
+
+
+def test_one_huge_number_never_poisons_the_cached_answer(tmp_path):
+    """Review finding: a huge integer raised OverflowError after the answer was cached, hiding the news for a day."""
+    body = b'[{"id":1,"headline":"Bad","datetime":1' + b"0" * 400 + b'},{"id":2,"headline":"Good","datetime":1787947200}]'
+    client, session, _ = finnhub({NEWS_URL: FakeResponse(200, json.loads(body), content=body)}, tmp_path)
+    for _ in range(2):
+        assert [a["headline"] for a in client.company_news("NVDA", "2026-04-27", "2026-08-26")["articles"]] == ["Good"]
+    assert len(session.calls) == 1
+
+
+def test_huge_numbers_in_quote_and_metrics_are_none():
+    client, _, _ = finnhub({QUOTE_URL: FakeResponse(200, {**QUOTE, "pc": 10 ** 400}),
+                            METRIC_URL: FakeResponse(200, {"metric": {"peTTM": 10 ** 400}})})
+    assert client.quote("NVDA")["previous_close"] is None and client.metrics("NVDA")["pe_ttm"] is None

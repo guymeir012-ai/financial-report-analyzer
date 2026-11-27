@@ -12,6 +12,7 @@ from backend.config import (
     ConfigError, get_finnhub_key, get_price_cache_dir, get_sec_cache_dir, get_sec_user_agent,
     get_tiingo_key,
 )
+from backend.news import build_news, unavailable_news
 from backend.prices import FinnhubClient, TiingoClient
 from backend.niv_method import filing_periods, report_analysis
 from backend.ratios import analyze, load_company
@@ -19,7 +20,9 @@ from backend.sec_client import (
     InvalidTicker, SecClient, SecError, TickerNotFound,
 )
 from backend.valuation import build_valuation
-from backend.views import build_niv_view, build_summary, build_valuation_view, filing_header
+from backend.views import (
+    build_news_view, build_niv_view, build_summary, build_valuation_view, filing_header,
+)
 
 log = logging.getLogger(__name__)
 
@@ -90,7 +93,7 @@ def create_app(client: SecClient | None = None, finnhub: Any = _UNSET, tiingo: A
                     key = get_finnhub_key()
                     holder["finnhub"] = FinnhubClient(key, cache_dir=get_price_cache_dir()) if key else None
                     if not key:
-                        log.warning("FINNHUB_API_KEY is not set; valuation will be shown as unavailable")
+                        log.warning("FINNHUB_API_KEY is not set; valuation and news will be shown as unavailable")
                 if tiingo is not _UNSET:
                     holder["tiingo"] = tiingo
                 else:
@@ -116,6 +119,15 @@ def create_app(client: SecClient | None = None, finnhub: Any = _UNSET, tiingo: A
         except Exception:  # noqa: BLE001 - logged, the section shows "unavailable"
             log.exception("Report reading failed")
             return build_niv_view(None)
+
+    def news_for(loaded: dict[str, Any], filing: dict[str, Any]) -> dict[str, Any]:
+        """The news of the report's period; a problem here never takes the ratios page down."""
+        try:
+            fh, _ = get_price_clients()
+            return build_news(loaded["ticker"], filing, fh)
+        except Exception:  # noqa: BLE001 - logged, the section shows "unavailable"
+            log.exception("News failed")
+            return unavailable_news()
 
     def is_api() -> bool:
         return request.path.startswith("/api/")
@@ -165,7 +177,8 @@ def create_app(client: SecClient | None = None, finnhub: Any = _UNSET, tiingo: A
         s = build_summary(analysis)
         v = build_valuation_view(valuation_for(loaded), analysis["latest"]["filing"].get("report_date", ""))
         n = report_reading_for(loaded, analysis["latest"]["filing"])
-        return render_template("summary.html", s=s, v=v, n=n)
+        w = build_news_view(news_for(loaded, analysis["latest"]["filing"]))
+        return render_template("summary.html", s=s, v=v, n=n, w=w)
 
     # ---- JSON API ----
 

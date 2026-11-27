@@ -14,6 +14,13 @@ from tests.conftest import (  # noqa: E402
 )
 
 
+NEWS = [
+    {"id": i, "headline": f"NVIDIA headline number {i}", "source": "Yahoo", "timestamp": 1787947200 - i * 86400,
+     "url": f"https://finance.yahoo.com/news/nvidia-{i}.html"} for i in range(1, 26)
+] + [{"id": 99, "headline": "3 Stocks to Buy Now", "source": "Reuters", "timestamp": 1787947200,
+      "url": "https://www.reuters.com/markets/x"}]
+
+
 @pytest.fixture(scope="module")
 def base_url(nvda_facts, nvda_submissions):
     session = FakeSession({
@@ -21,7 +28,7 @@ def base_url(nvda_facts, nvda_submissions):
         sec_client.SUBMISSIONS_URL.format(cik=NVDA_CIK): FakeResponse(200, nvda_submissions),
         sec_client.COMPANY_FACTS_URL.format(cik=NVDA_CIK): FakeResponse(200, nvda_facts),
     })
-    finnhub = StubFinnhub(quote=QUOTE, peers=["AVGO", "AMD", "INTC", "MU", "TXN"], metrics=PEER_METRICS)
+    finnhub = StubFinnhub(quote=QUOTE, peers=["AVGO", "AMD", "INTC", "MU", "TXN"], metrics=PEER_METRICS, news=NEWS)
     app = create_app(SecClient(TEST_UA, session=session, min_interval=0), finnhub=finnhub, tiingo=StubTiingo(CLOSES))
     server = make_server("127.0.0.1", 0, app, threaded=True)
     thread = threading.Thread(target=server.serve_forever, daemon=True)
@@ -192,3 +199,38 @@ def test_valuation_history_points_open_with_sources(page, base_url):
     rows.first.locator("td:nth-of-type(1) summary").click()
     text = rows.first.locator("td:nth-of-type(1) .source").inner_text()
     assert "Tiingo" in text and "206.84" in text and "24.07.2026" in text
+
+
+def test_news_section_reads_ltr_inside_rtl_and_opens_without_scripts(page, base_url):
+    page.goto(base_url + "/summary/NVDA")
+    news = page.locator("#news")
+    news.scroll_into_view_if_needed()
+    assert news.get_attribute("data-status") == "ok"
+    assert news.evaluate("el => getComputedStyle(el).direction") == "rtl"
+    assert news.locator(".news-item").count() == 26
+    headline = news.locator(".news-title bdi").first
+    assert headline.evaluate("el => getComputedStyle(el).direction") == "ltr"
+    assert news.locator(".news-time bdi").first.evaluate("el => getComputedStyle(el).direction") == "ltr"
+    hidden = news.locator('.news-item[data-headline="hidden"]')
+    assert hidden.count() == 1 and "הכותרת לא מוצגת" in hidden.inner_text()
+    assert hidden.locator("a").get_attribute("href") == "https://www.reuters.com/markets/x"
+    link = news.locator("a.news-title").first
+    assert link.get_attribute("target") == "_blank" and link.get_attribute("rel") == "noopener noreferrer nofollow"
+    later = news.locator("details.news-more .news-item").first
+    assert not later.is_visible()
+    news.locator("details.news-more > summary").click()
+    assert later.is_visible()
+    assert page.evaluate("document.documentElement.scrollWidth") <= page.viewport_size["width"]
+    assert page.csp_errors == []
+
+
+def test_news_section_fits_a_narrow_phone(browser, base_url):
+    context = browser.new_context(viewport={"width": 390, "height": 800})
+    context.route("**/*", lambda route: route.continue_() if route.request.url.startswith(base_url) else route.abort())
+    page = context.new_page()
+    page.goto(base_url + "/summary/NVDA")
+    page.locator("#news").scroll_into_view_if_needed()
+    box = page.locator("#news .news-item").first.bounding_box()
+    assert box["x"] >= 0 and box["x"] + box["width"] <= 390
+    assert page.evaluate("document.documentElement.scrollWidth") <= 390
+    context.close()

@@ -736,3 +736,259 @@ def test_reading_previous_quarter_has_no_inline_styles_or_foreign_links(fake_tim
     block = reading(text_of(resp))
     assert " style=" not in block and "<script" not in block
     assert all(url.startswith("https://www.sec.gov/") for url in SEC_LINK.findall(block))
+
+
+# ---------- news ----------
+
+from datetime import datetime  # noqa: E402
+
+from backend.app import CSP  # noqa: E402
+
+
+def stamp(day: str, hour: int = 12) -> int:
+    return int(datetime.fromisoformat(f"{day}T{hour:02d}:00:00+00:00").timestamp())
+
+
+def story(ident, headline, day="2026-08-26", hour=20, source="Yahoo",
+          url="https://finance.yahoo.com/news/nvidia-results.html"):
+    return {"id": ident, "headline": headline, "source": source, "url": url, "timestamp": stamp(day, hour)}
+
+
+STORIES = [
+    story(1, "NVIDIA Announces Financial Results for Second Quarter"),
+    story(2, "Chip makers rally", day="2026-06-15", hour=9, source="Reuters", url="https://www.reuters.com/markets/chips"),
+    story(3, "AT&amp;T and NVIDIA expand partnership", day="2026-05-02", hour=7, source="CNBC",
+          url="https://finnhub.io/api/news?id=4f5a9c1b2d"),
+]
+
+
+def news_app(nvda_client, news=STORIES, **stub):
+    fh = StubFinnhub(quote=QUOTE, peers=["AVGO", "AMD", "INTC", "MU", "TXN"], metrics=PEER_METRICS, news=news, **stub)
+    return create_app(nvda_client, finnhub=fh, tiingo=StubTiingo(CLOSES)).test_client(), fh
+
+
+def news_section(html: str) -> str:
+    return re.search(r'<section class="panel news".*?</section>', html, re.S).group(0)
+
+
+def test_news_section_lists_articles_with_source_date_and_link(nvda_client):
+    http, fh = news_app(nvda_client)
+    resp = http.get("/summary/NVDA")
+    html = text_of(resp)
+    sec = news_section(html)
+    assert resp.status_code == 200 and 'data-status="ok"' in sec and "<h2>חדשות</h2>" in sec
+    assert ("company_news", "NVDA", "2026-04-27", "2026-08-26") in fh.calls     # the quarter, up to the filing day
+    assert ">27.04.2026</bdi> עד" in sec
+    assert ">26.08.2026</bdi>: שלושת החודשים האחרונים של הדוח, עד יום ההגשה." in sec
+    assert sec.count('<li class="news-item"') == 3
+    first = re.search(r'<li class="news-item".*?</li>', sec, re.S).group(0)
+    assert ('<a class="news-title" href="https://finance.yahoo.com/news/nvidia-results.html" '
+            'target="_blank" rel="noopener noreferrer nofollow">') in first
+    assert '<bdi dir="ltr" lang="en">NVIDIA Announces Financial Results for Second Quarter ↗</bdi>' in first
+    assert '<bdi dir="ltr" class="num">26.08.2026 23:00</bdi>' in first          # Israel time
+    assert 'מקור: <bdi dir="ltr">Yahoo</bdi>' in first
+    assert 'הקישור מוביל אל <bdi dir="ltr" class="tag">finance.yahoo.com</bdi>' in first
+    assert sec.index("Financial Results") < sec.index("Chip makers rally") < sec.index("expand partnership")
+    assert "AT&amp;T and NVIDIA" in sec and "&amp;amp;" not in sec               # entity decoded once, escaped once
+    assert ">3</bdi> כתבות" in sec and ">02.05.2026</bdi> ל-" in sec and "מקור: Finnhub" in sec
+    assert "שעון ישראל" in sec and "15.01.2027 10:00" in sec
+    assert "news-more" not in sec and "לא מוצגת" not in sec
+    assert_clean(resp)
+
+
+def test_news_comes_last_and_leaves_the_other_sections_alone(nvda_client):
+    with_news = text_of(news_app(nvda_client)[0].get("/summary/NVDA"))
+    without = text_of(valuation_app(nvda_client).get("/summary/NVDA"))
+    cut = '<section class="panel news"'
+    assert with_news.index('id="reading"') < with_news.index('id="valuation"') < with_news.index(cut)
+    assert with_news[: with_news.index(cut)] == without[: without.index(cut)]
+    assert with_news.count('<tr data-key=') == 9 and 'data-status="ok"' in section(with_news)
+
+
+def test_news_beyond_twenty_opens_on_click_without_scripts(nvda_client):
+    many = [story(i, f"Headline number {i}", day="2026-06-01", hour=i % 24) for i in range(1, 36)]
+    sec = news_section(text_of(news_app(nvda_client, news=many)[0].get("/summary/NVDA")))
+    open_part, more = sec.split('<details class="points news-more">')
+    assert open_part.count('<li class="news-item"') == 20 and more.count('<li class="news-item"') == 15
+    assert "<summary>עוד <bdi dir=\"ltr\" class=\"num\">15</bdi> כתבות</summary>" in more
+    assert ">35</bdi> כתבות" in open_part and "מתוך" not in sec
+
+
+def test_news_list_is_capped_and_says_so(nvda_client):
+    many = [story(i, f"Headline number {i}", day="2026-06-01", hour=i % 24) for i in range(1, 231)]
+    sec = news_section(text_of(news_app(nvda_client, news=many)[0].get("/summary/NVDA")))
+    assert sec.count('<li class="news-item"') == 200
+    assert "מוצגות <bdi dir=\"ltr\" class=\"num\">200</bdi> האחרונות מתוך <bdi dir=\"ltr\" class=\"num\">230</bdi> כתבות" in sec
+
+
+def test_news_text_from_the_provider_is_escaped(nvda_client):
+    hostile = [
+        story(1, XSS + ' "><img src=x onerror=alert(1)>', source="<b>Evil</b>"),
+        story(2, "&lt;script&gt;alert(2)&lt;/script&gt;", day="2026-08-01"),
+        story(3, "{{ 7*7 }} {% include 'x' %}", day="2026-07-01", source="{{config}}"),
+    ]
+    resp = news_app(nvda_client, news=hostile)[0].get("/summary/NVDA")
+    html = text_of(resp)
+    sec = news_section(html)
+    assert "<script" not in html and "<img" not in html and "<b>Evil</b>" not in html
+    assert "&lt;script&gt;alert(1)&lt;/script&gt;" in sec and "&lt;b&gt;Evil&lt;/b&gt;" in sec
+    assert "&lt;script&gt;alert(2)&lt;/script&gt;" in sec
+    assert "{{ 7*7 }}" in sec and "49" not in sec and "{{config}}" in sec       # never evaluated as a template
+    assert sec.count('<li class="news-item"') == 3
+    assert_clean(resp)
+
+
+@pytest.mark.parametrize("url", [
+    "javascript:alert(1)", "data:text/html,<script>alert(1)</script>", "http://finance.yahoo.com/x",
+    "https://user:pw@evil.example/x", "https://finance.yahoo.com@evil.example/", "https://127.0.0.1/x",
+    "https://evil.example:8443/x", "https://xn--80ak6aa92e.com/", "//evil.example/x", "/summary/AAPL",
+    'https://evil.example/" onmouseover="alert(1)', "https://evil.example/\nx", "", None, 5,
+])
+def test_news_unsafe_links_are_never_rendered(nvda_client, url):
+    resp = news_app(nvda_client, news=[story(1, "A plain headline", url=url)])[0].get("/summary/NVDA")
+    sec = news_section(text_of(resp))
+    assert "A plain headline" in sec and "<a " not in sec and "href" not in sec
+    assert "evil.example" not in sec and "onmouseover" not in sec and "javascript" not in sec
+    assert_clean(resp)
+
+
+def test_news_links_are_https_open_in_a_new_tab_and_pass_nothing_back(nvda_client):
+    html = text_of(news_app(nvda_client)[0].get("/summary/NVDA"))
+    anchors = re.findall(r"<a [^>]*>", news_section(html))
+    assert len(anchors) == 3
+    for anchor in anchors:
+        assert re.search(r'href="https://[a-z0-9.-]+\.[a-z]{2,}[/?"]', anchor), anchor
+        assert 'target="_blank"' in anchor and 'rel="noopener noreferrer nofollow"' in anchor
+    outside = [u for u in SEC_LINK.findall(html.replace(news_section(html), ""))]
+    assert outside and all(u.startswith("https://www.sec.gov/") for u in outside)   # elsewhere: still SEC only
+
+
+@pytest.mark.parametrize("headline", [
+    "3 Stocks to Buy Now", "Time to Sell Nvidia?", "STRONG BUY: Nvidia", "should you buy nvidia stock",
+    "Nvidia Announces $50B Buyback", "Tech Selloff Deepens", "המלצה חדשה", "קנייה חזקה", "מכירה של מניות",
+    "Is it a B&#117;y?",
+])
+def test_news_headline_calling_for_action_is_withheld_but_the_article_stays(nvda_client, headline):
+    stories = [story(1, headline), story(2, "Chip makers rally", day="2026-06-15")]
+    resp = news_app(nvda_client, news=stories)[0].get("/summary/NVDA")
+    sec = news_section(text_of(resp))
+    assert sec.count('<li class="news-item"') == 2 and sec.count('data-headline="hidden"') == 1
+    hidden = re.search(r'<li class="news-item" data-headline="hidden">.*?</li>', sec, re.S).group(0)
+    assert "הכותרת לא מוצגת" in hidden and 'href="https://finance.yahoo.com/news/nvidia-results.html"' in hidden
+    assert "Yahoo" in hidden and "26.08.2026 23:00" in hidden
+    assert "כותרת שקוראת לפעולה במניה לא מוצגת. הקישור לכתבה נשאר." in sec
+    assert "Chip makers rally" in sec
+    assert_clean(resp)                                                    # none of the forbidden words anywhere
+
+
+def test_news_guard_words_never_reach_the_page_through_source_or_link(nvda_client):
+    stories = [story(1, "A plain headline", source="Buy Sell Daily", url="https://example.com/Buy-now")]
+    resp = news_app(nvda_client, news=stories)[0].get("/summary/NVDA")
+    sec = news_section(text_of(resp))
+    assert "A plain headline" in sec and "<a " not in sec and "Daily" not in sec
+    assert_clean(resp)
+
+
+def test_news_unavailable_without_a_key_keeps_the_page(nvda_client):
+    resp = create_app(nvda_client).test_client().get("/summary/NVDA")    # no keys in the test environment
+    html = text_of(resp)
+    sec = news_section(html)
+    assert resp.status_code == 200 and html.count('<tr data-key=') == 9
+    assert 'data-status="unavailable"' in sec and '<p class="status">לא זמין כרגע</p>' in sec
+    assert "news-item" not in sec and 'data-status="ok"' in re.search(r'<section class="panel reading".*?>', html).group(0)
+    assert_clean(resp)
+
+
+def test_news_provider_failure_keeps_valuation_and_ratios(nvda_client, caplog):
+    http, _ = news_app(nvda_client, news_error=PriceError(status=429))
+    resp = http.get("/summary/NVDA")
+    html = text_of(resp)
+    assert resp.status_code == 200 and html.count('<tr data-key=') == 9
+    assert 'data-status="ok"' in section(html) and ">25.6x<" in section(html)
+    sec = news_section(html)
+    assert 'data-status="unavailable"' in sec and "לא זמין כרגע" in sec and "news-item" not in sec
+    assert "news unavailable (status=429)" in caplog.text
+    assert_clean(resp)
+
+
+def test_news_crash_never_breaks_the_page(nvda_client, caplog):
+    http, _ = news_app(nvda_client, news_error=RuntimeError("boom"))
+    resp = http.get("/summary/NVDA")
+    html = text_of(resp)
+    assert resp.status_code == 200 and html.count('<tr data-key=') == 9 and 'data-status="ok"' in section(html)
+    assert 'data-status="unavailable"' in news_section(html) and "boom" not in html
+    assert "News failed" in caplog.text
+    assert_clean(resp)
+
+
+@pytest.mark.parametrize("answer", [None, "text", [], {"articles": "x"}, {"articles": [None, 5, "x", {}]}])
+def test_news_strange_provider_answers_never_break_the_page(nvda_client, answer):
+    class Odd(StubFinnhub):
+        def company_news(self, symbol, start, end):
+            return answer
+
+    fh = Odd(quote=QUOTE, peers=["AVGO", "AMD", "INTC", "MU", "TXN"], metrics=PEER_METRICS)
+    resp = create_app(nvda_client, finnhub=fh, tiingo=StubTiingo(CLOSES)).test_client().get("/summary/NVDA")
+    html = text_of(resp)
+    assert resp.status_code == 200 and html.count('<tr data-key=') == 9
+    assert re.search(r'data-status="(unavailable|empty)"', news_section(html)) and "news-item" not in html
+    assert_clean(resp)
+
+
+def test_news_empty_period_says_so(nvda_client):
+    resp = news_app(nvda_client, news=[])[0].get("/summary/NVDA")
+    sec = news_section(text_of(resp))
+    assert 'data-status="empty"' in sec and "לא התקבלו כתבות לתקופה הזו." in sec and "news-item" not in sec
+    assert_clean(resp)
+
+
+def test_news_page_keeps_csp_and_has_no_scripts_or_inline_styles(nvda_client):
+    resp = news_app(nvda_client)[0].get("/summary/NVDA")
+    html = text_of(resp)
+    assert resp.headers["Content-Security-Policy"] == CSP and "script-src 'none'" in CSP
+    assert resp.headers["Referrer-Policy"] == "no-referrer"
+    assert " style=" not in html and "<style" not in html and "<script" not in html.lower()
+    assert "<img" not in html and "<iframe" not in html and " on" not in re.sub(r">[^<]*<", "><", news_section(html))
+
+
+def test_news_never_shows_the_provider_summary_or_image(nvda_client):
+    raw = [{**story(1, "A plain headline"), "summary": "SUMMARY-TEXT", "image": "https://static.example.com/x.png"}]
+    sec = news_section(text_of(news_app(nvda_client, news=raw)[0].get("/summary/NVDA")))
+    assert "A plain headline" in sec and "SUMMARY-TEXT" not in sec and "static.example.com" not in sec
+
+
+@pytest.mark.parametrize("field", ["headline", "source"])
+def test_news_lone_surrogate_from_the_provider_never_breaks_the_page(nvda_client, field):
+    """Review finding: the response could not be encoded and the whole page answered 500."""
+    bad = {**story(1, "Nvidia rallies"), field: "Nvidia rallies \ud83d"}
+    resp = news_app(nvda_client, news=[bad])[0].get("/summary/NVDA")
+    html = text_of(resp)
+    assert resp.status_code == 200 and html.count('<tr data-key=') == 9
+    assert 'data-status="ok"' in news_section(html) and "Nvidia rallies" in news_section(html)
+    assert_clean(resp)
+
+
+def test_news_no_row_is_dated_outside_the_stated_period(nvda_client):
+    stories = [story(1, "After the filing day", day="2026-08-27", hour=23),
+               story(2, "Late on the filing day", day="2026-08-26", hour=20),
+               story(3, "Before the period", day="2026-04-26", hour=12)]
+    sec = news_section(text_of(news_app(nvda_client, news=stories)[0].get("/summary/NVDA")))
+    assert sec.count('<li class="news-item"') == 1 and "Late on the filing day" in sec
+    assert "27.08.2026" not in sec and "28.08.2026" not in sec and "26.04.2026" not in sec
+
+
+def test_news_host_is_labelled_apart_from_the_provider_source(nvda_client):
+    spoof = [story(1, "A plain headline", source="Reuters · www.reuters.com", url="https://evil-news.example/x")]
+    sec = news_section(text_of(news_app(nvda_client, news=spoof)[0].get("/summary/NVDA")))
+    assert 'מקור: <bdi dir="ltr">Reuters · www.reuters.com</bdi>' in sec
+    assert 'הקישור מוביל אל <bdi dir="ltr" class="tag">evil-news.example</bdi>' in sec
+
+
+@pytest.mark.parametrize("headline", [
+    "B\u034fuy Nvidia now", "\uff22\uff55\uff59 Nvidia now", "\u0412uy Nvidia now", "x" * 297 + " Buy",
+])
+def test_news_disguised_headlines_are_withheld_on_the_page(nvda_client, headline):
+    resp = news_app(nvda_client, news=[story(1, headline)])[0].get("/summary/NVDA")
+    sec = news_section(text_of(resp))
+    assert sec.count('data-headline="hidden"') == 1 and "Nvidia now" not in sec and "xxx" not in sec
+    assert_clean(resp)
