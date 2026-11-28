@@ -14,10 +14,11 @@ from tests.conftest import (  # noqa: E402
 )
 
 
+FILING_DAY_EVENING = 1787774400  # 26.08.2026 20:00 UTC, 23:00 in Israel: still the day the report was filed
 NEWS = [
-    {"id": i, "headline": f"NVIDIA headline number {i}", "source": "Yahoo", "timestamp": 1787947200 - i * 86400,
+    {"id": i, "headline": f"NVIDIA headline number {i}", "source": "Yahoo", "timestamp": FILING_DAY_EVENING - i * 86400,
      "url": f"https://finance.yahoo.com/news/nvidia-{i}.html"} for i in range(1, 26)
-] + [{"id": 99, "headline": "3 Stocks to Buy Now", "source": "Reuters", "timestamp": 1787947200,
+] + [{"id": 99, "headline": "3 Stocks to Buy Now", "source": "Reuters", "timestamp": FILING_DAY_EVENING,
       "url": "https://www.reuters.com/markets/x"}]
 
 
