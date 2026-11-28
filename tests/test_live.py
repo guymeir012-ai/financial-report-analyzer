@@ -202,6 +202,9 @@ def test_company_news_live_for_the_latest_report(client, finnhub_live):
     start, end = news_period(filing)
     result = build_news("NVDA", filing, finnhub_live)
     assert result["status"] == "ok" and result["received"] >= 1
+    assert len(result["articles"]) == result["received"] <= 250      # the provider's limit per request
+    if result["received"] >= 240:
+        assert result["provider_capped"] is True
     assert result["period"] == {"start": start, "end": end}
     first, last = date.fromisoformat(start) - timedelta(days=1), date.fromisoformat(end) + timedelta(days=1)
     for a in result["articles"]:
@@ -214,7 +217,8 @@ def test_company_news_live_for_the_latest_report(client, finnhub_live):
     print(f"\ncompany-news {start}..{end}: {result['received']} received, "
           f"{published[-1][:10]} to {published[0][:10]}, "
           f"{sum(1 for a in result['articles'] if a['headline_hidden'])} headlines withheld, "
-          f"{sum(1 for a in result['articles'] if not a['url'])} without a link")
+          f"{sum(1 for a in result['articles'] if not a['url'])} without a link, "
+          f"capped by the provider: {result['provider_capped']}")
 
 
 def test_pages_render_live_with_news(client, finnhub_live):

@@ -615,6 +615,7 @@ def build_news_view(news: dict[str, Any] | None) -> dict[str, Any]:
         "period": {"start": format_date(period.get("start")), "end": format_date(period.get("end"))} if period else None,
         "top": [], "more": [], "received": 0, "shown": 0, "first": "", "last": "",
         "fetched_at": format_israel_time(news.get("fetched_at")), "any_hidden": False,
+        "capped": bool(news.get("provider_capped")),
     }
     articles = news.get("articles") or []
     if status != "ok" or not articles:

@@ -27,7 +27,10 @@ log = logging.getLogger(__name__)
 PROVIDER = "Finnhub"
 ENDPOINT = "company-news"
 QUARTER_MONTHS = 3
-MAX_ARTICLES = 200
+MAX_ARTICLES = 250
+# Measured against the real endpoint (28.11.2026): one request returns at most about 250
+# articles, newest first, whatever the date range (243 to 249 in every capped answer).
+PROVIDER_FULL_ANSWER = 240
 MAX_HEADLINE = 300
 MAX_SOURCE = 60
 MAX_URL = 2000
@@ -234,7 +237,8 @@ def _block(status: str, status_he: str, period: tuple[str, str] | None, **extra:
     return {
         "status": status, "status_he": status_he, "provider": PROVIDER, "endpoint": ENDPOINT,
         "period": {"start": period[0], "end": period[1]} if period else None,
-        "articles": [], "received": 0, "first": None, "last": None, "fetched_at": None, **extra,
+        "articles": [], "received": 0, "first": None, "last": None, "fetched_at": None,
+        "provider_capped": False, **extra,
     }
 
 
@@ -257,12 +261,16 @@ def build_news(ticker: str, filing: dict[str, Any], finnhub: Any) -> dict[str, A
         log.warning("%s news unavailable (status=%s)", PROVIDER, exc.status)
         return _block("unavailable", UNAVAILABLE_HE, period)
     answer = answer if isinstance(answer, dict) else {}
-    articles = prepare_articles(answer.get("articles"), period[0], period[1])
+    raw = answer.get("articles")
+    # a full answer means the provider stopped at its own limit: older articles may exist
+    capped = isinstance(raw, list) and len(raw) >= PROVIDER_FULL_ANSWER
+    articles = prepare_articles(raw, period[0], period[1])
     fetched_at = answer.get("fetched_at")
     fetched_iso = None
     if isinstance(fetched_at, (int, float)) and not isinstance(fetched_at, bool):
         fetched_iso = datetime.fromtimestamp(fetched_at, tz=timezone.utc).isoformat(timespec="seconds")
     if not articles:
-        return _block("empty", EMPTY_HE, period, fetched_at=fetched_iso)
+        return _block("empty", EMPTY_HE, period, fetched_at=fetched_iso, provider_capped=capped)
     return _block("ok", "", period, articles=articles[:MAX_ARTICLES], received=len(articles),
-                  first=articles[-1]["published"], last=articles[0]["published"], fetched_at=fetched_iso)
+                  first=articles[-1]["published"], last=articles[0]["published"], fetched_at=fetched_iso,
+                  provider_capped=capped)

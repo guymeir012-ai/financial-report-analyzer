@@ -265,13 +265,13 @@ def test_build_news_caps_the_list_and_says_how_many_arrived():
 
 
 def test_the_dates_of_a_capped_list_describe_everything_that_arrived():
-    raw = [article(i, f"June {i}", day="2026-06-01", hour=10) for i in range(1, 221)]
+    raw = [article(i, f"June {i}", day="2026-06-01", hour=10) for i in range(1, 251)]
     raw += [article(1000 + i, f"May {i}", day="2026-05-01", hour=10) for i in range(30)]
     result = build_news("NVDA", FILING, StubFinnhub(news=raw))
-    assert result["received"] == 250 and all(a["headline"].startswith("June") for a in result["articles"])
+    assert result["received"] == 280 and all(a["headline"].startswith("June") for a in result["articles"])
     view = build_news_view(result)
-    assert (view["shown"], view["received"]) == (200, 250)
-    assert (view["first"], view["last"]) == ("01.05.2026", "01.06.2026")     # not only the 200 shown
+    assert (view["shown"], view["received"]) == (250, 280)
+    assert (view["first"], view["last"]) == ("01.05.2026", "01.06.2026")     # not only the 250 shown
 
 
 def test_unexpected_errors_are_left_to_the_caller():
@@ -372,3 +372,24 @@ def test_known_limit_other_phrasings_are_not_recognized():
     for headline in ("Why I am buying Nvidia stock", "Analyst buys more", "Insiders sold shares"):
         (item,) = prepare_articles([article(headline=headline)], START, END)
         assert item["headline"] == headline
+
+
+# ---- the provider's own limit (measured live: about 250 articles per request, newest first) ----
+
+@pytest.mark.parametrize("count, capped", [(1, False), (239, False), (240, True), (249, True), (300, True)])
+def test_a_full_answer_is_marked_as_capped_by_the_provider(count, capped):
+    raw = [article(i, f"Headline {i}", day="2026-08-20", hour=i % 24) for i in range(1, count + 1)]
+    result = build_news("NVDA", FILING, StubFinnhub(news=raw))
+    assert result["provider_capped"] is capped and build_news_view(result)["capped"] is capped
+
+
+def test_capped_is_judged_on_what_the_provider_sent_not_on_what_is_shown():
+    raw = [article(i, f"Outside {i}", day="2024-01-01") for i in range(1, 246)]      # all outside the period
+    result = build_news("NVDA", FILING, StubFinnhub(news=raw))
+    assert (result["status"], result["provider_capped"]) == ("empty", True)
+    assert build_news("NVDA", FILING, None)["provider_capped"] is False
+    assert build_news_view(None)["capped"] is False
+
+
+def test_everything_the_provider_can_send_in_one_answer_is_shown():
+    assert news.MAX_ARTICLES >= 250 > news.PROVIDER_FULL_ANSWER

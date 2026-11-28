@@ -792,7 +792,7 @@ def test_news_section_lists_articles_with_source_date_and_link(nvda_client):
     assert "AT&amp;T and NVIDIA" in sec and "&amp;amp;" not in sec               # entity decoded once, escaped once
     assert ">3</bdi> כתבות" in sec and ">02.05.2026</bdi> ל-" in sec and "מקור: Finnhub" in sec
     assert "שעון ישראל" in sec and "15.01.2027 10:00" in sec
-    assert "news-more" not in sec and "לא מוצגת" not in sec
+    assert "news-more" not in sec and "לא מוצגת" not in sec and "news-capped" not in sec
     assert_clean(resp)
 
 
@@ -815,10 +815,10 @@ def test_news_beyond_twenty_opens_on_click_without_scripts(nvda_client):
 
 
 def test_news_list_is_capped_and_says_so(nvda_client):
-    many = [story(i, f"Headline number {i}", day="2026-06-01", hour=i % 24) for i in range(1, 231)]
+    many = [story(i, f"Headline number {i}", day="2026-06-01", hour=i % 24) for i in range(1, 281)]
     sec = news_section(text_of(news_app(nvda_client, news=many)[0].get("/summary/NVDA")))
-    assert sec.count('<li class="news-item"') == 200
-    assert "מוצגות <bdi dir=\"ltr\" class=\"num\">200</bdi> האחרונות מתוך <bdi dir=\"ltr\" class=\"num\">230</bdi> כתבות" in sec
+    assert sec.count('<li class="news-item"') == 250
+    assert "מוצגות <bdi dir=\"ltr\" class=\"num\">250</bdi> האחרונות מתוך <bdi dir=\"ltr\" class=\"num\">280</bdi> כתבות" in sec
 
 
 def test_news_text_from_the_provider_is_escaped(nvda_client):
@@ -991,4 +991,16 @@ def test_news_disguised_headlines_are_withheld_on_the_page(nvda_client, headline
     resp = news_app(nvda_client, news=[story(1, headline)])[0].get("/summary/NVDA")
     sec = news_section(text_of(resp))
     assert sec.count('data-headline="hidden"') == 1 and "Nvidia now" not in sec and "xxx" not in sec
+    assert_clean(resp)
+
+
+def test_news_says_when_the_provider_answer_was_full(nvda_client):
+    """Measured live: Finnhub returns about 250 articles per request, so a busy company gets only the last days."""
+    many = [story(i, f"Headline number {i}", day="2026-08-25", hour=i % 20) for i in range(1, 247)]
+    resp = news_app(nvda_client, news=many)[0].get("/summary/NVDA")
+    sec = news_section(text_of(resp))
+    assert sec.count('<li class="news-item"') == 246 and ">246</bdi> כתבות" in sec
+    assert ('<p class="news-note news-capped">Finnhub מחזיר עד כ-<bdi dir="ltr" class="num">250</bdi> כתבות בבקשה, '
+            'מהחדשה לישנה. ייתכן שכתבות מוקדמות יותר בתקופה לא התקבלו.</p>') in sec
+    assert ">25.08.2026</bdi> ל-" in sec                    # the dates that really arrived, not the whole period
     assert_clean(resp)

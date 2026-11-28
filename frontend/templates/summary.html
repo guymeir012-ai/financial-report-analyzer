@@ -361,6 +361,9 @@
       שפורסמו בין <bdi dir="ltr" class="num">{{ w.first }}</bdi> ל-<bdi dir="ltr" class="num">{{ w.last }}</bdi>, מהחדשה לישנה.
       מקור: {{ w.provider }}{% if w.fetched_at %}, נכון ל-<bdi dir="ltr" class="num">{{ w.fetched_at }}</bdi>{% endif %}. השעות לפי שעון ישראל.
     </p>
+    {% if w.capped %}
+    <p class="news-note news-capped">{{ w.provider }} מחזיר עד כ-<bdi dir="ltr" class="num">250</bdi> כתבות בבקשה, מהחדשה לישנה. ייתכן שכתבות מוקדמות יותר בתקופה לא התקבלו.</p>
+    {% endif %}
     <ul class="news-list">
       {{ news_items(w.top) }}
     </ul>
