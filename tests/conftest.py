@@ -144,10 +144,18 @@ def nvda_client(nvda_session, fake_time):
 # ---- price provider stubs (shared by valuation and page tests) ----
 
 class StubFinnhub:
-    def __init__(self, quote=None, peers=(), metrics=None, failing=(), peers_error=None, quote_error=None):
+    def __init__(self, quote=None, peers=(), metrics=None, failing=(), peers_error=None, quote_error=None,
+                 news=(), news_error=None):
         self._quote, self._peers, self._metrics = quote, list(peers), metrics or {}
         self.failing, self.peers_error, self.quote_error = set(failing), peers_error, quote_error
+        self._news, self.news_error = list(news), news_error
         self.calls = []
+
+    def company_news(self, symbol, start, end):
+        self.calls.append(("company_news", symbol, start, end))
+        if self.news_error:
+            raise self.news_error
+        return {"articles": [dict(a) for a in self._news], "fetched_at": 1_800_000_000.0}
 
     def quote(self, symbol):
         self.calls.append(("quote", symbol))

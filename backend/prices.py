@@ -1,4 +1,4 @@
-"""Price data clients: Finnhub (quote, peers, basic financials) and Tiingo (end-of-day history).
+"""Provider clients: Finnhub (quote, peers, basic financials, company news) and Tiingo (end-of-day history).
 
 API keys travel only in request headers, so they never reach URLs, cache keys or logs.
 Every answer may be served from the on-disk cache (`backend.cache`); a stale copy is used
@@ -6,6 +6,7 @@ only when the provider fails transiently, exactly like the SEC client.
 """
 import logging
 import math
+import re
 import time
 from datetime import date
 from typing import Any, Callable
@@ -38,11 +39,24 @@ class PriceError(Exception):
         self.status = status
 
 
+_ISO_DAY = re.compile(r"[0-9]{4}-[0-9]{2}-[0-9]{2}")
+
+
+def _iso_day(value: str) -> str:
+    """A strict YYYY-MM-DD date, or ValueError."""
+    if not isinstance(value, str) or not _ISO_DAY.fullmatch(value):
+        raise ValueError("date must be YYYY-MM-DD")
+    return date.fromisoformat(value).isoformat()
+
+
 def _number(value: Any) -> float | None:
     """A finite number, or None for anything else (bool, str, NaN, missing)."""
-    if isinstance(value, bool) or not isinstance(value, (int, float)) or not math.isfinite(value):
+    if isinstance(value, bool) or not isinstance(value, (int, float)):
         return None
-    return float(value)
+    try:
+        return float(value) if math.isfinite(value) else None
+    except OverflowError:  # an integer too large for a float
+        return None
 
 
 class _JsonProvider:
@@ -179,6 +193,34 @@ class FinnhubClient(_JsonProvider):
             "market_cap": _number(metric.get("marketCapitalization")),
             "fetched_at": fetched_at,
         }
+
+    def company_news(self, symbol: str, start: str, end: str) -> dict[str, Any]:
+        """Company news published between two ISO dates (inclusive), in Finnhub's order.
+
+        Only the shape is checked here (types, a positive timestamp). The text and the links are
+        untrusted: `backend.news` cleans them and decides what may be rendered.
+        """
+        symbol = normalize_ticker(symbol)
+        start, end = _iso_day(start), _iso_day(end)  # strict YYYY-MM-DD, nothing else reaches the URL
+        if start > end:
+            raise ValueError("start must not be after end")
+        data, fetched_at = self._get("/company-news", {"symbol": symbol, "from": start, "to": end}, TTL_DAY)
+        articles: list[dict[str, Any]] = []
+        for item in data if isinstance(data, list) else []:
+            if not isinstance(item, dict):
+                continue
+            headline, timestamp = item.get("headline"), _number(item.get("datetime"))
+            if not isinstance(headline, str) or timestamp is None or timestamp <= 0:
+                continue
+            ident, source, url = item.get("id"), item.get("source"), item.get("url")
+            articles.append({
+                "id": ident if isinstance(ident, (int, str)) and not isinstance(ident, bool) else None,
+                "headline": headline,
+                "source": source if isinstance(source, str) else "",
+                "url": url if isinstance(url, str) else "",
+                "timestamp": int(timestamp),
+            })
+        return {"articles": articles, "fetched_at": fetched_at}
 
 
 class TiingoClient(_JsonProvider):

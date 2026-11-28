@@ -178,3 +178,56 @@ def test_niv_method_nvda_q1_fy2024(client):
     assert (round(c["efficiency_prior"] * 100), round(c["efficiency_current"] * 100)) == (77, 70)
     assert c["values"]["net_income"] == (1_618_000_000, 2_043_000_000)
     assert round(guidance_growth_pct(11_000_000_000, c["values"]["revenue"][1])) == 53
+
+
+# ---- news: Finnhub's real company-news endpoint (needs FINNHUB_API_KEY) ----
+
+@pytest.fixture(scope="module")
+def finnhub_live():
+    from backend.config import get_finnhub_key
+    from backend.prices import FinnhubClient
+
+    if not get_finnhub_key():
+        pytest.skip("FINNHUB_API_KEY is not configured")
+    return FinnhubClient(get_finnhub_key())
+
+
+def test_company_news_live_for_the_latest_report(client, finnhub_live):
+    from datetime import date, timedelta
+
+    from backend.news import build_news, news_period
+    from backend.ratios import analyze
+
+    filing = analyze("NVDA", client)["latest"]["filing"]
+    start, end = news_period(filing)
+    result = build_news("NVDA", filing, finnhub_live)
+    assert result["status"] == "ok" and result["received"] >= 1
+    assert len(result["articles"]) == result["received"] <= 250      # the provider's limit per request
+    if result["received"] >= 240:
+        assert result["provider_capped"] is True
+    assert result["period"] == {"start": start, "end": end}
+    first, last = date.fromisoformat(start) - timedelta(days=1), date.fromisoformat(end) + timedelta(days=1)
+    for a in result["articles"]:
+        assert first <= date.fromisoformat(a["published"][:10]) <= last
+        assert a["headline"] or a["headline_hidden"]
+        assert a["url"] is None or a["url"].startswith("https://")
+    assert any(a["url"] for a in result["articles"])
+    published = [a["published"] for a in result["articles"]]
+    assert published == sorted(published, reverse=True)
+    print(f"\ncompany-news {start}..{end}: {result['received']} received, "
+          f"{published[-1][:10]} to {published[0][:10]}, "
+          f"{sum(1 for a in result['articles'] if a['headline_hidden'])} headlines withheld, "
+          f"{sum(1 for a in result['articles'] if not a['url'])} without a link, "
+          f"capped by the provider: {result['provider_capped']}")
+
+
+def test_pages_render_live_with_news(client, finnhub_live):
+    from backend.app import create_app
+
+    http = create_app(client, finnhub=finnhub_live, tiingo=None).test_client()
+    resp = http.get("/summary/NVDA")
+    html = resp.get_data(as_text=True)
+    assert resp.status_code == 200 and html.count("<tr data-key=") == 9
+    assert '<section class="panel news" id="news" data-status="ok">' in html and 'class="news-item"' in html
+    assert "<script" not in html.lower() and " style=" not in html
+    assert not any(word in html for word in ("קנייה", "מכירה", "המלצ", "Buy", "Sell"))
