@@ -8,6 +8,7 @@ from flask import Flask, jsonify, render_template, request
 from werkzeug.exceptions import HTTPException
 
 from backend import filings as f
+from backend.announcement import build_announcement
 from backend.config import (
     ConfigError, get_finnhub_key, get_price_cache_dir, get_sec_cache_dir, get_sec_user_agent,
     get_tiingo_key,
@@ -21,7 +22,8 @@ from backend.sec_client import (
 )
 from backend.valuation import build_valuation
 from backend.views import (
-    build_news_view, build_niv_view, build_summary, build_valuation_view, filing_header,
+    build_announcement_view, build_news_view, build_niv_view, build_summary, build_valuation_view,
+    filing_header,
 )
 
 log = logging.getLogger(__name__)
@@ -129,6 +131,16 @@ def create_app(client: SecClient | None = None, finnhub: Any = _UNSET, tiingo: A
             log.exception("News failed")
             return unavailable_news()
 
+    def announcement_for(loaded: dict[str, Any], filing: dict[str, Any],
+                         valuation: dict[str, Any] | None) -> dict[str, Any] | None:
+        """Results announced after the last filed report; a problem here never takes the ratios page down."""
+        try:
+            fh, _ = get_price_clients()
+            return build_announcement(loaded, filing, valuation, fh)
+        except Exception:  # noqa: BLE001 - logged, the block is simply not shown
+            log.exception("Announcement check failed")
+            return None
+
     def is_api() -> bool:
         return request.path.startswith("/api/")
 
@@ -175,10 +187,13 @@ def create_app(client: SecClient | None = None, finnhub: Any = _UNSET, tiingo: A
         loaded = load_company(ticker, get_client())
         analysis = analyze(ticker, get_client(), loaded)
         s = build_summary(analysis)
-        v = build_valuation_view(valuation_for(loaded), analysis["latest"]["filing"].get("report_date", ""))
-        n = report_reading_for(loaded, analysis["latest"]["filing"])
-        w = build_news_view(news_for(loaded, analysis["latest"]["filing"]))
-        return render_template("summary.html", s=s, v=v, n=n, w=w)
+        filing = analysis["latest"]["filing"]
+        valuation = valuation_for(loaded)
+        v = build_valuation_view(valuation, filing.get("report_date", ""))
+        n = report_reading_for(loaded, filing)
+        w = build_news_view(news_for(loaded, filing))
+        a = build_announcement_view(announcement_for(loaded, filing, valuation))
+        return render_template("summary.html", s=s, v=v, n=n, w=w, a=a)
 
     # ---- JSON API ----
 

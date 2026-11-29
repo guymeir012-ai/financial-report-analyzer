@@ -130,6 +130,33 @@ def list_periodic_filings(submissions: dict[str, Any], cik: int) -> list[Filing]
     return found
 
 
+RESULTS_FORM = "8-K"
+RESULTS_ITEM = "2.02"  # 8-K item "Results of Operations and Financial Condition": the earnings announcement
+
+
+def list_results_announcements(submissions: dict[str, Any], cik: int) -> list[Filing]:
+    """8-K filings that announce results (item 2.02), newest filing date first; amendments skipped."""
+    recent = (submissions.get("filings") or {}).get("recent") or {}
+    forms = recent.get("form") or []
+
+    def column(name: str, i: int) -> str:
+        values = recent.get(name) or []
+        value = values[i] if i < len(values) else ""
+        return value if isinstance(value, str) else ""
+
+    found: list[Filing] = []
+    for i, form in enumerate(forms if isinstance(forms, list) else []):
+        accession, filed = column("accessionNumber", i), column("filingDate", i)
+        if form != RESULTS_FORM or not accession or _parse_date(filed) is None:
+            continue
+        if RESULTS_ITEM not in [item.strip() for item in column("items", i).split(",")]:
+            continue
+        doc = column("primaryDocument", i)
+        found.append(Filing(form, accession, filed, column("reportDate", i), doc, cik, filing_url(cik, accession, doc)))
+    found.sort(key=lambda f: f.filing_date, reverse=True)
+    return found
+
+
 def latest_and_previous(filings: list[Filing]) -> tuple[Filing | None, Filing | None]:
     return (
         filings[0] if filings else None,
@@ -379,13 +406,18 @@ def filings_with_facts(facts_json: dict[str, Any], filings: list[Filing]) -> lis
     return [x for x in filings if x.accession in accessions]
 
 
+def find_company(client: SecClient, ticker: str) -> tuple[str, int, str, dict[str, Any]]:
+    """Resolve a ticker; return (ticker, cik, title, the company's submissions document)."""
+    ticker = normalize_ticker(ticker)
+    cik, title = resolve_ticker(client, ticker)
+    return ticker, cik, title, client.submissions(cik)
+
+
 def find_company_filings(
     client: SecClient, ticker: str
 ) -> tuple[str, int, str, list[Filing], str | None]:
     """Resolve a ticker; return (ticker, cik, title, periodic filings newest first, SIC)."""
-    ticker = normalize_ticker(ticker)
-    cik, title = resolve_ticker(client, ticker)
-    submissions = client.submissions(cik)
+    ticker, cik, title, submissions = find_company(client, ticker)
     filings = list_periodic_filings(submissions, cik)
     if not filings:
         raise NoPeriodicFilings(ticker, title)

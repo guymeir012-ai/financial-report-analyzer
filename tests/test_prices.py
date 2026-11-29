@@ -151,7 +151,8 @@ def test_peers_empty_or_wrong_shape_is_empty_list(body):
 def test_metrics_fields():
     client, _, _ = finnhub({METRIC_URL: FakeResponse(200, METRIC)})
     m = client.metrics("NVDA")
-    assert m == {"pe_ttm": 25.2472, "eps_ttm": 7.9108, "market_cap": 4981228.94, "fetched_at": 1_800_000_000.0}
+    assert m == {"pe_ttm": 25.2472, "eps_ttm": 7.9108, "market_cap": 4981228.94, "latest_quarter": None,
+                 "fetched_at": 1_800_000_000.0}
 
 
 @pytest.mark.parametrize("metric", [
@@ -169,7 +170,7 @@ def test_metrics_missing_or_bad_numbers_are_none(metric):
 
 def test_metrics_without_metric_block():
     client, _, _ = finnhub({METRIC_URL: FakeResponse(200, {"symbol": "ZZZZQQ", "series": {}})})
-    assert client.metrics("NVDA") == {"pe_ttm": None, "eps_ttm": None, "market_cap": None,
+    assert client.metrics("NVDA") == {"pe_ttm": None, "eps_ttm": None, "market_cap": None, "latest_quarter": None,
                                       "fetched_at": 1_800_000_000.0}
 
 
@@ -459,3 +460,81 @@ def test_huge_numbers_in_quote_and_metrics_are_none():
     client, _, _ = finnhub({QUOTE_URL: FakeResponse(200, {**QUOTE, "pc": 10 ** 400}),
                             METRIC_URL: FakeResponse(200, {"metric": {"peTTM": 10 ** 400}})})
     assert client.quote("NVDA")["previous_close"] is None and client.metrics("NVDA")["pe_ttm"] is None
+
+
+# ---- the newest quarter in Finnhub's numbers, and the earnings calendar ----
+
+SERIES = {"quarterly": {"eps": [
+    {"period": "2026-07-26", "v": 2.4578}, {"period": "2026-10-25", "v": 2.6994}, {"period": "2026-04-26", "v": 2.3911},
+]}}
+CALENDAR_URL = finnhub_url("/calendar/earnings", symbol="NVDA", to="2026-11-20", **{"from": "2026-11-14"})
+CALENDAR_BODY = {"earningsCalendar": [
+    {"symbol": "NVDA", "date": "2026-11-17", "hour": "amc", "quarter": 3, "year": 2027, "epsEstimate": 2.5252,
+     "epsActual": 2.68, "revenueEstimate": 111294878734, "revenueActual": 115844000000},
+]}
+
+
+def test_metrics_latest_quarter_is_the_newest_period_whatever_the_order():
+    client, _, _ = finnhub({METRIC_URL: FakeResponse(200, {**METRIC, "series": SERIES})})
+    assert client.metrics("NVDA")["latest_quarter"] == {"period": "2026-10-25", "eps": 2.6994}
+
+
+@pytest.mark.parametrize("series", [
+    None, {}, [], "x", {"quarterly": None}, {"quarterly": {}}, {"quarterly": {"eps": None}},
+    {"quarterly": {"eps": "x"}}, {"quarterly": {"eps": [None, 5, "x", {}]}},
+    {"quarterly": {"eps": [{"period": "2026-10-25"}, {"v": 2.7}, {"period": "25.10.2026", "v": 2.7},
+                           {"period": "2026-10-25", "v": "2.7"}, {"period": "2026-10-25", "v": float("nan")},
+                           {"period": "2026-10-25", "v": True}, {"period": 20261025, "v": 2.7}]}},
+])
+def test_metrics_latest_quarter_is_none_for_missing_or_bad_series(series):
+    client, _, _ = finnhub({METRIC_URL: FakeResponse(200, {**METRIC, "series": series})})
+    assert client.metrics("NVDA")["latest_quarter"] is None
+
+
+def test_earnings_calendar_request_and_fields():
+    client, session, _ = finnhub({CALENDAR_URL: FakeResponse(200, CALENDAR_BODY)})
+    result = client.earnings_calendar("nvda", "2026-11-14", "2026-11-20")
+    (url, kwargs), = session.calls
+    assert url == CALENDAR_URL and KEY not in url and kwargs["headers"]["X-Finnhub-Token"] == KEY
+    assert result == {"entries": [{"date": "2026-11-17", "revenue": 115844000000.0, "eps": 2.68}],
+                      "fetched_at": 1_800_000_000.0}
+
+
+@pytest.mark.parametrize("body", [None, [], {}, "x", {"earningsCalendar": None}, {"earningsCalendar": "x"},
+                                  {"earningsCalendar": [None, 5, {}, {"date": "17.11.2026"}, {"date": None}]}])
+def test_earnings_calendar_wrong_shape_is_empty(body):
+    client, _, _ = finnhub({CALENDAR_URL: FakeResponse(200, body if body is not None else {})})
+    assert client.earnings_calendar("NVDA", "2026-11-14", "2026-11-20")["entries"] == []
+
+
+def test_earnings_calendar_newest_first_and_bad_numbers_are_none():
+    body = {"earningsCalendar": [
+        {"date": "2026-08-26", "revenueActual": 96_221_000_000, "epsActual": 2.46},
+        {"date": "2026-11-17", "revenueActual": "115844000000", "epsActual": None},
+        {"date": "2026-11-18", "revenueActual": 10 ** 400, "epsActual": float("nan")},
+    ]}
+    client, _, _ = finnhub({CALENDAR_URL: FakeResponse(200, body)})
+    assert client.earnings_calendar("NVDA", "2026-11-14", "2026-11-20")["entries"] == [
+        {"date": "2026-11-18", "revenue": None, "eps": None}, {"date": "2026-11-17", "revenue": None, "eps": None},
+        {"date": "2026-08-26", "revenue": 96_221_000_000.0, "eps": 2.46}]
+
+
+@pytest.mark.parametrize("start, end", [("2026-11-20", "2026-11-14"), ("14.11.2026", "2026-11-20"),
+                                        ("2026-11-14&x=1", "2026-11-20"), (None, "2026-11-20")])
+def test_earnings_calendar_rejects_bad_dates_before_any_request(start, end):
+    client, session, _ = finnhub({})
+    with pytest.raises((ValueError, TypeError)):
+        client.earnings_calendar("NVDA", start, end)
+    assert session.calls == []
+
+
+def test_earnings_calendar_is_cached_for_a_day(tmp_path):
+    clock = Clock()
+    client, session, _ = finnhub({CALENDAR_URL: FakeResponse(200, CALENDAR_BODY)}, tmp_path, clock)
+    client.earnings_calendar("NVDA", "2026-11-14", "2026-11-20")
+    clock.now += 24 * HOUR - 1
+    client.earnings_calendar("NVDA", "2026-11-14", "2026-11-20")
+    assert len(session.calls) == 1
+    clock.now += 2
+    client.earnings_calendar("NVDA", "2026-11-14", "2026-11-20")
+    assert len(session.calls) == 2

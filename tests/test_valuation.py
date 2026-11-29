@@ -253,6 +253,7 @@ def test_build_valuation_full(nvda_client):
     assert cur["pe"]["value"] == pytest.approx(203.48 / (TTM_LATEST / 24_285e6))
     assert cur["price"]["as_of"] == "2026-11-04T17:56:28+00:00" and cur["price"]["timestamp"] == 1793814988
     assert cur["cross_check"] == {"provider": "Finnhub", "pe_ttm": 25.8, "eps_ttm": 7.91, "market_cap": 4_981_229,
+                                  "latest_quarter": None,
                                   "as_of": "2027-01-15T08:00:00+00:00"}
     assert out["history"]["status"] == "ok" and out["history"]["summary"]["count"] == 3
     assert ti.calls == [("NVDA", "2026-01-25")]

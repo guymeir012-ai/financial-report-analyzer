@@ -85,11 +85,46 @@ def nvda_valuation(client, providers):
 
 
 def test_eps_ttm_matches_finnhub_within_3_percent(nvda_valuation):
-    _, val = nvda_valuation
-    ours, theirs = val["current"]["eps"]["value"], val["current"]["cross_check"]["eps_ttm"]
+    from backend.announcement import pending_announcement
+
+    loaded, val = nvda_valuation
+    cross = val["current"]["cross_check"]
+    quarter = cross.get("latest_quarter")
+    if quarter and quarter["period"] > loaded["periodic"][0].report_date:
+        # Finnhub already counts a quarter whose full report is not on EDGAR yet. The two numbers
+        # then differ by a whole quarter, and the page must say so: the announcement is pending.
+        assert pending_announcement(loaded) is not None
+        return
+    ours, theirs = val["current"]["eps"]["value"], cross["eps_ttm"]
     assert ours == pytest.approx(theirs, rel=0.03)
-    pe_ours, pe_theirs = val["current"]["pe"]["value"], val["current"]["cross_check"]["pe_ttm"]
+    pe_ours, pe_theirs = val["current"]["pe"]["value"], cross["pe_ttm"]
     assert pe_ours == pytest.approx(pe_theirs, rel=0.05)
+
+
+@pytest.mark.parametrize("ticker", ["NVDA", "AAPL", "CLF"])
+def test_new_results_block_matches_what_edgar_and_finnhub_say(client, providers, ticker):
+    """The block appears exactly when an 8-K with results is newer than the newest 10-Q / 10-K on EDGAR."""
+    from backend.announcement import build_announcement, pending_announcement
+    from backend.app import create_app
+    from backend.ratios import analyze, load_company
+    from backend.valuation import build_valuation
+
+    loaded = load_company(ticker, client)
+    pending = pending_announcement(loaded)
+    html = create_app(client, finnhub=providers[0], tiingo=providers[1]).test_client().get(f"/summary/{ticker}").get_data(as_text=True)
+    assert ('id="fresh"' in html) is (pending is not None)
+    if pending is None:
+        print(f"\n{ticker}: no announcement after the newest report ({loaded['periodic'][0].filing_date})")
+        return
+    assert pending.url.startswith("https://www.sec.gov/Archives/edgar/data/") and pending.url in html
+    assert pending.filing_date > loaded["periodic"][0].filing_date
+    filing = analyze(ticker, client, loaded)["latest"]["filing"]
+    result = build_announcement(loaded, filing, build_valuation(loaded, *providers), providers[0])
+    numbers = result["numbers"]
+    print(f"\n{ticker}: results announced {pending.filing_date}, page rests on {filing['report_date']}, numbers: {numbers}")
+    if numbers:
+        assert numbers["period"] > filing["report_date"] and 'data-numbers="yes"' in html
+    assert not any(word in html for word in ("קנייה", "מכירה", "המלצ", "Buy", "Sell"))
 
 
 @pytest.mark.parametrize("ticker", ["NVDA", "JPM", "RIVN"])

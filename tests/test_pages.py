@@ -1004,3 +1004,111 @@ def test_news_says_when_the_provider_answer_was_full(nvda_client):
             'מהחדשה לישנה. ייתכן שכתבות מוקדמות יותר בתקופה לא התקבלו.</p>') in sec
     assert ">25.08.2026</bdi> ל-" in sec                    # the dates that really arrived, not the whole period
     assert_clean(resp)
+
+
+# ---------- results announced after the last filed report ----------
+
+from tests.conftest import with_filings  # noqa: E402
+
+ANNOUNCED_ROW = {"filingDate": "2026-11-17", "reportDate": "2026-11-17", "items": "2.02,9.01",
+                 "accessionNumber": "0001045810-26-000088", "primaryDocument": "nvda-20261117.htm"}
+ANNOUNCED_LINK = "https://www.sec.gov/Archives/edgar/data/1045810/000104581026000088/nvda-20261117.htm"
+NEW_QUARTER = {"period": "2026-10-25", "eps": 2.6994}
+FRESH_METRICS = {**PEER_METRICS, "NVDA": {"pe_ttm": 16.03, "eps_ttm": 9.3068, "market_cap": 4_981_229,
+                                          "latest_quarter": NEW_QUARTER}}
+FRESH_CALENDAR = [{"date": "2026-11-17", "revenue": 115_844_000_000.0, "eps": 2.68}]
+
+
+def fresh_app(nvda_submissions, nvda_facts, rows=(ANNOUNCED_ROW,), metrics=FRESH_METRICS, finnhub=None, **stub):
+    client = make_client(with_filings(nvda_submissions, list(rows)), nvda_facts)
+    fh = finnhub if finnhub is not None else StubFinnhub(
+        quote=QUOTE, peers=["AVGO", "AMD", "INTC", "MU", "TXN"], metrics=metrics, calendar=FRESH_CALENDAR, **stub)
+    return create_app(client, finnhub=fh, tiingo=StubTiingo(CLOSES)).test_client(), fh
+
+
+def fresh_block(html: str) -> str:
+    return re.search(r'<section class="panel fresh".*?</section>', html, re.S).group(0)
+
+
+def test_new_results_block_with_the_official_announcement_and_the_new_numbers(nvda_submissions, nvda_facts):
+    http, fh = fresh_app(nvda_submissions, nvda_facts)
+    resp = http.get("/summary/NVDA")
+    html = text_of(resp)
+    block = fresh_block(html)
+    assert resp.status_code == 200 and html.count('<tr data-key=') == 9 and 'data-numbers="yes"' in block
+    assert '<h2>פורסמו תוצאות חדשות ב-<bdi dir="ltr" class="num">17.11.2026</bdi></h2>' in block
+    assert ("הדוח המלא של הרבעון הזה עוד לא הוגש ל-SEC. שאר העמוד מבוסס על הדוח האחרון שהוגש, "
+            'לתקופה שהסתיימה ב-<bdi dir="ltr" class="num">26.07.2026</bdi>.') in block
+    assert f'<a class="btn btn-small" href="{ANNOUNCED_LINK}" target="_blank" rel="noopener noreferrer">' in block
+    assert "הודעת התוצאות באתר SEC" in block
+    for label, value in (("הכנסות הרבעון החדש", "115,844"), ("רווח למניה ברבעון החדש", "$2.70"),
+                         ("רווח למניה, 12 חודשים", "$9.31"), ("מכפיל רווח מעודכן", "16.0x")):
+        assert re.search(rf"<dt>{re.escape(label)}</dt><dd><bdi dir=\"ltr\" class=\"num\">{re.escape(value)}</bdi>", block), label
+    assert ('המספרים האלה הם של Finnhub, וכוללים את הרבעון שהסתיים ב-<bdi dir="ltr" class="num">25.10.2026</bdi>.'
+            in block) and "שעון ישראל" in block
+    assert ("earnings_calendar", "NVDA", "2026-11-14", "2026-11-20") in fh.calls
+    assert_clean(resp)
+
+
+def test_new_results_block_sits_under_the_header_and_marks_our_multiple(nvda_submissions, nvda_facts):
+    html = text_of(fresh_app(nvda_submissions, nvda_facts)[0].get("/summary/NVDA"))
+    assert html.index('class="panel summary-head"') < html.index('id="fresh"') < html.index('id="reading"')
+    head = re.search(r'<section class="panel summary-head">.*?</section>', html, re.S).group(0)
+    assert ">25.6x<" in head and '<span class="fact-sub">לפי הדוח האחרון שהוגש</span>' in head
+    # every computed number still comes from the filed report: the rest of the page is unchanged
+    plain = text_of(valuation_app(make_client(nvda_submissions, nvda_facts)).get("/summary/NVDA"))
+    assert html[html.index('id="reading"'):html.index('id="valuation"')] == plain[plain.index('id="reading"'):plain.index('id="valuation"')]
+
+
+def test_no_block_without_a_newer_announcement(nvda_client, nvda_submissions, nvda_facts):
+    for http in (valuation_app(nvda_client),
+                 fresh_app(nvda_submissions, nvda_facts, rows=[{**ANNOUNCED_ROW, "filingDate": "2026-08-26"}])[0],
+                 fresh_app(nvda_submissions, nvda_facts, rows=[{**ANNOUNCED_ROW, "items": "5.02,9.01"}])[0]):
+        html = text_of(http.get("/summary/NVDA"))
+        assert 'id="fresh"' not in html and "פורסמו תוצאות חדשות" not in html and "לפי הדוח האחרון שהוגש" not in html
+
+
+def test_no_block_once_the_full_report_is_filed(nvda_submissions, nvda_facts):
+    rows = [ANNOUNCED_ROW, {"form": "10-Q", "filingDate": "2026-11-19", "reportDate": "2026-10-25", "items": "",
+                            "accessionNumber": "0001045810-26-000090", "primaryDocument": "nvda-20261025.htm"}]
+    resp = fresh_app(nvda_submissions, nvda_facts, rows=rows)[0].get("/summary/NVDA")
+    html = text_of(resp)
+    assert resp.status_code == 200 and 'id="fresh"' not in html
+    assert "קיים דוח חדש יותר" in html                       # the existing notice about a report without data yet
+
+
+def test_block_without_provider_numbers_still_states_the_gap(nvda_submissions, nvda_facts):
+    """The provider has not caught up yet, or there is no key: the announcement and its link are still shown."""
+    for http in (fresh_app(nvda_submissions, nvda_facts, metrics=PEER_METRICS)[0],
+                 create_app(make_client(with_filings(nvda_submissions, [ANNOUNCED_ROW]), nvda_facts)).test_client()):
+        resp = http.get("/summary/NVDA")
+        block = fresh_block(text_of(resp))
+        assert 'data-numbers="no"' in block and "פורסמו תוצאות חדשות" in block and ANNOUNCED_LINK in block
+        assert "<dl" not in block and "המספרים האלה" not in block
+        assert_clean(resp)
+
+
+def test_block_leaves_out_what_the_provider_does_not_have(nvda_submissions, nvda_facts):
+    http, _ = fresh_app(nvda_submissions, nvda_facts, calendar_error=PriceError(status=429))
+    block = fresh_block(text_of(http.get("/summary/NVDA")))
+    assert "הכנסות הרבעון החדש" not in block and "$2.70" in block and "16.0x" in block
+
+
+def test_announcement_crash_never_breaks_the_page(nvda_submissions, nvda_facts, caplog):
+    http, _ = fresh_app(nvda_submissions, nvda_facts, calendar_error=RuntimeError("boom"))
+    resp = http.get("/summary/NVDA")
+    html = text_of(resp)
+    assert resp.status_code == 200 and html.count('<tr data-key=') == 9 and 'id="fresh"' not in html
+    assert "boom" not in html and "Announcement check failed" in caplog.text
+    assert_clean(resp)
+
+
+def test_block_has_no_scripts_inline_styles_or_links_outside_sec(nvda_submissions, nvda_facts):
+    resp = fresh_app(nvda_submissions, nvda_facts)[0].get("/summary/NVDA")
+    html = text_of(resp)
+    block = fresh_block(html)
+    assert resp.headers["Content-Security-Policy"] == CSP
+    assert " style=" not in block and "<script" not in block.lower()
+    assert SEC_LINK.findall(block) == [ANNOUNCED_LINK]
+    external = [u for u in SEC_LINK.findall(html) if u.startswith("http")]
+    assert all(u.startswith("https://www.sec.gov/") for u in external)       # no news in this stub: SEC only

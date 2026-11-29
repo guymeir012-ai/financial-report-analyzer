@@ -59,6 +59,25 @@ def _number(value: Any) -> float | None:
         return None
 
 
+def _latest_quarter_eps(data: Any) -> dict[str, Any] | None:
+    """The newest quarter in Finnhub's quarterly EPS series: {"period": ISO day, "eps": number}, or None."""
+    series = data.get("series") if isinstance(data, dict) else None
+    quarterly = series.get("quarterly") if isinstance(series, dict) else None
+    rows = quarterly.get("eps") if isinstance(quarterly, dict) else None
+    latest: dict[str, Any] | None = None
+    for row in rows if isinstance(rows, list) else []:
+        if not isinstance(row, dict):
+            continue
+        value = _number(row.get("v"))
+        try:
+            period = _iso_day(row.get("period"))
+        except ValueError:
+            continue
+        if value is not None and (latest is None or period > latest["period"]):
+            latest = {"period": period, "eps": value}
+    return latest
+
+
 class _JsonProvider:
     name = "provider"
 
@@ -191,8 +210,30 @@ class FinnhubClient(_JsonProvider):
             "pe_ttm": _number(metric.get("peTTM")),
             "eps_ttm": _number(metric.get("epsTTM")),
             "market_cap": _number(metric.get("marketCapitalization")),
+            "latest_quarter": _latest_quarter_eps(data),
             "fetched_at": fetched_at,
         }
+
+    def earnings_calendar(self, symbol: str, start: str, end: str) -> dict[str, Any]:
+        """Reported results between two ISO dates: per entry the day, revenue (USD) and EPS; None when absent."""
+        symbol = normalize_ticker(symbol)
+        start, end = _iso_day(start), _iso_day(end)
+        if start > end:
+            raise ValueError("start must not be after end")
+        data, fetched_at = self._get("/calendar/earnings", {"symbol": symbol, "from": start, "to": end}, TTL_DAY)
+        rows = data.get("earningsCalendar") if isinstance(data, dict) else None
+        entries: list[dict[str, Any]] = []
+        for row in rows if isinstance(rows, list) else []:
+            if not isinstance(row, dict):
+                continue
+            try:
+                day = _iso_day(row.get("date"))
+            except ValueError:
+                continue
+            entries.append({"date": day, "revenue": _number(row.get("revenueActual")),
+                            "eps": _number(row.get("epsActual"))})
+        entries.sort(key=lambda e: e["date"], reverse=True)
+        return {"entries": entries, "fetched_at": fetched_at}
 
     def company_news(self, symbol: str, start: str, end: str) -> dict[str, Any]:
         """Company news published between two ISO dates (inclusive), in Finnhub's order.

@@ -110,12 +110,32 @@
         <span class="fact-sub"><bdi dir="ltr" class="num">{{ v.price.as_of }}</bdi>{% if v.price.as_of_label %} {{ v.price.as_of_label }}{% endif %} · {{ v.price.provider }}</span>
       {% else %}<span class="status">{{ v.status_he or "לא זמין כרגע" }}</span>{% endif %}</dd>
     </div>
-    <div class="fact fact-pe"><dt>מכפיל רווח (P/E TTM)</dt><dd>{{ value_cell(v.pe) }}</dd></div>
+    <div class="fact fact-pe"><dt>מכפיל רווח (P/E TTM)</dt><dd>{{ value_cell(v.pe) }}{% if a %}<span class="fact-sub">לפי הדוח האחרון שהוגש</span>{% endif %}</dd></div>
   </dl>
   {% if s.latest.url %}
   <a class="btn btn-small" href="{{ s.latest.url }}" target="_blank" rel="noopener noreferrer">הדוח באתר SEC ↗</a>
   {% endif %}
 </section>
+
+{% if a %}
+<section class="panel fresh" id="fresh" data-numbers="{{ 'yes' if a.numbers else 'no' }}">
+  <h2>פורסמו תוצאות חדשות ב-<bdi dir="ltr" class="num">{{ a.date }}</bdi></h2>
+  <p class="fresh-text">הדוח המלא של הרבעון הזה עוד לא הוגש ל-SEC. שאר העמוד מבוסס על הדוח האחרון שהוגש, לתקופה שהסתיימה ב-<bdi dir="ltr" class="num">{{ a.based_on_date }}</bdi>.</p>
+  {% if a.numbers %}
+  {% set q = a.numbers %}
+  <dl class="facts fresh-facts">
+    {% if q.revenue %}<div class="fact"><dt>הכנסות הרבעון החדש</dt><dd><bdi dir="ltr" class="num">{{ q.revenue }}</bdi> <span class="unit">מיליוני דולר</span></dd></div>{% endif %}
+    {% if q.eps_quarter %}<div class="fact"><dt>רווח למניה ברבעון החדש</dt><dd><bdi dir="ltr" class="num">{{ q.eps_quarter }}</bdi></dd></div>{% endif %}
+    {% if q.eps_ttm %}<div class="fact"><dt>רווח למניה, 12 חודשים</dt><dd><bdi dir="ltr" class="num">{{ q.eps_ttm }}</bdi></dd></div>{% endif %}
+    {% if q.pe %}<div class="fact"><dt>מכפיל רווח מעודכן</dt><dd><bdi dir="ltr" class="num">{{ q.pe }}</bdi></dd></div>{% endif %}
+  </dl>
+  <p class="fresh-source">המספרים האלה הם של {{ q.provider }}, וכוללים את הרבעון שהסתיים ב-<bdi dir="ltr" class="num">{{ q.period }}</bdi>. נכון ל-<bdi dir="ltr" class="num">{{ q.as_of }}</bdi>{% if q.as_of_label %} {{ q.as_of_label }}{% endif %}.</p>
+  {% endif %}
+  {% if a.url %}
+  <a class="btn btn-small" href="{{ a.url }}" target="_blank" rel="noopener noreferrer">הודעת התוצאות באתר SEC ↗</a>
+  {% endif %}
+</section>
+{% endif %}
 
 {% if s.notice_he %}
 <div class="alert alert-notice" role="note"><p>{{ s.notice_he }}</p></div>
