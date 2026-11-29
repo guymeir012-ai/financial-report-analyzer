@@ -56,6 +56,23 @@ def previous(nvda_filings) -> Filing:
     return next(x for x in nvda_filings if x.accession == PREVIOUS_ACCN)
 
 
+def with_filings(submissions: dict[str, Any], rows: list[dict[str, str]]) -> dict[str, Any]:
+    """A copy of a submissions document with extra filings on top; each row may set form, filingDate,
+    reportDate, items, accessionNumber and primaryDocument."""
+    import copy
+
+    out = copy.deepcopy(submissions)
+    recent = out["filings"]["recent"]
+    count = len(recent["form"])
+    recent.setdefault("items", [""] * count)
+    for n, row in enumerate(rows):
+        defaults = {"form": "8-K", "filingDate": "2026-11-17", "reportDate": "2026-11-17", "items": "2.02,9.01",
+                    "accessionNumber": f"0001045810-26-9{n:05d}", "primaryDocument": f"nvda-8k-{n}.htm"}
+        for column in recent:
+            recent[column].insert(n, row.get(column, defaults.get(column, "")))
+    return out
+
+
 def make_filing(form="10-Q", accession="0000000001-26-000001", report_date="2026-06-30",
                 filing_date="2026-08-01", cik=1, doc="x-20260630.htm") -> Filing:
     return Filing(form, accession, filing_date, report_date, doc, cik, filing_url(cik, accession, doc))
@@ -145,11 +162,18 @@ def nvda_client(nvda_session, fake_time):
 
 class StubFinnhub:
     def __init__(self, quote=None, peers=(), metrics=None, failing=(), peers_error=None, quote_error=None,
-                 news=(), news_error=None):
+                 news=(), news_error=None, calendar=(), calendar_error=None):
         self._quote, self._peers, self._metrics = quote, list(peers), metrics or {}
         self.failing, self.peers_error, self.quote_error = set(failing), peers_error, quote_error
         self._news, self.news_error = list(news), news_error
+        self._calendar, self.calendar_error = list(calendar), calendar_error
         self.calls = []
+
+    def earnings_calendar(self, symbol, start, end):
+        self.calls.append(("earnings_calendar", symbol, start, end))
+        if self.calendar_error:
+            raise self.calendar_error
+        return {"entries": [dict(e) for e in self._calendar], "fetched_at": 1_800_000_000.0}
 
     def company_news(self, symbol, start, end):
         self.calls.append(("company_news", symbol, start, end))

@@ -277,9 +277,14 @@ def _growth_vs_previous(
 
 def load_company(ticker: str, client: SecClient) -> dict[str, Any]:
     """Everything one analysis needs from SEC: identity, periodic filings and the XBRL facts."""
-    ticker, cik, title, periodic, sic = f.find_company_filings(client, ticker)
+    ticker, cik, title, submissions = f.find_company(client, ticker)
+    periodic = f.list_periodic_filings(submissions, cik)
+    if not periodic:
+        raise f.NoPeriodicFilings(ticker, title)
+    sic = submissions.get("sic")
     return {
-        "ticker": ticker, "cik": cik, "company": title, "periodic": periodic, "sic": sic,
+        "ticker": ticker, "cik": cik, "company": title, "periodic": periodic, "sic": str(sic) if sic else None,
+        "announcements": f.list_results_announcements(submissions, cik),
         "facts_json": client.company_facts(cik),
     }
 

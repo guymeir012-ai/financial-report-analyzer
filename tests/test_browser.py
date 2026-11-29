@@ -40,6 +40,31 @@ def base_url(nvda_facts, nvda_submissions):
 
 
 @pytest.fixture(scope="module")
+def fresh_url(nvda_facts, nvda_submissions):
+    """The same app when results were announced after the last filed report."""
+    from tests.conftest import with_filings
+
+    announced = {"filingDate": "2026-11-17", "reportDate": "2026-11-17", "items": "2.02,9.01",
+                 "accessionNumber": "0001045810-26-000088", "primaryDocument": "nvda-20261117.htm"}
+    session = FakeSession({
+        sec_client.TICKERS_URL: FakeResponse(200, TICKERS),
+        sec_client.SUBMISSIONS_URL.format(cik=NVDA_CIK): FakeResponse(200, with_filings(nvda_submissions, [announced])),
+        sec_client.COMPANY_FACTS_URL.format(cik=NVDA_CIK): FakeResponse(200, nvda_facts),
+    })
+    metrics = {**PEER_METRICS, "NVDA": {"pe_ttm": 16.03, "eps_ttm": 9.3068, "market_cap": 4_981_229,
+                                        "latest_quarter": {"period": "2026-10-25", "eps": 2.6994}}}
+    finnhub = StubFinnhub(quote=QUOTE, peers=["AVGO", "AMD", "INTC", "MU", "TXN"], metrics=metrics, news=NEWS,
+                          calendar=[{"date": "2026-11-17", "revenue": 115_844_000_000.0, "eps": 2.68}])
+    app = create_app(SecClient(TEST_UA, session=session, min_interval=0), finnhub=finnhub, tiingo=StubTiingo(CLOSES))
+    server = make_server("127.0.0.1", 0, app, threaded=True)
+    thread = threading.Thread(target=server.serve_forever, daemon=True)
+    thread.start()
+    yield f"http://127.0.0.1:{server.server_port}"
+    server.shutdown()
+    thread.join(timeout=5)
+
+
+@pytest.fixture(scope="module")
 def browser():
     with sync_api.sync_playwright() as pw:
         try:
@@ -234,4 +259,28 @@ def test_news_section_fits_a_narrow_phone(browser, base_url):
     box = page.locator("#news .news-item").first.bounding_box()
     assert box["x"] >= 0 and box["x"] + box["width"] <= 390
     assert page.evaluate("document.documentElement.scrollWidth") <= 390
+    context.close()
+
+
+def test_new_results_block_is_seen_first_and_fits_both_screens(browser, fresh_url, base_url):
+    for width in (1440, 390):
+        context = browser.new_context(viewport={"width": width, "height": 900})
+        context.route("**/*", lambda route: route.continue_() if route.request.url.startswith(fresh_url) else route.abort())
+        page = context.new_page()
+        page.goto(fresh_url + "/summary/NVDA")
+        block = page.locator("#fresh")
+        assert block.is_visible() and "פורסמו תוצאות חדשות" in block.inner_text()
+        assert block.bounding_box()["y"] < page.locator("#reading").bounding_box()["y"]
+        assert block.locator("dd bdi").first.evaluate("el => getComputedStyle(el).direction") == "ltr"
+        assert block.locator("a").get_attribute("href").startswith("https://www.sec.gov/Archives/edgar/data/1045810/")
+        text = block.inner_text()
+        assert "115,844" in text and "$2.70" in text and "16.0x" in text and "25.10.2026" in text
+        box = block.bounding_box()
+        assert box["x"] >= 0 and box["x"] + box["width"] <= width
+        assert page.evaluate("document.documentElement.scrollWidth") <= width
+        context.close()
+    context = browser.new_context(viewport={"width": 1440, "height": 900})
+    plain = context.new_page()
+    plain.goto(base_url + "/summary/NVDA")
+    assert plain.locator("#fresh").count() == 0
     context.close()

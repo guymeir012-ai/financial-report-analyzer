@@ -326,6 +326,7 @@ def build_valuation(loaded: dict[str, Any], finnhub: FinnhubClient | None,
         try:
             m = finnhub.metrics(ticker)
             cross_check = {"provider": "Finnhub", "pe_ttm": m["pe_ttm"], "eps_ttm": m["eps_ttm"],
+                           "latest_quarter": m.get("latest_quarter"),
                            "market_cap": m["market_cap"], "as_of": _iso_utc(m["fetched_at"])}
         except PriceError as exc:
             log.warning("Finnhub metrics unavailable (status=%s)", exc.status)

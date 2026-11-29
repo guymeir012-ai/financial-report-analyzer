@@ -306,6 +306,15 @@ p { margin: 0; }
 .explanation p { margin-top: 8px; color: var(--text); font-size: 15px; line-height: 1.7; }
 .val-warning { margin-top: 24px; }
 
+/* ---- results announced after the last filed report ---- */
+.fresh { padding: 20px 28px 22px; margin-bottom: 20px; border-color: var(--warn); }
+.fresh h2 { font-size: 20px; color: var(--warn); }
+.fresh-text { margin-top: 8px; color: var(--text); font-size: 15px; }
+.fresh-facts { margin: 16px 0 0; }
+.fresh-facts dd { font-size: 20px; font-weight: 700; }
+.fresh-source { margin-top: 10px; color: var(--muted); font-size: 12.5px; }
+.fresh .btn { margin-top: 16px; }
+
 /* ---- news ---- */
 .news { margin-top: 20px; }
 .news-wrap { padding: 4px 28px 24px; }
@@ -343,6 +352,7 @@ span.news-title.status { color: var(--muted); font-weight: 400; }
   .ratio-table td.cell { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; flex-wrap: wrap; }
   .ratio-table td.cell::before { content: attr(data-label); color: var(--muted); font-size: 13px; }
   .val-body, .news-wrap { padding: 4px 20px 20px; }
+  .fresh { padding: 18px 20px 20px; }
   .news-item { grid-template-columns: 1fr; }
   .highlights, .stage, .prev-quarter { margin-inline: 20px; }
   .comparison h3, .net-text, .reading-empty { padding-inline: 20px; }

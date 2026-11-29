@@ -632,3 +632,30 @@ def build_news_view(news: dict[str, Any] | None) -> dict[str, Any]:
         "any_hidden": any(r["hidden"] for r in rows),
     })
     return view
+
+
+# ---- results announced after the last filed report ----
+
+def build_announcement_view(result: dict[str, Any] | None) -> dict[str, Any] | None:
+    """View model of the "new results" block; `result` is `build_announcement()` output or None."""
+    if not result:
+        return None
+    filing, based_on = result.get("filing") or {}, result.get("based_on") or {}
+    view: dict[str, Any] = {
+        "date": format_date(filing.get("filing_date")), "url": safe_sec_url(filing.get("url")),
+        "based_on_date": format_date(based_on.get("report_date")), "based_on_form": based_on.get("form", ""),
+        "numbers": None,
+    }
+    numbers = result.get("numbers")
+    if numbers:
+        as_of, label = format_as_of(numbers.get("as_of"))
+        revenue = numbers.get("revenue")
+        view["numbers"] = {
+            "provider": numbers.get("provider", ""), "period": format_date(numbers.get("period")),
+            "revenue": format_millions(revenue) if _finite(revenue) else None,
+            "eps_quarter": format_value("eps_ttm", numbers.get("eps_quarter")) if _finite(numbers.get("eps_quarter")) else None,
+            "eps_ttm": format_value("eps_ttm", numbers.get("eps_ttm")) if _finite(numbers.get("eps_ttm")) else None,
+            "pe": format_value("pe_ttm", numbers.get("pe_ttm")) if _finite(numbers.get("pe_ttm")) else None,
+            "as_of": as_of, "as_of_label": label,
+        }
+    return view
