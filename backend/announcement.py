@@ -58,7 +58,7 @@ def _new_quarter_numbers(cross_check: dict[str, Any] | None, report_date: date |
     }
 
 
-def _announced_revenue(finnhub: Any, ticker: str, announced: date) -> float | None:
+def announced_revenue(finnhub: Any, ticker: str, announced: date) -> float | None:
     """Revenue of the announced quarter from the provider's earnings calendar, or None."""
     start = (announced - timedelta(days=CALENDAR_MARGIN_DAYS)).isoformat()
     end = (announced + timedelta(days=CALENDAR_MARGIN_DAYS)).isoformat()
@@ -88,7 +88,7 @@ def build_announcement(loaded: dict[str, Any], filing: dict[str, Any], valuation
     cross_check = ((valuation or {}).get("current") or {}).get("cross_check")
     numbers = _new_quarter_numbers(cross_check, report_date)
     if numbers is not None and finnhub is not None:
-        numbers["revenue"] = _announced_revenue(finnhub, loaded["ticker"], date.fromisoformat(announcement.filing_date))
+        numbers["revenue"] = announced_revenue(finnhub, loaded["ticker"], date.fromisoformat(announcement.filing_date))
     return {
         "filing": announcement.to_dict(),
         "based_on": {"form": filing.get("form", ""), "report_date": filing.get("report_date", "")},

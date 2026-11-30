@@ -266,3 +266,79 @@ def test_pages_render_live_with_news(client, finnhub_live):
     assert '<section class="panel news" id="news" data-status="ok">' in html and 'class="news-item"' in html
     assert "<script" not in html.lower() and " style=" not in html
     assert not any(word in html for word in ("קנייה", "מכירה", "המלצ", "Buy", "Sell"))
+
+
+# ---------- the new quarter, read from the results announcement ----------
+
+NVDA_ANNOUNCEMENT = "0001045810-26-000088"      # the 8-K of 17.11.2026, quarter ended 25.10.2026
+NVDA_PRESS_RELEASE = "https://www.sec.gov/Archives/edgar/data/1045810/000104581026000088/q3fy27pr.htm"
+
+
+def test_announcement_exhibits_and_reading_against_the_real_document(client):
+    """A filed document never changes, so these numbers are a fixed point of the real fetch and the reader."""
+    from datetime import date
+
+    from backend.announcement_reader import read_announcement
+
+    exhibits = client.results_exhibits(1045810, NVDA_ANNOUNCEMENT)
+    assert exhibits[0] == {"type": "EX-99.1", "url": NVDA_PRESS_RELEASE}
+    assert all(e["url"].startswith("https://www.sec.gov/Archives/edgar/data/1045810/000104581026000088/") for e in exhibits)
+    reading = read_announcement(client.filing_document(NVDA_PRESS_RELEASE))
+    assert (reading.quarter_end, reading.year_ago_end, reading.scale) == (date(2026, 10, 25), date(2025, 10, 26), 1e6)
+    assert reading.current == {"revenue": 115_844e6, "operating_income": 77_520e6, "net_income": 65_287e6}
+    assert reading.year_ago == {"revenue": 57_006e6, "operating_income": 36_010e6, "net_income": 31_910e6}
+    assert reading.year_to_date.months == 9
+
+
+def test_nvda_quarter_of_october_2026_passes_every_gate_against_edgar(client, providers):
+    """Replayed as on the day it was announced: only the reports filed before 17.11.2026 count."""
+    from datetime import date
+
+    from backend.announced_quarter import assemble, check_gates, official_figures
+    from backend.announcement import announced_revenue
+    from backend.announcement_reader import read_announcement
+    from backend.filings import Filing
+
+    periodic = [x for x in list_periodic_filings(client.submissions(1045810), 1045810) if x.filing_date < "2026-11-17"]
+    facts = client.company_facts(1045810)
+    reading = read_announcement(client.filing_document(NVDA_PRESS_RELEASE))
+    official = official_figures(facts, periodic, reading)
+    revenue = announced_revenue(providers[0], "NVDA", date(2026, 11, 17))
+    verdict = check_gates(reading, official, date(2026, 11, 17), revenue)
+    print(f"\nNVDA announced quarter: gates {verdict.applied}, provider revenue {revenue}")
+    assert verdict.passed and verdict.lines == ("revenue", "operating_income", "net_income")
+    assert {"structure", "year_ago", "after_last_report", "year_to_date"} <= set(verdict.applied)
+    if revenue is not None:
+        assert "provider_revenue" in verdict.applied
+    announcement = Filing("8-K", NVDA_ANNOUNCEMENT, "2026-11-17", "2026-11-17", "", 1045810, NVDA_PRESS_RELEASE)
+    c = assemble(reading, official, verdict, announcement, NVDA_PRESS_RELEASE)["comparison"]
+    assert c["revenue_growth_pct"] == pytest.approx(103.2, abs=0.05)
+    assert c["efficiency_prior"] == pytest.approx(0.368, abs=0.0005) and c["efficiency_current"] == pytest.approx(0.331, abs=0.0005)
+    assert (c["stage"]["from_stage"], c["stage"]["to_stage"]) == (6, 7)
+
+
+@pytest.mark.parametrize("ticker", ["NVDA", "AAPL", "CLF", "JPM"])
+def test_page_shows_the_new_quarter_only_when_an_announcement_is_pending_and_read(client, providers, ticker):
+    from backend.announced_quarter import build_announced_quarter
+    from backend.announcement import pending_announcement
+    from backend.app import create_app
+    from backend.ratios import load_company
+
+    loaded = load_company(ticker, client)
+    pending = pending_announcement(loaded)
+    result = build_announced_quarter(loaded, pending, client, providers[0])
+    html = create_app(client, finnhub=providers[0], tiingo=providers[1]).test_client().get(f"/summary/{ticker}").get_data(as_text=True)
+    print(f"\n{ticker}: pending announcement {pending and pending.filing_date}, new quarter shown: {result is not None}"
+          + (f", ended {result['quarter_end']}, gates {result['gates']}" if result else ""))
+    assert ('data-basis="announced"' in html) is (result is not None)
+    if pending is None:
+        assert result is None
+        return
+    if result is not None:
+        assert result["quarter_end"] > loaded["periodic"][0].report_date
+        assert result["exhibit_url"].startswith("https://www.sec.gov/Archives/edgar/data/") and result["exhibit_url"] in html
+        assert not any(word in html for word in ("קנייה", "מכירה", "המלצ", "Buy", "Sell"))
+    if ticker == "NVDA" and pending.accession == NVDA_ANNOUNCEMENT:
+        values = result["comparison"]["values"]
+        assert values["revenue"] == (57_006e6, 115_844e6) and values["net_income"] == (31_910e6, 65_287e6)
+        assert values["operating_income"] == (36_010e6, 77_520e6)

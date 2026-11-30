@@ -236,6 +236,18 @@ class FilingFacts:
 
         return self._pick(tags, accept, unit)
 
+    def ending_at_report(self, tags: Iterable[str], band: tuple[int, int], unit: str = "USD") -> SourcedValue | None:
+        """A period of `band` days that ends on the report date (the year to date inside a 10-Q)."""
+        if self.report_date is None:
+            return None
+        low, high = band
+
+        def accept(fact: dict[str, Any]) -> bool:
+            start, end = _parse_date(fact.get("start")), _parse_date(fact.get("end"))
+            return start is not None and end == self.report_date and low <= (end - start).days <= high
+
+        return self._pick(tags, accept, unit)
+
     def instant(self, tags: Iterable[str], unit: str = "USD") -> SourcedValue | None:
         """Balance-sheet item at the report date."""
         if self.report_date is None:

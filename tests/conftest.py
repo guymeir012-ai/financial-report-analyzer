@@ -104,6 +104,13 @@ class FakeResponse:
             raise ValueError("no json")
         return self._data
 
+    def iter_content(self, chunk_size=65536):
+        for start in range(0, len(self.content), chunk_size):
+            yield self.content[start:start + chunk_size]
+
+    def close(self):
+        self.closed = True
+
 
 class FakeSession:
     """routes: url -> response | list of responses (consumed in order, last repeats)."""
@@ -121,6 +128,45 @@ class FakeSession:
         if isinstance(item, Exception):
             raise item
         return item
+
+
+# ---- a quarter announced before its full report: the real NVDA announcement of 17.11.2026 ----
+
+ANNOUNCED_ACCN = "0001045810-26-000088"
+ANNOUNCED_FOLDER = "https://www.sec.gov/Archives/edgar/data/1045810/000104581026000088"
+ANNOUNCED_INDEX_URL = f"{ANNOUNCED_FOLDER}/{ANNOUNCED_ACCN}-index-headers.html"
+ANNOUNCED_EXHIBIT_URL = f"{ANNOUNCED_FOLDER}/q3fy27pr.htm"
+ANNOUNCED_ROW = {"filingDate": "2026-11-17", "reportDate": "2026-11-17", "items": "2.02,9.01",
+                 "accessionNumber": ANNOUNCED_ACCN, "primaryDocument": "nvda-20261117.htm"}
+
+
+@pytest.fixture(scope="session")
+def nvda_announced() -> dict[str, Any]:
+    """Recorded from SEC: the announcement's index, its press release (tables only) and the official
+    figures of the same quarter a year earlier (the 10-Q for the quarter ended 26.10.2025)."""
+    return json.loads((FIXTURES / "nvda_announced_quarter.json").read_text(encoding="utf-8"))
+
+
+def announced_company(submissions: dict[str, Any], facts: dict[str, Any], recorded: dict[str, Any],
+                      rows: tuple = (ANNOUNCED_ROW,)) -> tuple[dict[str, Any], dict[str, Any]]:
+    """(submissions, facts) of NVDA with the announcement pending and the year-ago 10-Q on EDGAR."""
+    import copy
+
+    submissions = with_filings(submissions, [*rows, recorded["year_ago_filing"]])
+    facts = copy.deepcopy(facts)
+    gaap = facts["facts"]["us-gaap"]
+    for tag, entries in recorded["year_ago_facts"].items():
+        gaap.setdefault(tag, {"units": {}})["units"].setdefault("USD", []).extend(copy.deepcopy(entries))
+    return submissions, facts
+
+
+def announced_routes(recorded: dict[str, Any], exhibit_html: str | None = None) -> dict[str, Any]:
+    """What www.sec.gov serves for the announcement: its index and the press release."""
+    body = recorded["exhibit_html"] if exhibit_html is None else exhibit_html
+    return {
+        ANNOUNCED_INDEX_URL: FakeResponse(200, content=recorded["index_headers"].encode("utf-8")),
+        ANNOUNCED_EXHIBIT_URL: FakeResponse(200, content=body.encode("utf-8")),
+    }
 
 
 @pytest.fixture

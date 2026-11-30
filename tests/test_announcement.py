@@ -164,7 +164,9 @@ def test_view_formats_dates_and_numbers(nvda_submissions):
         "date": "17.11.2026", "url": ANNOUNCED_URL, "based_on_date": "26.07.2026", "based_on_form": "10-Q",
         "numbers": {"provider": "Finnhub", "period": "25.10.2026", "revenue": "115,844", "eps_quarter": "$2.70",
                     "eps_ttm": "$9.31", "pe": "16.0x", "as_of": "28.11.2026 18:21", "as_of_label": "שעון ישראל"},
+        "analysed": False,
     }
+    assert build_announcement_view(result, analysed=True)["analysed"] is True
 
 
 def test_view_of_nothing_is_nothing():

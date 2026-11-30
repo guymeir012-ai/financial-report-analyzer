@@ -22,6 +22,18 @@
         נכון ל-<bdi dir="ltr" class="num">{{ c.as_of }}</bdi>{% if c.as_of_label %} {{ c.as_of_label }}{% endif %}
         · מקור: {{ c.provider }}, <bdi dir="ltr">{{ c.endpoint }}</bdi>
       </div>
+      {% elif c.kind == 'announcement' %}
+      <div class="comp-line">
+        <span class="comp-name">{{ c.name_he }}</span>
+        <span class="comp-value"><bdi dir="ltr" class="num">{{ c.value }}</bdi> <span class="unit">{{ c.unit_he }}</span></span>
+      </div>
+      <div class="comp-meta">
+        רבעון שהסתיים ב-<bdi dir="ltr" class="num">{{ c.period.end }}</bdi>
+        · הודעת תוצאות <bdi dir="ltr" class="num">{{ c.form }}</bdi>
+        · הוגשה <bdi dir="ltr" class="num">{{ c.filed or "—" }}</bdi>
+        <br>מספר accession: <bdi dir="ltr" class="num">{{ c.accession }}</bdi>
+        {% if c.url %}· <a href="{{ c.url }}" target="_blank" rel="noopener noreferrer">הודעת התוצאות ב-SEC ↗</a>{% endif %}
+      </div>
       {% elif c.kind == 'derived' %}
       <div class="comp-line">
         <span class="comp-name">{{ c.name_he }}</span>
@@ -120,7 +132,7 @@
 {% if a %}
 <section class="panel fresh" id="fresh" data-numbers="{{ 'yes' if a.numbers else 'no' }}">
   <h2>פורסמו תוצאות חדשות ב-<bdi dir="ltr" class="num">{{ a.date }}</bdi></h2>
-  <p class="fresh-text">הדוח המלא של הרבעון הזה עוד לא הוגש ל-SEC. שאר העמוד מבוסס על הדוח האחרון שהוגש, לתקופה שהסתיימה ב-<bdi dir="ltr" class="num">{{ a.based_on_date }}</bdi>.</p>
+  <p class="fresh-text">הדוח המלא של הרבעון הזה עוד לא הוגש ל-SEC. שאר העמוד מבוסס על הדוח האחרון שהוגש, לתקופה שהסתיימה ב-<bdi dir="ltr" class="num">{{ a.based_on_date }}</bdi>.{% if a.analysed %} יוצא מן הכלל הוא הקטע "צמיחה, התייעלות ורווח", שמציג גם את הרבעון החדש.{% endif %}</p>
   {% if a.numbers %}
   {% set q = a.numbers %}
   <dl class="facts fresh-facts">
@@ -157,8 +169,13 @@
   </ul>
   {% endif %}
   {% for c in n.comparisons %}
-  <div class="comparison" data-basis="{{ c.basis }}">
+  <div class="comparison{% if c.announced %} comparison-announced{% endif %}" data-basis="{{ c.basis }}">
     <h3>{{ c.title }}</h3>
+    {% if c.announced %}
+    <p class="basis-note basis-announced">נתוני הרבעון החדש, מתוך הודעת התוצאות שהוגשה ל-SEC ב-<bdi dir="ltr" class="num">{{ c.announced.date }}</bdi>. הדוח המלא טרם הוגש.{% if c.announced.url %} <a href="{{ c.announced.url }}" target="_blank" rel="noopener noreferrer">הודעת התוצאות ב-SEC ↗</a>{% endif %}</p>
+    {% elif n.announced %}
+    <p class="basis-note">לפי הדוח האחרון שהוגש.</p>
+    {% endif %}
     <div class="stage" data-from="{{ c.stage.from if c.stage.from is not none else '' }}" data-to="{{ c.stage.to if c.stage.to is not none else '' }}">
       <p class="stage-label">מודל שבעת השלבים של חברת צמיחה</p>
       {% if not c.stage.known %}
@@ -219,7 +236,7 @@
     {% endif %}
   </div>
   {% endfor %}
-  <p class="table-foot">צמיחה = הכנסות התקופה חלקי הכנסות התקופה המקבילה, פחות 1. התייעלות = עלות מכר ועוד הוצאות תפעול, חלקי ההכנסות: ירידה היא שינוי לטובה. רווח נקי מוצג בסכומים בלבד. כל החישובים בקוד, מתוך נתוני <bdi dir="ltr">XBRL</bdi> של SEC.</p>
+  <p class="table-foot">צמיחה = הכנסות התקופה חלקי הכנסות התקופה המקבילה, פחות 1. התייעלות = עלות מכר ועוד הוצאות תפעול, חלקי ההכנסות: ירידה היא שינוי לטובה. רווח נקי מוצג בסכומים בלבד. כל החישובים בקוד, מתוך נתוני <bdi dir="ltr">XBRL</bdi> של SEC.{% if n.announced %} מספרי הרבעון החדש נקראו בקוד מתוך הודעת התוצאות, ועמודת הרבעון המקביל אומתה מול הנתונים הרשמיים.{% endif %}</p>
   {% endif %}
 </section>
 
