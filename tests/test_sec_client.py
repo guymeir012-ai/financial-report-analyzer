@@ -172,3 +172,177 @@ def test_unknown_ticker_with_no_matches_has_empty_suggestions(nvda_client):
     with pytest.raises(TickerNotFound) as exc:
         resolve_ticker(nvda_client, "ZZZZ9")
     assert exc.value.suggestions == []
+
+
+# ---------- documents of a filing: the exhibits of a results announcement ----------
+
+FOLDER = "https://www.sec.gov/Archives/edgar/data/1045810/000104581026000088"
+ACCN = "0001045810-26-000088"
+INDEX_URL = f"{FOLDER}/{ACCN}-index-headers.html"
+EXHIBIT = f"{FOLDER}/q3fy27pr.htm"
+
+
+def index_of(*documents: tuple[str, str]) -> bytes:
+    """An index-headers page the way EDGAR writes it: SGML tags escaped inside <PRE>."""
+    body = "".join(f"&lt;DOCUMENT&gt;\n&lt;TYPE&gt;{kind}\n&lt;SEQUENCE&gt;1\n&lt;FILENAME&gt;{name}\n"
+                   f"&lt;DESCRIPTION&gt;x\n&lt;/DOCUMENT&gt;\n" for kind, name in documents)
+    return f"<HTML><BODY><PRE>&lt;SEC-HEADER&gt;\n&lt;TYPE&gt;8-K\n&lt;/SEC-HEADER&gt;\n{body}</PRE></BODY></HTML>".encode()
+
+
+def test_results_exhibits_are_the_ex_99_html_documents(fake_time):
+    index = index_of(("8-K", "nvda-20261117.htm"), ("EX-99.2", "q3fy27cfocommentary.htm"), ("EX-99.1", "q3fy27pr.htm"),
+                     ("EX-101.SCH", "nvda-20261117.xsd"), ("GRAPHIC", "image.jpg"), ("ex-99.3", "supplemental.html"),
+                     ("EX-99.4", "deck.pdf"), ("EX-10.1", "contract.htm"))
+    client, session = client_for({INDEX_URL: FakeResponse(200, content=index)})
+    assert client.results_exhibits(NVDA_CIK, ACCN) == [
+        {"type": "EX-99.1", "url": EXHIBIT}, {"type": "EX-99.2", "url": f"{FOLDER}/q3fy27cfocommentary.htm"},
+        {"type": "EX-99.3", "url": f"{FOLDER}/supplemental.html"},
+    ]
+    assert [url for url, _ in session.calls] == [INDEX_URL]
+
+
+def test_real_index_of_the_nvidia_announcement(fake_time, nvda_announced):
+    client, _ = client_for({INDEX_URL: FakeResponse(200, content=nvda_announced["index_headers"].encode())})
+    exhibits = client.results_exhibits(NVDA_CIK, ACCN)
+    assert [e["type"] for e in exhibits] == ["EX-99.1", "EX-99.2", "EX-99.3"] and exhibits[0]["url"] == EXHIBIT
+
+
+@pytest.mark.parametrize("name", [
+    "../../../../cgi-bin/browse-edgar.htm", "..%2F..%2Fx.htm", "/etc/passwd.htm", "https://evil.example/x.htm",
+    "//evil.example/x.htm", "x.htm?redirect=https://evil.example", "x.htm#frag", "a/b.htm", "a\\b.htm", ".hidden.htm",
+    "x..htm", "x.htm.", "x.php", "x", "é.htm", "x%00.htm", "@evil.example.htm", "x.htm:8080", "-.htm", "x." + "a" * 200 + ".htm",
+])
+def test_an_exhibit_name_that_is_not_a_plain_file_name_is_never_requested(fake_time, name):
+    client, session = client_for({INDEX_URL: FakeResponse(200, content=index_of(("EX-99.1", name), ("EX-99.2", "ok.htm")))})
+    assert client.results_exhibits(NVDA_CIK, ACCN) == [{"type": "EX-99.2", "url": f"{FOLDER}/ok.htm"}]
+    assert [url for url, _ in session.calls] == [INDEX_URL]
+
+
+def test_exhibit_list_is_capped_and_has_no_duplicates(fake_time):
+    documents = [("EX-99.1", "same.htm")] * 3 + [(f"EX-99.{n}", f"doc{n}.htm") for n in range(2, 30)]
+    client, _ = client_for({INDEX_URL: FakeResponse(200, content=index_of(*documents))})
+    exhibits = client.results_exhibits(NVDA_CIK, ACCN)
+    assert len(exhibits) == sec_client.MAX_EXHIBITS and len({e["url"] for e in exhibits}) == len(exhibits)
+    assert all(e["url"].startswith(FOLDER + "/") for e in exhibits)
+
+
+@pytest.mark.parametrize("cik,accession", [
+    (NVDA_CIK, "0001045810-26-00008"), (NVDA_CIK, "0001045810/26/000088"), (NVDA_CIK, "../0001045810-26-000088"),
+    (NVDA_CIK, "0001045810-26-000088/../../x"), (NVDA_CIK, None), (NVDA_CIK, 104581026000088), (NVDA_CIK, ""),
+    (0, ACCN), (-1, ACCN), ("1045810", ACCN), (True, ACCN), (10**10, ACCN),
+    (NVDA_CIK, "٠٠٠١٠٤٥٨١٠-٢٦-٠٠٠٠٨٨"),             # digits, but not the plain ones
+])
+def test_exhibits_reject_a_malformed_cik_or_accession(fake_time, cik, accession):
+    client, session = client_for({})
+    with pytest.raises(ValueError):
+        client.results_exhibits(cik, accession)
+    assert session.calls == []
+
+
+@pytest.mark.parametrize("url", [
+    "https://evil.example/Archives/edgar/data/1045810/000104581026000088/q3fy27pr.htm",
+    "https://www.sec.gov.evil.example/Archives/edgar/data/1045810/000104581026000088/q3fy27pr.htm",
+    "https://www.sec.gov@evil.example/Archives/edgar/data/1045810/000104581026000088/q3fy27pr.htm",
+    "https://evil.example\\@www.sec.gov/Archives/edgar/data/1045810/000104581026000088/q3fy27pr.htm",
+    "https://www.sec.gov:8443/Archives/edgar/data/1045810/000104581026000088/q3fy27pr.htm",
+    "http://www.sec.gov/Archives/edgar/data/1045810/000104581026000088/q3fy27pr.htm",
+    "https://data.sec.gov/Archives/edgar/data/1045810/000104581026000088/q3fy27pr.htm",
+    "https://WWW.SEC.GOV/Archives/edgar/data/1045810/000104581026000088/q3fy27pr.htm",
+    "https://www.sec.gov/Archives/edgar/data/1045810/000104581026000088/../../../../cgi-bin/x.htm",
+    "https://www.sec.gov/Archives/edgar/data/1045810/000104581026000088/sub/q3fy27pr.htm",
+    "https://www.sec.gov/Archives/edgar/data/1045810/000104581026000088/q3fy27pr.htm?x=1",
+    "https://www.sec.gov/Archives/edgar/data/1045810/000104581026000088/q3fy27pr.htm#x",
+    "https://www.sec.gov/Archives/edgar/data/1045810/000104581026000088/q3fy27pr.htm\n",
+    "https://www.sec.gov/Archives/edgar/data/1045810/000104581026000088/q3fy27pr.pdf",
+    "https://www.sec.gov/Archives/edgar/data/1045810/0001045810-26-000088/q3fy27pr.htm",
+    "https://www.sec.gov/Archives/edgar/data/abc/000104581026000088/q3fy27pr.htm",
+    "https://www.sec.gov/cgi-bin/browse-edgar?action=getcompany", "https://www.sec.gov/files/company_tickers.json",
+    "https://www.sec.gov/Archives/edgar/data/1045810/٠٠٠١٠٤٥٨١٠٢٦٠٠٠٠٨٨/q3fy27pr.htm",
+    "file:///etc/passwd", "", None, 5,
+])
+def test_only_a_document_inside_a_filing_folder_on_sec_gov_is_fetched(fake_time, url):
+    client, session = client_for({})
+    with pytest.raises(SecError):
+        client.filing_document(url)
+    assert session.calls == []
+
+
+def test_filing_document_is_fetched_without_redirects_and_streamed(fake_time):
+    client, session = client_for({EXHIBIT: FakeResponse(200, content=b"<html>ok</html>")})
+    assert client.filing_document(EXHIBIT) == "<html>ok</html>"
+    _, kwargs = session.calls[0]
+    assert kwargs["allow_redirects"] is False and kwargs["stream"] is True
+    assert kwargs["headers"]["User-Agent"] == TEST_UA and kwargs["timeout"] == 15
+    assert session.routes[EXHIBIT][0].closed is True
+
+
+@pytest.mark.parametrize("status", [301, 302, 303, 307, 308])
+def test_a_redirect_is_an_error_not_a_destination(fake_time, status):
+    response = FakeResponse(status, headers={"Location": "https://evil.example/x.htm"})
+    client, session = client_for({EXHIBIT: response})
+    with pytest.raises(SecError) as exc:
+        client.filing_document(EXHIBIT)
+    assert exc.value.status == status and [url for url, _ in session.calls] == [EXHIBIT]
+
+
+def test_a_document_over_the_size_limit_is_refused_not_truncated(fake_time, monkeypatch):
+    monkeypatch.setattr(sec_client, "MAX_DOCUMENT_BYTES", 1000)
+    declared = FakeResponse(200, headers={"Content-Length": "5000"}, content=b"x")
+    client, _ = client_for({EXHIBIT: declared})
+    with pytest.raises(SecError):
+        client.filing_document(EXHIBIT)
+    lying = FakeResponse(200, headers={"Content-Length": "10"}, content=b"x" * 1001)
+    client, _ = client_for({EXHIBIT: lying})
+    with pytest.raises(SecError):
+        client.filing_document(EXHIBIT)
+    client, _ = client_for({EXHIBIT: FakeResponse(200, content=b"x" * 1000)})
+    assert len(client.filing_document(EXHIBIT)) == 1000
+
+
+def test_a_download_that_never_ends_is_cut_off(fake_time, monkeypatch):
+    class Drip(FakeResponse):
+        def iter_content(self, chunk_size=65536):
+            while True:
+                fake_time.now += 10
+                yield b"x"
+
+    client, _ = client_for({EXHIBIT: Drip(200)}, max_retries=0)
+    with pytest.raises(SecError):
+        client.filing_document(EXHIBIT)
+
+
+def test_filing_document_retries_and_reports_errors(fake_time):
+    client, session = client_for({EXHIBIT: [FakeResponse(503), requests.ConnectionError("x"), FakeResponse(200, content=b"ok")]})
+    assert client.filing_document(EXHIBIT) == "ok" and len(session.calls) == 3
+    client, _ = client_for({})
+    with pytest.raises(SecError) as exc:
+        client.filing_document(EXHIBIT)
+    assert exc.value.status == 404
+
+
+def test_filing_document_decodes_old_windows_encoded_filings(fake_time):
+    client, _ = client_for({EXHIBIT: FakeResponse(200, content="Net income — $5 ’".encode("cp1252"))})
+    assert client.filing_document(EXHIBIT) == "Net income — $5 ’"
+    client, _ = client_for({EXHIBIT: FakeResponse(200, content="Net income — $5".encode("utf-8"))})
+    assert client.filing_document(EXHIBIT) == "Net income — $5"
+
+
+def test_filing_documents_are_cached_on_disk(fake_time, tmp_path):
+    clock = {"now": 1_800_000_000.0}
+    session = FakeSession({EXHIBIT: FakeResponse(200, content=b"<p>first</p>")})
+    client = SecClient(TEST_UA, session=session, cache_dir=tmp_path, wall_clock=lambda: clock["now"])
+    assert client.filing_document(EXHIBIT) == "<p>first</p>"
+    session.routes[EXHIBIT] = [FakeResponse(200, content=b"<p>second</p>")]
+    clock["now"] += 29 * 24 * 3600
+    assert client.filing_document(EXHIBIT) == "<p>first</p>" and len(session.calls) == 1
+    clock["now"] += 2 * 24 * 3600
+    assert client.filing_document(EXHIBIT) == "<p>second</p>" and len(session.calls) == 2
+
+
+def test_a_cached_document_of_the_wrong_shape_is_fetched_again(fake_time, tmp_path):
+    from backend.cache import JsonDiskCache
+
+    JsonDiskCache(tmp_path).write(EXHIBIT, {"not": "text"})
+    session = FakeSession({EXHIBIT: FakeResponse(200, content=b"real")})
+    client = SecClient(TEST_UA, session=session, cache_dir=tmp_path)
+    assert client.filing_document(EXHIBIT) == "real" and len(session.calls) == 1

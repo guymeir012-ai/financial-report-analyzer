@@ -284,3 +284,73 @@ def test_new_results_block_is_seen_first_and_fits_both_screens(browser, fresh_ur
     plain.goto(base_url + "/summary/NVDA")
     assert plain.locator("#fresh").count() == 0
     context.close()
+
+
+@pytest.fixture(scope="module")
+def announced_url(nvda_facts, nvda_submissions, nvda_announced):
+    """The same app when the new quarter can be read from the announcement (the real one of 17.11.2026)."""
+    from tests.conftest import announced_company, announced_routes
+
+    submissions, facts = announced_company(nvda_submissions, nvda_facts, nvda_announced)
+    session = FakeSession({
+        sec_client.TICKERS_URL: FakeResponse(200, TICKERS),
+        sec_client.SUBMISSIONS_URL.format(cik=NVDA_CIK): FakeResponse(200, submissions),
+        sec_client.COMPANY_FACTS_URL.format(cik=NVDA_CIK): FakeResponse(200, facts),
+        **announced_routes(nvda_announced),
+    })
+    metrics = {**PEER_METRICS, "NVDA": {"pe_ttm": 16.03, "eps_ttm": 9.3068, "market_cap": 4_981_229,
+                                        "latest_quarter": {"period": "2026-10-25", "eps": 2.6994}}}
+    finnhub = StubFinnhub(quote=QUOTE, peers=["AVGO", "AMD", "INTC", "MU", "TXN"], metrics=metrics, news=NEWS,
+                          calendar=[{"date": "2026-11-17", "revenue": 115_844_000_000.0, "eps": 2.68}])
+    app = create_app(SecClient(TEST_UA, session=session, min_interval=0), finnhub=finnhub, tiingo=StubTiingo(CLOSES))
+    server = make_server("127.0.0.1", 0, app, threaded=True)
+    thread = threading.Thread(target=server.serve_forever, daemon=True)
+    thread.start()
+    yield f"http://127.0.0.1:{server.server_port}"
+    server.shutdown()
+    thread.join(timeout=5)
+
+
+def test_new_quarter_from_the_announcement_sits_above_the_last_filed_report(browser, announced_url, fresh_url):
+    exhibit = "https://www.sec.gov/Archives/edgar/data/1045810/000104581026000088/q3fy27pr.htm"
+    for width in (1440, 390):
+        context = browser.new_context(viewport={"width": width, "height": 900})
+        context.route("**/*", lambda route: route.continue_() if route.request.url.startswith(announced_url) else route.abort())
+        page = context.new_page()
+        csp_errors = []
+        page.on("console", lambda msg: csp_errors.append(msg.text) if "Content Security Policy" in msg.text else None)
+        page.goto(announced_url + "/summary/NVDA")
+        new = page.locator("#reading .comparison[data-basis=announced]")
+        filed = page.locator("#reading .comparison[data-basis=quarter]")
+        assert new.is_visible() and filed.is_visible()
+        assert new.bounding_box()["y"] < filed.bounding_box()["y"]
+        assert page.locator("#fresh").bounding_box()["y"] < new.bounding_box()["y"]
+        text = new.inner_text()
+        assert "נתוני הרבעון החדש, מתוך הודעת התוצאות שהוגשה ל-SEC ב-17.11.2026. הדוח המלא טרם הוגש." in " ".join(text.split())
+        assert all(number in text for number in ("115,844", "57,006", "77,520", "65,287", "103.2%", "36.8%", "33.1%"))
+        assert "משלב 6 לשלב 7" in " ".join(new.locator(".stage-move").inner_text().split())
+        assert "לפי הדוח האחרון שהוגש." in filed.inner_text() and "96,221" in filed.inner_text()
+        assert new.locator(".basis-note a").get_attribute("href") == exhibit
+        number = new.locator("tr[data-line=revenue] td:nth-of-type(2) summary")
+        assert number.locator("bdi").evaluate("el => getComputedStyle(el).direction") == "ltr"
+        panel = new.locator("tr[data-line=revenue] td:nth-of-type(2) .source")
+        assert not panel.is_visible()
+        number.click()
+        assert panel.is_visible() and "הודעת תוצאות" in panel.inner_text() and "25.10.2026" in panel.inner_text()
+        link = panel.locator("a").first
+        assert link.get_attribute("href") == exhibit and link.get_attribute("rel") == "noopener noreferrer"
+        box = panel.bounding_box()
+        assert box["x"] >= 0 and box["x"] + box["width"] <= width
+        for block in (new, filed):
+            box = block.bounding_box()
+            assert box["x"] >= 0 and box["x"] + box["width"] <= width
+        assert page.evaluate("document.documentElement.scrollWidth") <= width
+        assert page.locator("script").count() == 0 and csp_errors == []
+        context.close()
+    # an announcement that cannot be read: the reading section is the one of the last filed report alone
+    context = browser.new_context(viewport={"width": 1440, "height": 900})
+    plain = context.new_page()
+    plain.goto(fresh_url + "/summary/NVDA")
+    assert plain.locator("#reading .comparison[data-basis=announced]").count() == 0
+    assert plain.locator("#reading .basis-note").count() == 0 and plain.locator("#fresh").count() == 1
+    context.close()

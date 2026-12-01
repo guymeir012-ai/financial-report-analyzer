@@ -8,7 +8,8 @@ from flask import Flask, jsonify, render_template, request
 from werkzeug.exceptions import HTTPException
 
 from backend import filings as f
-from backend.announcement import build_announcement
+from backend.announced_quarter import build_announced_quarter
+from backend.announcement import build_announcement, pending_announcement
 from backend.config import (
     ConfigError, get_finnhub_key, get_price_cache_dir, get_sec_cache_dir, get_sec_user_agent,
     get_tiingo_key,
@@ -114,10 +115,36 @@ def create_app(client: SecClient | None = None, finnhub: Any = _UNSET, tiingo: A
             log.exception("Valuation failed")
             return None
 
+    def announced_quarter_for(loaded: dict[str, Any]) -> dict[str, Any] | None:
+        """The quarter of a pending results announcement, read from the announcement itself.
+
+        None on any doubt or problem: the page then looks exactly as it does without it.
+        """
+        try:
+            announcement = pending_announcement(loaded)
+            if announcement is None:
+                return None
+            fh, _ = get_price_clients()
+            return build_announced_quarter(loaded, announcement, get_client(), fh)
+        except Exception:  # noqa: BLE001 - logged, the new quarter is simply not shown
+            log.exception("Reading the results announcement failed")
+            return None
+
     def report_reading_for(loaded: dict[str, Any], filing: dict[str, Any]) -> dict[str, Any]:
         """View model of the report-reading section; a problem here never takes the ratios page down."""
+        announced = announced_quarter_for(loaded)
         try:
-            return build_niv_view(report_analysis(filing_periods(loaded["facts_json"], f.Filing(**filing))))
+            result = report_analysis(filing_periods(loaded["facts_json"], f.Filing(**filing)))
+        except Exception:  # noqa: BLE001 - logged, the section shows "unavailable"
+            log.exception("Report reading failed")
+            result = None
+        if announced is not None:
+            try:
+                return build_niv_view(result, announced)
+            except Exception:  # noqa: BLE001 - logged, the section is shown without the new quarter
+                log.exception("Showing the announced quarter failed")
+        try:
+            return build_niv_view(result)
         except Exception:  # noqa: BLE001 - logged, the section shows "unavailable"
             log.exception("Report reading failed")
             return build_niv_view(None)
@@ -192,7 +219,7 @@ def create_app(client: SecClient | None = None, finnhub: Any = _UNSET, tiingo: A
         v = build_valuation_view(valuation, filing.get("report_date", ""))
         n = report_reading_for(loaded, filing)
         w = build_news_view(news_for(loaded, filing))
-        a = build_announcement_view(announcement_for(loaded, filing, valuation))
+        a = build_announcement_view(announcement_for(loaded, filing, valuation), analysed=n["announced"])
         return render_template("summary.html", s=s, v=v, n=n, w=w, a=a)
 
     # ---- JSON API ----

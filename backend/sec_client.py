@@ -1,5 +1,6 @@
 """Rate-limited, retrying HTTP client for SEC EDGAR (www.sec.gov / data.sec.gov)."""
 import difflib
+import html
 import logging
 import os
 import re
@@ -23,6 +24,21 @@ TICKER_MAP_TTL = 24 * 60 * 60
 # Disk-cache lifetime in seconds: the ticker list changes slowly, filings show up within hours.
 DISK_TTL_TICKERS = 24 * 60 * 60
 DISK_TTL_DEFAULT = 6 * 60 * 60
+# A document inside a filing never changes once it is filed.
+DISK_TTL_FILING_DOCUMENT = 30 * 24 * 60 * 60
+# Documents of a filing: only this folder shape, only www.sec.gov, only plain .htm names.
+_ACCESSION_RE = re.compile(r"^\d{10}-\d{2}-\d{6}$", re.ASCII)
+_EXHIBIT_NAME_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_-]*(?:\.[A-Za-z0-9_-]+)*\.html?$")
+_FILING_DOCUMENT_RE = re.compile(
+    r"^https://www\.sec\.gov/Archives/edgar/data/[1-9]\d{0,9}/\d{18}/"
+    r"(?:\d{10}-\d{2}-\d{6}-index-headers\.html|[A-Za-z0-9][A-Za-z0-9_-]*(?:\.[A-Za-z0-9_-]+)*\.html?)$", re.ASCII)
+RESULTS_EXHIBIT_PREFIX = "EX-99"  # press releases and other "additional exhibits" of an 8-K
+MAX_EXHIBIT_NAME = 120
+MAX_EXHIBITS = 6
+MAX_INDEX_BYTES = 1 * 1024 * 1024
+MAX_DOCUMENT_BYTES = 8 * 1024 * 1024
+DOWNLOAD_SECONDS = 45  # whole-download limit, on top of the per-read timeout
+_CHUNK = 64 * 1024
 _TICKER_RE = re.compile(r"^[A-Z0-9][A-Z0-9.\-]{0,9}$")
 
 log = logging.getLogger(__name__)
@@ -135,6 +151,96 @@ class SecClient:
                 raise SecError("התקבלה תשובה לא תקינה מ-SEC.", 200) from None
         raise SecError("שירות SEC אינו זמין כרגע, נסו שוב בעוד רגע.", last_status)
 
+    def _get_filing_text(self, url: str, max_bytes: int) -> str:
+        """One HTML document of a filing, as text. The address is checked against the only allowed shape
+        (https, www.sec.gov, /Archives/edgar/data/<cik>/<accession>/<plain name>.htm) before anything is sent;
+        redirects are never followed and a body over `max_bytes` is refused, never truncated."""
+        if not isinstance(url, str) or not _FILING_DOCUMENT_RE.fullmatch(url) or urlparse(url).hostname != "www.sec.gov":
+            raise SecError("כתובת לא מורשית.")
+        cached = self._disk.read(url) if self._disk else None
+        if cached and isinstance(cached[1], str) and len(cached[1]) <= max_bytes and (
+                0 <= self._wall_clock() - cached[0] < DISK_TTL_FILING_DOCUMENT):
+            return cached[1]
+        text = self._fetch_text(url, max_bytes)
+        if self._disk:
+            self._disk.write(url, text)
+        return text
+
+    def _fetch_text(self, url: str, max_bytes: int) -> str:
+        headers = {"User-Agent": self._user_agent, "Accept-Encoding": "gzip, deflate"}
+        last_status: int | None = None
+        for attempt in range(self._max_retries + 1):
+            if attempt:
+                time.sleep(min(0.5 * 2 ** (attempt - 1), 8))
+            self._throttle()
+            try:
+                resp = self._session.get(
+                    url, headers=headers, timeout=self._timeout, allow_redirects=False, stream=True
+                )
+            except requests.RequestException:
+                last_status = None
+                continue
+            try:
+                last_status = resp.status_code
+                if resp.status_code in RETRY_STATUSES:
+                    continue
+                if resp.status_code == 404:
+                    raise SecError("המידע המבוקש לא נמצא ב-SEC.", 404)
+                if resp.status_code != 200:
+                    raise SecError("SEC החזיר תשובה לא צפויה, נסו שוב מאוחר יותר.", resp.status_code)
+                try:
+                    body = self._read_limited(resp, max_bytes)
+                except requests.RequestException:
+                    last_status = None
+                    continue
+            finally:
+                resp.close()
+            try:
+                return body.decode("utf-8")
+            except UnicodeDecodeError:
+                return body.decode("cp1252", errors="replace")  # older filings are Windows-1252
+        raise SecError("שירות SEC אינו זמין כרגע, נסו שוב בעוד רגע.", last_status)
+
+    def _read_limited(self, resp: Any, max_bytes: int) -> bytes:
+        declared = resp.headers.get("Content-Length") if resp.headers else None
+        if isinstance(declared, str) and declared.isdigit() and int(declared) > max_bytes:
+            raise SecError("המסמך ב-SEC גדול מדי.", 200)
+        started, received, chunks = time.monotonic(), 0, []
+        for chunk in resp.iter_content(chunk_size=_CHUNK):
+            received += len(chunk)
+            if received > max_bytes:
+                raise SecError("המסמך ב-SEC גדול מדי.", 200)
+            if time.monotonic() - started > DOWNLOAD_SECONDS:
+                raise SecError("שירות SEC אינו זמין כרגע, נסו שוב בעוד רגע.", None)
+            chunks.append(chunk)
+        return b"".join(chunks)
+
+    def results_exhibits(self, cik: int, accession: str) -> list[dict[str, str]]:
+        """The EX-99 HTML documents of one filing: [{"type": "EX-99.1", "url": ...}], EX-99.1 first.
+
+        The list comes from the filing's own index on www.sec.gov. A document name is used only when it
+        is a plain .htm file name, so every address stays inside that filing's folder.
+        """
+        folder = _filing_folder(cik, accession)
+        index = self._get_filing_text(f"{folder}/{accession}-index-headers.html", MAX_INDEX_BYTES)
+        found: list[dict[str, str]] = []
+        seen: set[str] = set()
+        for block in html.unescape(index).split("<DOCUMENT>")[1:]:
+            kind = re.search(r"<TYPE>([^\s<]{1,20})", block)
+            name = re.search(r"<FILENAME>([^\s<]{1,%d})(?=[\s<]|$)" % MAX_EXHIBIT_NAME, block)
+            if not kind or not name or not kind.group(1).upper().startswith(RESULTS_EXHIBIT_PREFIX):
+                continue
+            if not _EXHIBIT_NAME_RE.fullmatch(name.group(1)) or name.group(1) in seen:
+                continue
+            seen.add(name.group(1))
+            found.append({"type": kind.group(1).upper(), "url": f"{folder}/{name.group(1)}"})
+        found.sort(key=lambda e: e["type"])
+        return found[:MAX_EXHIBITS]
+
+    def filing_document(self, url: str) -> str:
+        """The HTML of one document of a filing (untrusted text: parse it, never render it)."""
+        return self._get_filing_text(url, MAX_DOCUMENT_BYTES)
+
     def ticker_map(self) -> dict[str, dict[str, Any]]:
         """TICKER -> {cik: int, title: str}, cached in memory for ~24h."""
         with self._cache_lock:
@@ -164,6 +270,12 @@ def _valid_cik(cik: int) -> int:
     if isinstance(cik, bool) or not isinstance(cik, int) or not 0 < cik < 10**10:
         raise ValueError("invalid CIK")
     return cik
+
+
+def _filing_folder(cik: int, accession: str) -> str:
+    if not isinstance(accession, str) or not _ACCESSION_RE.fullmatch(accession):
+        raise ValueError("invalid accession number")
+    return f"https://www.sec.gov/Archives/edgar/data/{_valid_cik(cik)}/{accession.replace('-', '')}"
 
 
 def normalize_ticker(value: str) -> str:

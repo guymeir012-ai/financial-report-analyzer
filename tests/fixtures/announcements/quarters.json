@@ -1,0 +1,1822 @@
+[
+ {
+  "set": "first",
+  "ticker": "NVDA",
+  "cik": 1045810,
+  "form": "10-Q",
+  "report_date": "2026-07-26",
+  "report_accession": "0001045810-26-000075",
+  "announced": "2026-08-26",
+  "announcement_accession": "0001045810-26-000073"
+ },
+ {
+  "set": "first",
+  "ticker": "NVDA",
+  "cik": 1045810,
+  "form": "10-Q",
+  "report_date": "2026-04-26",
+  "report_accession": "0001045810-26-000052",
+  "announced": "2026-05-20",
+  "announcement_accession": "0001045810-26-000051"
+ },
+ {
+  "set": "first",
+  "ticker": "NVDA",
+  "cik": 1045810,
+  "form": "10-K",
+  "report_date": "2026-01-25",
+  "report_accession": "0001045810-26-000021",
+  "announced": "2026-02-25",
+  "announcement_accession": "0001045810-26-000019"
+ },
+ {
+  "set": "first",
+  "ticker": "NVDA",
+  "cik": 1045810,
+  "form": "10-Q",
+  "report_date": "2025-10-26",
+  "report_accession": "0001045810-25-000230",
+  "announced": "2025-11-19",
+  "announcement_accession": "0001045810-25-000228"
+ },
+ {
+  "set": "first",
+  "ticker": "AAPL",
+  "cik": 320193,
+  "form": "10-K",
+  "report_date": "2026-09-26",
+  "report_accession": "0000320193-26-000026",
+  "announced": "2026-11-02",
+  "announcement_accession": "0000320193-26-000024"
+ },
+ {
+  "set": "first",
+  "ticker": "AAPL",
+  "cik": 320193,
+  "form": "10-Q",
+  "report_date": "2026-06-27",
+  "report_accession": "0000320193-26-000020",
+  "announced": "2026-07-30",
+  "announcement_accession": "0000320193-26-000018"
+ },
+ {
+  "set": "first",
+  "ticker": "AAPL",
+  "cik": 320193,
+  "form": "10-Q",
+  "report_date": "2026-03-28",
+  "report_accession": "0000320193-26-000013",
+  "announced": "2026-04-30",
+  "announcement_accession": "0000320193-26-000011"
+ },
+ {
+  "set": "first",
+  "ticker": "AAPL",
+  "cik": 320193,
+  "form": "10-Q",
+  "report_date": "2025-12-27",
+  "report_accession": "0000320193-26-000006",
+  "announced": "2026-01-29",
+  "announcement_accession": "0000320193-26-000005"
+ },
+ {
+  "set": "first",
+  "ticker": "MSFT",
+  "cik": 789019,
+  "form": "10-Q",
+  "report_date": "2026-09-30",
+  "report_accession": "0001193125-26-436133",
+  "announced": "2026-10-28",
+  "announcement_accession": "0001193125-26-436122"
+ },
+ {
+  "set": "first",
+  "ticker": "MSFT",
+  "cik": 789019,
+  "form": "10-K",
+  "report_date": "2026-06-30",
+  "report_accession": "0001193125-26-323660",
+  "announced": "2026-07-29",
+  "announcement_accession": "0001193125-26-323632"
+ },
+ {
+  "set": "first",
+  "ticker": "MSFT",
+  "cik": 789019,
+  "form": "10-Q",
+  "report_date": "2026-03-31",
+  "report_accession": "0001193125-26-191507",
+  "announced": "2026-04-29",
+  "announcement_accession": "0001193125-26-191457"
+ },
+ {
+  "set": "first",
+  "ticker": "MSFT",
+  "cik": 789019,
+  "form": "10-Q",
+  "report_date": "2025-12-31",
+  "report_accession": "0001193125-26-027207",
+  "announced": "2026-01-28",
+  "announcement_accession": "0001193125-26-027198"
+ },
+ {
+  "set": "first",
+  "ticker": "CLF",
+  "cik": 764065,
+  "form": "10-Q",
+  "report_date": "2026-09-30",
+  "report_accession": "0000764065-26-000115",
+  "announced": "2026-10-19",
+  "announcement_accession": "0000764065-26-000112"
+ },
+ {
+  "set": "first",
+  "ticker": "CLF",
+  "cik": 764065,
+  "form": "10-Q",
+  "report_date": "2026-06-30",
+  "report_accession": "0000764065-26-000100",
+  "announced": "2026-07-23",
+  "announcement_accession": "0000764065-26-000097"
+ },
+ {
+  "set": "first",
+  "ticker": "CLF",
+  "cik": 764065,
+  "form": "10-Q",
+  "report_date": "2026-03-31",
+  "report_accession": "0000764065-26-000070",
+  "announced": "2026-04-20",
+  "announcement_accession": "0000764065-26-000067"
+ },
+ {
+  "set": "first",
+  "ticker": "CLF",
+  "cik": 764065,
+  "form": "10-K",
+  "report_date": "2025-12-31",
+  "report_accession": "0000764065-26-000025",
+  "announced": "2026-02-09",
+  "announcement_accession": "0000764065-26-000022"
+ },
+ {
+  "set": "first",
+  "ticker": "JPM",
+  "cik": 19617,
+  "form": "10-Q",
+  "report_date": "2026-09-30",
+  "report_accession": "0001628280-26-069523",
+  "announced": "2026-10-13",
+  "announcement_accession": "0001628280-26-065582"
+ },
+ {
+  "set": "first",
+  "ticker": "JPM",
+  "cik": 19617,
+  "form": "10-Q",
+  "report_date": "2026-06-30",
+  "report_accession": "0001628280-26-054343",
+  "announced": "2026-07-14",
+  "announcement_accession": "0001628280-26-048078"
+ },
+ {
+  "set": "first",
+  "ticker": "JPM",
+  "cik": 19617,
+  "form": "10-Q",
+  "report_date": "2026-03-31",
+  "report_accession": "0001628280-26-029344",
+  "announced": "2026-04-14",
+  "announcement_accession": "0001628280-26-024990"
+ },
+ {
+  "set": "first",
+  "ticker": "JPM",
+  "cik": 19617,
+  "form": "10-K",
+  "report_date": "2025-12-31",
+  "report_accession": "0001628280-26-008131",
+  "announced": "2026-01-13",
+  "announcement_accession": "0001628280-26-001902"
+ },
+ {
+  "set": "first",
+  "ticker": "RIVN",
+  "cik": 1874178,
+  "form": "10-Q",
+  "report_date": "2026-09-30",
+  "report_accession": "0001874178-26-000066",
+  "announced": "2026-10-29",
+  "announcement_accession": "0001874178-26-000065"
+ },
+ {
+  "set": "first",
+  "ticker": "RIVN",
+  "cik": 1874178,
+  "form": "10-Q",
+  "report_date": "2026-06-30",
+  "report_accession": "0001874178-26-000054",
+  "announced": "2026-07-30",
+  "announcement_accession": "0001874178-26-000053"
+ },
+ {
+  "set": "first",
+  "ticker": "RIVN",
+  "cik": 1874178,
+  "form": "10-Q",
+  "report_date": "2026-03-31",
+  "report_accession": "0001874178-26-000035",
+  "announced": "2026-04-30",
+  "announcement_accession": "0001874178-26-000033"
+ },
+ {
+  "set": "first",
+  "ticker": "RIVN",
+  "cik": 1874178,
+  "form": "10-K",
+  "report_date": "2025-12-31",
+  "report_accession": "0001874178-26-000008",
+  "announced": "2026-02-12",
+  "announcement_accession": "0001874178-26-000007"
+ },
+ {
+  "set": "second",
+  "ticker": "AMD",
+  "cik": 2488,
+  "form": "10-Q",
+  "report_date": "2026-09-26",
+  "report_accession": "0000002488-26-000191",
+  "announced": "2026-11-03",
+  "announcement_accession": "0000002488-26-000188"
+ },
+ {
+  "set": "second",
+  "ticker": "AMD",
+  "cik": 2488,
+  "form": "10-Q",
+  "report_date": "2026-06-27",
+  "report_accession": "0000002488-26-000123",
+  "announced": "2026-08-04",
+  "announcement_accession": "0000002488-26-000121"
+ },
+ {
+  "set": "second",
+  "ticker": "AMD",
+  "cik": 2488,
+  "form": "10-Q",
+  "report_date": "2026-03-28",
+  "report_accession": "0000002488-26-000076",
+  "announced": "2026-05-05",
+  "announcement_accession": "0000002488-26-000072"
+ },
+ {
+  "set": "second",
+  "ticker": "AMD",
+  "cik": 2488,
+  "form": "10-K",
+  "report_date": "2025-12-27",
+  "report_accession": "0000002488-26-000018",
+  "announced": "2026-02-03",
+  "announcement_accession": "0000002488-26-000014"
+ },
+ {
+  "set": "second",
+  "ticker": "TSLA",
+  "cik": 1318605,
+  "form": "10-Q",
+  "report_date": "2026-09-30",
+  "report_accession": "0001628280-26-066775",
+  "announced": "2026-10-21",
+  "announcement_accession": "0001628280-26-066738"
+ },
+ {
+  "set": "second",
+  "ticker": "TSLA",
+  "cik": 1318605,
+  "form": "10-Q",
+  "report_date": "2026-06-30",
+  "report_accession": "0001628280-26-049270",
+  "announced": "2026-07-22",
+  "announcement_accession": "0001628280-26-049213"
+ },
+ {
+  "set": "second",
+  "ticker": "TSLA",
+  "cik": 1318605,
+  "form": "10-Q",
+  "report_date": "2026-03-31",
+  "report_accession": "0001628280-26-026673",
+  "announced": "2026-04-22",
+  "announcement_accession": "0001628280-26-026551"
+ },
+ {
+  "set": "second",
+  "ticker": "TSLA",
+  "cik": 1318605,
+  "form": "10-K",
+  "report_date": "2025-12-31",
+  "report_accession": "0001628280-26-003952",
+  "announced": "2026-01-28",
+  "announcement_accession": "0001628280-26-003837"
+ },
+ {
+  "set": "second",
+  "ticker": "AMZN",
+  "cik": 1018724,
+  "form": "10-Q",
+  "report_date": "2026-09-30",
+  "report_accession": "0001018724-26-000040",
+  "announced": "2026-10-29",
+  "announcement_accession": "0001018724-26-000038"
+ },
+ {
+  "set": "second",
+  "ticker": "AMZN",
+  "cik": 1018724,
+  "form": "10-Q",
+  "report_date": "2026-06-30",
+  "report_accession": "0001018724-26-000026",
+  "announced": "2026-07-30",
+  "announcement_accession": "0001018724-26-000024"
+ },
+ {
+  "set": "second",
+  "ticker": "AMZN",
+  "cik": 1018724,
+  "form": "10-Q",
+  "report_date": "2026-03-31",
+  "report_accession": "0001018724-26-000014",
+  "announced": "2026-04-29",
+  "announcement_accession": "0001018724-26-000012"
+ },
+ {
+  "set": "second",
+  "ticker": "AMZN",
+  "cik": 1018724,
+  "form": "10-K",
+  "report_date": "2025-12-31",
+  "report_accession": "0001018724-26-000004",
+  "announced": "2026-02-05",
+  "announcement_accession": "0001018724-26-000002"
+ },
+ {
+  "set": "second",
+  "ticker": "GOOGL",
+  "cik": 1652044,
+  "form": "10-Q",
+  "report_date": "2026-09-30",
+  "report_accession": "0001652044-26-000084",
+  "announced": "2026-10-28",
+  "announcement_accession": "0001652044-26-000080"
+ },
+ {
+  "set": "second",
+  "ticker": "GOOGL",
+  "cik": 1652044,
+  "form": "10-Q",
+  "report_date": "2026-06-30",
+  "report_accession": "0001652044-26-000071",
+  "announced": "2026-07-22",
+  "announcement_accession": "0001652044-26-000066"
+ },
+ {
+  "set": "second",
+  "ticker": "GOOGL",
+  "cik": 1652044,
+  "form": "10-Q",
+  "report_date": "2026-03-31",
+  "report_accession": "0001652044-26-000048",
+  "announced": "2026-04-29",
+  "announcement_accession": "0001652044-26-000043"
+ },
+ {
+  "set": "second",
+  "ticker": "GOOGL",
+  "cik": 1652044,
+  "form": "10-K",
+  "report_date": "2025-12-31",
+  "report_accession": "0001652044-26-000018",
+  "announced": "2026-02-04",
+  "announcement_accession": "0001652044-26-000012"
+ },
+ {
+  "set": "second",
+  "ticker": "META",
+  "cik": 1326801,
+  "form": "10-Q",
+  "report_date": "2026-09-30",
+  "report_accession": "0001628280-26-066773",
+  "announced": "2026-10-21",
+  "announcement_accession": "0001628280-26-066700"
+ },
+ {
+  "set": "second",
+  "ticker": "META",
+  "cik": 1326801,
+  "form": "10-Q",
+  "report_date": "2026-06-30",
+  "report_accession": "0001628280-26-050705",
+  "announced": "2026-07-29",
+  "announcement_accession": "0001628280-26-050596"
+ },
+ {
+  "set": "second",
+  "ticker": "META",
+  "cik": 1326801,
+  "form": "10-Q",
+  "report_date": "2026-03-31",
+  "report_accession": "0001628280-26-028526",
+  "announced": "2026-04-29",
+  "announcement_accession": "0001628280-26-028364"
+ },
+ {
+  "set": "second",
+  "ticker": "META",
+  "cik": 1326801,
+  "form": "10-K",
+  "report_date": "2025-12-31",
+  "report_accession": "0001628280-26-003942",
+  "announced": "2026-01-28",
+  "announcement_accession": "0001628280-26-003832"
+ },
+ {
+  "set": "second",
+  "ticker": "WMT",
+  "cik": 104169,
+  "form": "10-Q",
+  "report_date": "2026-07-31",
+  "report_accession": "0000104169-26-000154",
+  "announced": "2026-08-20",
+  "announcement_accession": "0000104169-26-000145"
+ },
+ {
+  "set": "second",
+  "ticker": "WMT",
+  "cik": 104169,
+  "form": "10-Q",
+  "report_date": "2026-04-30",
+  "report_accession": "0000104169-26-000102",
+  "announced": "2026-05-21",
+  "announcement_accession": "0000104169-26-000095"
+ },
+ {
+  "set": "second",
+  "ticker": "WMT",
+  "cik": 104169,
+  "form": "10-K",
+  "report_date": "2026-01-31",
+  "report_accession": "0000104169-26-000055",
+  "announced": "2026-02-19",
+  "announcement_accession": "0000104169-26-000032"
+ },
+ {
+  "set": "second",
+  "ticker": "WMT",
+  "cik": 104169,
+  "form": "10-Q",
+  "report_date": "2025-10-31",
+  "report_accession": "0000104169-25-000191",
+  "announced": "2025-11-20",
+  "announcement_accession": "0000104169-25-000177"
+ },
+ {
+  "set": "second",
+  "ticker": "KO",
+  "cik": 21344,
+  "form": "10-Q",
+  "report_date": "2026-10-02",
+  "report_accession": "0001628280-26-067844",
+  "announced": "2026-10-27",
+  "announcement_accession": "0001628280-26-067403"
+ },
+ {
+  "set": "second",
+  "ticker": "KO",
+  "cik": 21344,
+  "form": "10-Q",
+  "report_date": "2026-07-03",
+  "report_accession": "0001628280-26-050503",
+  "announced": "2026-07-28",
+  "announcement_accession": "0001628280-26-049922"
+ },
+ {
+  "set": "second",
+  "ticker": "KO",
+  "cik": 21344,
+  "form": "10-Q",
+  "report_date": "2026-04-03",
+  "report_accession": "0001628280-26-028802",
+  "announced": "2026-04-28",
+  "announcement_accession": "0001628280-26-027723"
+ },
+ {
+  "set": "second",
+  "ticker": "KO",
+  "cik": 21344,
+  "form": "10-K",
+  "report_date": "2025-12-31",
+  "report_accession": "0001628280-26-010047",
+  "announced": "2026-02-10",
+  "announcement_accession": "0001628280-26-006642"
+ },
+ {
+  "set": "second",
+  "ticker": "XOM",
+  "cik": 2115436,
+  "form": "10-Q",
+  "report_date": "2026-09-30",
+  "report_accession": "0002115436-26-000020",
+  "announced": "2026-10-30",
+  "announcement_accession": "0002115436-26-000018"
+ },
+ {
+  "set": "second",
+  "ticker": "XOM",
+  "cik": 2115436,
+  "form": "10-Q",
+  "report_date": "2026-06-30",
+  "report_accession": "0000034088-26-000093",
+  "announced": "2026-07-31",
+  "announcement_accession": "0002115436-26-000006"
+ },
+ {
+  "set": "second",
+  "ticker": "PFE",
+  "cik": 78003,
+  "form": "10-Q",
+  "report_date": "2026-09-27",
+  "report_accession": "0000078003-26-000127",
+  "announced": "2026-11-03",
+  "announcement_accession": "0000078003-26-000125"
+ },
+ {
+  "set": "second",
+  "ticker": "PFE",
+  "cik": 78003,
+  "form": "10-Q",
+  "report_date": "2026-06-28",
+  "report_accession": "0000078003-26-000095",
+  "announced": "2026-08-04",
+  "announcement_accession": "0000078003-26-000094"
+ },
+ {
+  "set": "second",
+  "ticker": "PFE",
+  "cik": 78003,
+  "form": "10-Q",
+  "report_date": "2026-03-29",
+  "report_accession": "0000078003-26-000054",
+  "announced": "2026-05-05",
+  "announcement_accession": "0000078003-26-000053"
+ },
+ {
+  "set": "second",
+  "ticker": "PFE",
+  "cik": 78003,
+  "form": "10-K",
+  "report_date": "2025-12-31",
+  "report_accession": "0000078003-26-000026",
+  "announced": "2026-02-03",
+  "announcement_accession": "0000078003-26-000005"
+ },
+ {
+  "set": "second",
+  "ticker": "BA",
+  "cik": 12927,
+  "form": "10-Q",
+  "report_date": "2026-09-30",
+  "report_accession": "0001628280-26-067508",
+  "announced": "2026-10-27",
+  "announcement_accession": "0001628280-26-067411"
+ },
+ {
+  "set": "second",
+  "ticker": "BA",
+  "cik": 12927,
+  "form": "10-Q",
+  "report_date": "2026-06-30",
+  "report_accession": "0001628280-26-050038",
+  "announced": "2026-07-28",
+  "announcement_accession": "0001628280-26-049929"
+ },
+ {
+  "set": "second",
+  "ticker": "BA",
+  "cik": 12927,
+  "form": "10-Q",
+  "report_date": "2026-03-31",
+  "report_accession": "0001628280-26-026458",
+  "announced": "2026-04-22",
+  "announcement_accession": "0001628280-26-026391"
+ },
+ {
+  "set": "second",
+  "ticker": "BA",
+  "cik": 12927,
+  "form": "10-K",
+  "report_date": "2025-12-31",
+  "report_accession": "0001628280-26-004357",
+  "announced": "2026-01-27",
+  "announcement_accession": "0001628280-26-003518"
+ },
+ {
+  "set": "second",
+  "ticker": "NKE",
+  "cik": 320187,
+  "form": "10-Q",
+  "report_date": "2026-08-31",
+  "report_accession": "0000320187-26-000193",
+  "announced": "2026-10-01",
+  "announcement_accession": "0000320187-26-000184"
+ },
+ {
+  "set": "second",
+  "ticker": "NKE",
+  "cik": 320187,
+  "form": "10-K",
+  "report_date": "2026-05-31",
+  "report_accession": "0000320187-26-000088",
+  "announced": "2026-06-30",
+  "announcement_accession": "0000320187-26-000076"
+ },
+ {
+  "set": "second",
+  "ticker": "NKE",
+  "cik": 320187,
+  "form": "10-Q",
+  "report_date": "2026-02-28",
+  "report_accession": "0000320187-26-000037",
+  "announced": "2026-03-31",
+  "announcement_accession": "0000320187-26-000026"
+ },
+ {
+  "set": "second",
+  "ticker": "NKE",
+  "cik": 320187,
+  "form": "10-Q",
+  "report_date": "2025-11-30",
+  "report_accession": "0000320187-25-000151",
+  "announced": "2025-12-18",
+  "announcement_accession": "0000320187-25-000138"
+ },
+ {
+  "set": "second",
+  "ticker": "UBER",
+  "cik": 1543151,
+  "form": "10-Q",
+  "report_date": "2026-09-30",
+  "report_accession": "0001543151-26-000041",
+  "announced": "2026-11-04",
+  "announcement_accession": "0001543151-26-000039"
+ },
+ {
+  "set": "second",
+  "ticker": "UBER",
+  "cik": 1543151,
+  "form": "10-Q",
+  "report_date": "2026-06-30",
+  "report_accession": "0001543151-26-000032",
+  "announced": "2026-08-05",
+  "announcement_accession": "0001543151-26-000027"
+ },
+ {
+  "set": "second",
+  "ticker": "UBER",
+  "cik": 1543151,
+  "form": "10-Q",
+  "report_date": "2026-03-31",
+  "report_accession": "0001543151-26-000022",
+  "announced": "2026-05-06",
+  "announcement_accession": "0001543151-26-000019"
+ },
+ {
+  "set": "second",
+  "ticker": "UBER",
+  "cik": 1543151,
+  "form": "10-K",
+  "report_date": "2025-12-31",
+  "report_accession": "0001543151-26-000015",
+  "announced": "2026-02-04",
+  "announcement_accession": "0001543151-26-000011"
+ },
+ {
+  "set": "second",
+  "ticker": "CRM",
+  "cik": 1108524,
+  "form": "10-Q",
+  "report_date": "2026-07-31",
+  "report_accession": "0001108524-26-000190",
+  "announced": "2026-08-26",
+  "announcement_accession": "0001108524-26-000187"
+ },
+ {
+  "set": "second",
+  "ticker": "CRM",
+  "cik": 1108524,
+  "form": "10-Q",
+  "report_date": "2026-04-30",
+  "report_accession": "0001108524-26-000127",
+  "announced": "2026-05-27",
+  "announcement_accession": "0001108524-26-000125"
+ },
+ {
+  "set": "second",
+  "ticker": "CRM",
+  "cik": 1108524,
+  "form": "10-K",
+  "report_date": "2026-01-31",
+  "report_accession": "0001108524-26-000060",
+  "announced": "2026-02-25",
+  "announcement_accession": "0001108524-26-000056"
+ },
+ {
+  "set": "second",
+  "ticker": "CRM",
+  "cik": 1108524,
+  "form": "10-Q",
+  "report_date": "2025-10-31",
+  "report_accession": "0001108524-25-000238",
+  "announced": "2025-12-03",
+  "announcement_accession": "0001108524-25-000234"
+ },
+ {
+  "set": "second",
+  "ticker": "COST",
+  "cik": 909832,
+  "form": "10-K",
+  "report_date": "2026-08-30",
+  "report_accession": "0000909832-26-000093",
+  "announced": "2026-09-24",
+  "announcement_accession": "0000909832-26-000084"
+ },
+ {
+  "set": "second",
+  "ticker": "COST",
+  "cik": 909832,
+  "form": "10-Q",
+  "report_date": "2026-05-10",
+  "report_accession": "0000909832-26-000051",
+  "announced": "2026-05-28",
+  "announcement_accession": "0000909832-26-000046"
+ },
+ {
+  "set": "second",
+  "ticker": "COST",
+  "cik": 909832,
+  "form": "10-Q",
+  "report_date": "2026-02-15",
+  "report_accession": "0000909832-26-000029",
+  "announced": "2026-03-05",
+  "announcement_accession": "0000909832-26-000025"
+ },
+ {
+  "set": "second",
+  "ticker": "COST",
+  "cik": 909832,
+  "form": "10-Q",
+  "report_date": "2025-11-23",
+  "report_accession": "0000909832-25-000169",
+  "announced": "2025-12-11",
+  "announcement_accession": "0000909832-25-000164"
+ },
+ {
+  "set": "second",
+  "ticker": "F",
+  "cik": 37996,
+  "form": "10-Q",
+  "report_date": "2026-09-30",
+  "report_accession": "0000037996-26-000191",
+  "announced": "2026-10-28",
+  "announcement_accession": "0000037996-26-000190"
+ },
+ {
+  "set": "second",
+  "ticker": "F",
+  "cik": 37996,
+  "form": "10-Q",
+  "report_date": "2026-06-30",
+  "report_accession": "0000037996-26-000156",
+  "announced": "2026-07-28",
+  "announcement_accession": "0000037996-26-000155"
+ },
+ {
+  "set": "second",
+  "ticker": "F",
+  "cik": 37996,
+  "form": "10-Q",
+  "report_date": "2026-03-31",
+  "report_accession": "0000037996-26-000086",
+  "announced": "2026-04-29",
+  "announcement_accession": "0000037996-26-000084"
+ },
+ {
+  "set": "second",
+  "ticker": "F",
+  "cik": 37996,
+  "form": "10-K",
+  "report_date": "2025-12-31",
+  "report_accession": "0000037996-26-000015",
+  "announced": "2026-02-10",
+  "announcement_accession": "0000037996-26-000014"
+ },
+ {
+  "set": "second",
+  "ticker": "DIS",
+  "cik": 1744489,
+  "form": "10-K",
+  "report_date": "2026-10-03",
+  "report_accession": "0001744489-26-000066",
+  "announced": "2026-11-17",
+  "announcement_accession": "0001744489-26-000065"
+ },
+ {
+  "set": "second",
+  "ticker": "DIS",
+  "cik": 1744489,
+  "form": "10-Q",
+  "report_date": "2026-06-27",
+  "report_accession": "0001744489-26-000057",
+  "announced": "2026-08-05",
+  "announcement_accession": "0001744489-26-000056"
+ },
+ {
+  "set": "second",
+  "ticker": "DIS",
+  "cik": 1744489,
+  "form": "10-Q",
+  "report_date": "2026-03-28",
+  "report_accession": "0001744489-26-000037",
+  "announced": "2026-05-06",
+  "announcement_accession": "0001744489-26-000036"
+ },
+ {
+  "set": "second",
+  "ticker": "DIS",
+  "cik": 1744489,
+  "form": "10-Q",
+  "report_date": "2025-12-27",
+  "report_accession": "0001744489-26-000019",
+  "announced": "2026-02-02",
+  "announcement_accession": "0001744489-26-000018"
+ },
+ {
+  "set": "final",
+  "ticker": "ORCL",
+  "cik": 1341439,
+  "form": "10-Q",
+  "report_date": "2026-08-31",
+  "report_accession": "0001193125-26-389274",
+  "announced": "2026-09-10",
+  "announcement_accession": "0001193125-26-387905"
+ },
+ {
+  "set": "final",
+  "ticker": "ORCL",
+  "cik": 1341439,
+  "form": "10-K",
+  "report_date": "2026-05-31",
+  "report_accession": "0001193125-26-277521",
+  "announced": "2026-06-10",
+  "announcement_accession": "0001193125-26-265848"
+ },
+ {
+  "set": "final",
+  "ticker": "ORCL",
+  "cik": 1341439,
+  "form": "10-Q",
+  "report_date": "2026-02-28",
+  "report_accession": "0001193125-26-101045",
+  "announced": "2026-03-10",
+  "announcement_accession": "0001193125-26-100148"
+ },
+ {
+  "set": "final",
+  "ticker": "ORCL",
+  "cik": 1341439,
+  "form": "10-Q",
+  "report_date": "2025-11-30",
+  "report_accession": "0001193125-25-315925",
+  "announced": "2025-12-10",
+  "announcement_accession": "0001193125-25-314207"
+ },
+ {
+  "set": "final",
+  "ticker": "ADBE",
+  "cik": 796343,
+  "form": "10-Q",
+  "report_date": "2026-08-28",
+  "report_accession": "0000796343-26-000156",
+  "announced": "2026-09-10",
+  "announcement_accession": "0000796343-26-000147"
+ },
+ {
+  "set": "final",
+  "ticker": "ADBE",
+  "cik": 796343,
+  "form": "10-Q",
+  "report_date": "2026-05-29",
+  "report_accession": "0000796343-26-000112",
+  "announced": "2026-06-11",
+  "announcement_accession": "0000796343-26-000109"
+ },
+ {
+  "set": "final",
+  "ticker": "ADBE",
+  "cik": 796343,
+  "form": "10-Q",
+  "report_date": "2026-02-27",
+  "report_accession": "0000796343-26-000056",
+  "announced": "2026-03-12",
+  "announcement_accession": "0000796343-26-000048"
+ },
+ {
+  "set": "final",
+  "ticker": "ADBE",
+  "cik": 796343,
+  "form": "10-K",
+  "report_date": "2025-11-28",
+  "report_accession": "0000796343-26-000003",
+  "announced": "2025-12-10",
+  "announcement_accession": "0000796343-25-000135"
+ },
+ {
+  "set": "final",
+  "ticker": "NFLX",
+  "cik": 1065280,
+  "form": "10-Q",
+  "report_date": "2026-09-30",
+  "report_accession": "0001065280-26-000291",
+  "announced": "2026-10-20",
+  "announcement_accession": "0001065280-26-000290"
+ },
+ {
+  "set": "final",
+  "ticker": "NFLX",
+  "cik": 1065280,
+  "form": "10-Q",
+  "report_date": "2026-06-30",
+  "report_accession": "0001065280-26-000212",
+  "announced": "2026-07-16",
+  "announcement_accession": "0001065280-26-000211"
+ },
+ {
+  "set": "final",
+  "ticker": "NFLX",
+  "cik": 1065280,
+  "form": "10-Q",
+  "report_date": "2026-03-31",
+  "report_accession": "0001065280-26-000138",
+  "announced": "2026-04-16",
+  "announcement_accession": "0001065280-26-000137"
+ },
+ {
+  "set": "final",
+  "ticker": "NFLX",
+  "cik": 1065280,
+  "form": "10-K",
+  "report_date": "2025-12-31",
+  "report_accession": "0001065280-26-000034",
+  "announced": "2026-01-20",
+  "announcement_accession": "0001065280-26-000033"
+ },
+ {
+  "set": "final",
+  "ticker": "INTC",
+  "cik": 50863,
+  "form": "10-Q",
+  "report_date": "2026-09-26",
+  "report_accession": "0000050863-26-000191",
+  "announced": "2026-10-29",
+  "announcement_accession": "0000050863-26-000188"
+ },
+ {
+  "set": "final",
+  "ticker": "INTC",
+  "cik": 50863,
+  "form": "10-Q",
+  "report_date": "2026-06-27",
+  "report_accession": "0000050863-26-000157",
+  "announced": "2026-07-23",
+  "announcement_accession": "0000050863-26-000155"
+ },
+ {
+  "set": "final",
+  "ticker": "INTC",
+  "cik": 50863,
+  "form": "10-Q",
+  "report_date": "2026-03-28",
+  "report_accession": "0000050863-26-000079",
+  "announced": "2026-04-23",
+  "announcement_accession": "0000050863-26-000077"
+ },
+ {
+  "set": "final",
+  "ticker": "INTC",
+  "cik": 50863,
+  "form": "10-K",
+  "report_date": "2025-12-27",
+  "report_accession": "0000050863-26-000011",
+  "announced": "2026-01-22",
+  "announcement_accession": "0000050863-26-000009"
+ },
+ {
+  "set": "final",
+  "ticker": "QCOM",
+  "cik": 804328,
+  "form": "10-K",
+  "report_date": "2026-09-27",
+  "report_accession": "0000804328-26-000128",
+  "announced": "2026-11-04",
+  "announcement_accession": "0000804328-26-000127"
+ },
+ {
+  "set": "final",
+  "ticker": "QCOM",
+  "cik": 804328,
+  "form": "10-Q",
+  "report_date": "2026-06-28",
+  "report_accession": "0000804328-26-000086",
+  "announced": "2026-07-29",
+  "announcement_accession": "0000804328-26-000085"
+ },
+ {
+  "set": "final",
+  "ticker": "QCOM",
+  "cik": 804328,
+  "form": "10-Q",
+  "report_date": "2026-03-29",
+  "report_accession": "0000804328-26-000061",
+  "announced": "2026-04-29",
+  "announcement_accession": "0000804328-26-000060"
+ },
+ {
+  "set": "final",
+  "ticker": "QCOM",
+  "cik": 804328,
+  "form": "10-Q",
+  "report_date": "2025-12-28",
+  "report_accession": "0000804328-26-000017",
+  "announced": "2026-02-04",
+  "announcement_accession": "0000804328-26-000016"
+ },
+ {
+  "set": "final",
+  "ticker": "CSCO",
+  "cik": 858877,
+  "form": "10-Q",
+  "report_date": "2026-10-24",
+  "report_accession": "0000858877-26-000185",
+  "announced": "2026-11-12",
+  "announcement_accession": "0000858877-26-000170"
+ },
+ {
+  "set": "final",
+  "ticker": "CSCO",
+  "cik": 858877,
+  "form": "10-K",
+  "report_date": "2026-07-25",
+  "report_accession": "0000858877-26-000132",
+  "announced": "2026-08-12",
+  "announcement_accession": "0000858877-26-000106"
+ },
+ {
+  "set": "final",
+  "ticker": "CSCO",
+  "cik": 858877,
+  "form": "10-Q",
+  "report_date": "2026-04-25",
+  "report_accession": "0000858877-26-000078",
+  "announced": "2026-05-13",
+  "announcement_accession": "0000858877-26-000075"
+ },
+ {
+  "set": "final",
+  "ticker": "CSCO",
+  "cik": 858877,
+  "form": "10-Q",
+  "report_date": "2026-01-24",
+  "report_accession": "0000858877-26-000021",
+  "announced": "2026-02-11",
+  "announcement_accession": "0000858877-26-000006"
+ },
+ {
+  "set": "final",
+  "ticker": "IBM",
+  "cik": 51143,
+  "form": "10-Q",
+  "report_date": "2026-09-30",
+  "report_accession": "0000051143-26-000095",
+  "announced": "2026-10-21",
+  "announcement_accession": "0000051143-26-000093"
+ },
+ {
+  "set": "final",
+  "ticker": "IBM",
+  "cik": 51143,
+  "form": "10-Q",
+  "report_date": "2026-06-30",
+  "report_accession": "0000051143-26-000078",
+  "announced": "2026-07-22",
+  "announcement_accession": "0000051143-26-000077"
+ },
+ {
+  "set": "final",
+  "ticker": "IBM",
+  "cik": 51143,
+  "form": "10-Q",
+  "report_date": "2026-03-31",
+  "report_accession": "0000051143-26-000038",
+  "announced": "2026-04-22",
+  "announcement_accession": "0000051143-26-000036"
+ },
+ {
+  "set": "final",
+  "ticker": "IBM",
+  "cik": 51143,
+  "form": "10-K",
+  "report_date": "2025-12-31",
+  "report_accession": "0000051143-26-000010",
+  "announced": "2026-01-28",
+  "announcement_accession": "0000051143-26-000004"
+ },
+ {
+  "set": "final",
+  "ticker": "PEP",
+  "cik": 77476,
+  "form": "10-Q",
+  "report_date": "2026-09-05",
+  "report_accession": "0000077476-26-000048",
+  "announced": "2026-10-08",
+  "announcement_accession": "0000077476-26-000050"
+ },
+ {
+  "set": "final",
+  "ticker": "PEP",
+  "cik": 77476,
+  "form": "10-Q",
+  "report_date": "2026-06-13",
+  "report_accession": "0000077476-26-000035",
+  "announced": "2026-07-09",
+  "announcement_accession": "0000077476-26-000037"
+ },
+ {
+  "set": "final",
+  "ticker": "PEP",
+  "cik": 77476,
+  "form": "10-Q",
+  "report_date": "2026-03-21",
+  "report_accession": "0000077476-26-000017",
+  "announced": "2026-04-16",
+  "announcement_accession": "0000077476-26-000019"
+ },
+ {
+  "set": "final",
+  "ticker": "PEP",
+  "cik": 77476,
+  "form": "10-K",
+  "report_date": "2025-12-27",
+  "report_accession": "0000077476-26-000007",
+  "announced": "2026-02-03",
+  "announcement_accession": "0000077476-26-000009"
+ },
+ {
+  "set": "final",
+  "ticker": "MCD",
+  "cik": 63908,
+  "form": "10-Q",
+  "report_date": "2026-09-30",
+  "report_accession": "0000063908-26-000083",
+  "announced": "2026-11-04",
+  "announcement_accession": "0000063908-26-000080"
+ },
+ {
+  "set": "final",
+  "ticker": "MCD",
+  "cik": 63908,
+  "form": "10-Q",
+  "report_date": "2026-06-30",
+  "report_accession": "0000063908-26-000073",
+  "announced": "2026-08-04",
+  "announcement_accession": "0000063908-26-000067"
+ },
+ {
+  "set": "final",
+  "ticker": "MCD",
+  "cik": 63908,
+  "form": "10-Q",
+  "report_date": "2026-03-31",
+  "report_accession": "0000063908-26-000051",
+  "announced": "2026-05-07",
+  "announcement_accession": "0000063908-26-000048"
+ },
+ {
+  "set": "final",
+  "ticker": "MCD",
+  "cik": 63908,
+  "form": "10-K",
+  "report_date": "2025-12-31",
+  "report_accession": "0000063908-26-000035",
+  "announced": "2026-02-11",
+  "announcement_accession": "0000063908-26-000032"
+ },
+ {
+  "set": "final",
+  "ticker": "SBUX",
+  "cik": 829224,
+  "form": "10-K",
+  "report_date": "2026-09-27",
+  "report_accession": "0000829224-26-000162",
+  "announced": "2026-10-29",
+  "announcement_accession": "0000829224-26-000154"
+ },
+ {
+  "set": "final",
+  "ticker": "SBUX",
+  "cik": 829224,
+  "form": "10-Q",
+  "report_date": "2026-06-28",
+  "report_accession": "0000829224-26-000130",
+  "announced": "2026-07-29",
+  "announcement_accession": "0000829224-26-000129"
+ },
+ {
+  "set": "final",
+  "ticker": "SBUX",
+  "cik": 829224,
+  "form": "10-Q",
+  "report_date": "2026-03-29",
+  "report_accession": "0000829224-26-000080",
+  "announced": "2026-04-28",
+  "announcement_accession": "0000829224-26-000078"
+ },
+ {
+  "set": "final",
+  "ticker": "SBUX",
+  "cik": 829224,
+  "form": "10-Q",
+  "report_date": "2025-12-28",
+  "report_accession": "0000829224-26-000011",
+  "announced": "2026-01-28",
+  "announcement_accession": "0000829224-26-000010"
+ },
+ {
+  "set": "final",
+  "ticker": "HD",
+  "cik": 354950,
+  "form": "10-Q",
+  "report_date": "2026-11-01",
+  "report_accession": "0001628280-26-075287",
+  "announced": "2026-11-17",
+  "announcement_accession": "0000354950-26-000184"
+ },
+ {
+  "set": "final",
+  "ticker": "HD",
+  "cik": 354950,
+  "form": "10-Q",
+  "report_date": "2026-08-02",
+  "report_accession": "0001628280-26-058715",
+  "announced": "2026-08-18",
+  "announcement_accession": "0000354950-26-000145"
+ },
+ {
+  "set": "final",
+  "ticker": "HD",
+  "cik": 354950,
+  "form": "10-Q",
+  "report_date": "2026-05-03",
+  "report_accession": "0001628280-26-038247",
+  "announced": "2026-05-19",
+  "announcement_accession": "0000354950-26-000101"
+ },
+ {
+  "set": "final",
+  "ticker": "HD",
+  "cik": 354950,
+  "form": "10-K",
+  "report_date": "2026-02-01",
+  "report_accession": "0001628280-26-019436",
+  "announced": "2026-02-24",
+  "announcement_accession": "0000354950-26-000026"
+ },
+ {
+  "set": "final",
+  "ticker": "LOW",
+  "cik": 60667,
+  "form": "10-Q",
+  "report_date": "2026-10-30",
+  "report_accession": "0000060667-26-000130",
+  "announced": "2026-11-18",
+  "announcement_accession": "0000060667-26-000126"
+ },
+ {
+  "set": "final",
+  "ticker": "LOW",
+  "cik": 60667,
+  "form": "10-Q",
+  "report_date": "2026-07-31",
+  "report_accession": "0000060667-26-000117",
+  "announced": "2026-08-19",
+  "announcement_accession": "0000060667-26-000113"
+ },
+ {
+  "set": "final",
+  "ticker": "LOW",
+  "cik": 60667,
+  "form": "10-Q",
+  "report_date": "2026-05-01",
+  "report_accession": "0000060667-26-000072",
+  "announced": "2026-05-20",
+  "announcement_accession": "0000060667-26-000062"
+ },
+ {
+  "set": "final",
+  "ticker": "LOW",
+  "cik": 60667,
+  "form": "10-K",
+  "report_date": "2026-01-30",
+  "report_accession": "0000060667-26-000029",
+  "announced": "2026-02-25",
+  "announcement_accession": "0000060667-26-000020"
+ },
+ {
+  "set": "final",
+  "ticker": "TGT",
+  "cik": 27419,
+  "form": "10-Q",
+  "report_date": "2026-10-31",
+  "report_accession": "0000027419-26-000053",
+  "announced": "2026-11-18",
+  "announcement_accession": "0000027419-26-000051"
+ },
+ {
+  "set": "final",
+  "ticker": "TGT",
+  "cik": 27419,
+  "form": "10-Q",
+  "report_date": "2026-08-01",
+  "report_accession": "0000027419-26-000042",
+  "announced": "2026-08-19",
+  "announcement_accession": "0000027419-26-000034"
+ },
+ {
+  "set": "final",
+  "ticker": "TGT",
+  "cik": 27419,
+  "form": "10-Q",
+  "report_date": "2026-05-02",
+  "report_accession": "0000027419-26-000022",
+  "announced": "2026-05-20",
+  "announcement_accession": "0000027419-26-000020"
+ },
+ {
+  "set": "final",
+  "ticker": "TGT",
+  "cik": 27419,
+  "form": "10-K",
+  "report_date": "2026-01-31",
+  "report_accession": "0000027419-26-000016",
+  "announced": "2026-03-03",
+  "announcement_accession": "0000027419-26-000012"
+ },
+ {
+  "set": "final",
+  "ticker": "CAT",
+  "cik": 18230,
+  "form": "10-Q",
+  "report_date": "2026-09-30",
+  "report_accession": "0000018230-26-000057",
+  "announced": "2026-10-29",
+  "announcement_accession": "0000018230-26-000052"
+ },
+ {
+  "set": "final",
+  "ticker": "CAT",
+  "cik": 18230,
+  "form": "10-Q",
+  "report_date": "2026-06-30",
+  "report_accession": "0000018230-26-000046",
+  "announced": "2026-08-04",
+  "announcement_accession": "0000018230-26-000040"
+ },
+ {
+  "set": "final",
+  "ticker": "CAT",
+  "cik": 18230,
+  "form": "10-Q",
+  "report_date": "2026-03-31",
+  "report_accession": "0000018230-26-000021",
+  "announced": "2026-04-30",
+  "announcement_accession": "0000018230-26-000017"
+ },
+ {
+  "set": "final",
+  "ticker": "CAT",
+  "cik": 18230,
+  "form": "10-K",
+  "report_date": "2025-12-31",
+  "report_accession": "0000018230-26-000008",
+  "announced": "2026-01-29",
+  "announcement_accession": "0000018230-26-000003"
+ },
+ {
+  "set": "final",
+  "ticker": "DE",
+  "cik": 315189,
+  "form": "10-Q",
+  "report_date": "2026-08-02",
+  "report_accession": "0001104659-26-102213",
+  "announced": "2026-08-20",
+  "announcement_accession": "0001104659-26-098904"
+ },
+ {
+  "set": "final",
+  "ticker": "DE",
+  "cik": 315189,
+  "form": "10-Q",
+  "report_date": "2026-05-03",
+  "report_accession": "0001104659-26-067311",
+  "announced": "2026-05-21",
+  "announcement_accession": "0001104659-26-064747"
+ },
+ {
+  "set": "final",
+  "ticker": "DE",
+  "cik": 315189,
+  "form": "10-Q",
+  "report_date": "2026-02-01",
+  "report_accession": "0001104659-26-020158",
+  "announced": "2026-02-19",
+  "announcement_accession": "0001104659-26-017239"
+ },
+ {
+  "set": "final",
+  "ticker": "DE",
+  "cik": 315189,
+  "form": "10-K",
+  "report_date": "2025-11-02",
+  "report_accession": "0001104659-25-122321",
+  "announced": "2025-11-26",
+  "announcement_accession": "0001104659-25-116130"
+ },
+ {
+  "set": "final",
+  "ticker": "GE",
+  "cik": 40545,
+  "form": "10-Q",
+  "report_date": "2026-09-30",
+  "report_accession": "0000040545-26-000064",
+  "announced": "2026-10-20",
+  "announcement_accession": "0000040545-26-000063"
+ },
+ {
+  "set": "final",
+  "ticker": "GE",
+  "cik": 40545,
+  "form": "10-Q",
+  "report_date": "2026-06-30",
+  "report_accession": "0000040545-26-000049",
+  "announced": "2026-07-16",
+  "announcement_accession": "0000040545-26-000047"
+ },
+ {
+  "set": "final",
+  "ticker": "GE",
+  "cik": 40545,
+  "form": "10-Q",
+  "report_date": "2026-03-31",
+  "report_accession": "0000040545-26-000027",
+  "announced": "2026-04-21",
+  "announcement_accession": "0000040545-26-000026"
+ },
+ {
+  "set": "final",
+  "ticker": "GE",
+  "cik": 40545,
+  "form": "10-K",
+  "report_date": "2025-12-31",
+  "report_accession": "0000040545-26-000008",
+  "announced": "2026-01-22",
+  "announcement_accession": "0000040545-26-000005"
+ },
+ {
+  "set": "final",
+  "ticker": "MMM",
+  "cik": 66740,
+  "form": "10-Q",
+  "report_date": "2026-09-30",
+  "report_accession": "0000066740-26-000311",
+  "announced": "2026-10-20",
+  "announcement_accession": "0000066740-26-000308"
+ },
+ {
+  "set": "final",
+  "ticker": "MMM",
+  "cik": 66740,
+  "form": "10-Q",
+  "report_date": "2026-06-30",
+  "report_accession": "0000066740-26-000246",
+  "announced": "2026-07-21",
+  "announcement_accession": "0000066740-26-000242"
+ },
+ {
+  "set": "final",
+  "ticker": "MMM",
+  "cik": 66740,
+  "form": "10-Q",
+  "report_date": "2026-03-31",
+  "report_accession": "0000066740-26-000175",
+  "announced": "2026-04-21",
+  "announcement_accession": "0000066740-26-000171"
+ },
+ {
+  "set": "final",
+  "ticker": "MMM",
+  "cik": 66740,
+  "form": "10-K",
+  "report_date": "2025-12-31",
+  "report_accession": "0000066740-26-000014",
+  "announced": "2026-01-20",
+  "announcement_accession": "0000066740-26-000003"
+ },
+ {
+  "set": "final",
+  "ticker": "UNH",
+  "cik": 731766,
+  "form": "10-Q",
+  "report_date": "2026-09-30",
+  "report_accession": "0000731766-26-000266",
+  "announced": "2026-10-13",
+  "announcement_accession": "0000731766-26-000255"
+ },
+ {
+  "set": "final",
+  "ticker": "UNH",
+  "cik": 731766,
+  "form": "10-Q",
+  "report_date": "2026-06-30",
+  "report_accession": "0000731766-26-000197",
+  "announced": "2026-07-16",
+  "announcement_accession": "0000731766-26-000191"
+ },
+ {
+  "set": "final",
+  "ticker": "UNH",
+  "cik": 731766,
+  "form": "10-Q",
+  "report_date": "2026-03-31",
+  "report_accession": "0000731766-26-000127",
+  "announced": "2026-04-21",
+  "announcement_accession": "0000731766-26-000121"
+ },
+ {
+  "set": "final",
+  "ticker": "UNH",
+  "cik": 731766,
+  "form": "10-K",
+  "report_date": "2025-12-31",
+  "report_accession": "0000731766-26-000062",
+  "announced": "2026-01-27",
+  "announcement_accession": "0000731766-26-000025"
+ },
+ {
+  "set": "final",
+  "ticker": "JNJ",
+  "cik": 200406,
+  "form": "10-Q",
+  "report_date": "2026-09-27",
+  "report_accession": "0000200406-26-000197",
+  "announced": "2026-10-13",
+  "announcement_accession": "0000200406-26-000189"
+ },
+ {
+  "set": "final",
+  "ticker": "JNJ",
+  "cik": 200406,
+  "form": "10-Q",
+  "report_date": "2026-06-28",
+  "report_accession": "0000200406-26-000153",
+  "announced": "2026-07-15",
+  "announcement_accession": "0000200406-26-000146"
+ },
+ {
+  "set": "final",
+  "ticker": "JNJ",
+  "cik": 200406,
+  "form": "10-Q",
+  "report_date": "2026-03-29",
+  "report_accession": "0000200406-26-000087",
+  "announced": "2026-04-14",
+  "announcement_accession": "0000200406-26-000076"
+ },
+ {
+  "set": "final",
+  "ticker": "JNJ",
+  "cik": 200406,
+  "form": "10-K",
+  "report_date": "2025-12-28",
+  "report_accession": "0000200406-26-000016",
+  "announced": "2026-01-21",
+  "announcement_accession": "0000200406-26-000002"
+ },
+ {
+  "set": "final",
+  "ticker": "MRK",
+  "cik": 310158,
+  "form": "10-Q",
+  "report_date": "2026-09-30",
+  "report_accession": "0000310158-26-000248",
+  "announced": "2026-10-29",
+  "announcement_accession": "0001104659-26-119825"
+ },
+ {
+  "set": "final",
+  "ticker": "MRK",
+  "cik": 310158,
+  "form": "10-Q",
+  "report_date": "2026-06-30",
+  "report_accession": "0000310158-26-000212",
+  "announced": "2026-08-04",
+  "announcement_accession": "0001104659-26-090045"
+ },
+ {
+  "set": "final",
+  "ticker": "MRK",
+  "cik": 310158,
+  "form": "10-Q",
+  "report_date": "2026-03-31",
+  "report_accession": "0001628280-26-029802",
+  "announced": "2026-04-30",
+  "announcement_accession": "0001104659-26-052081"
+ },
+ {
+  "set": "final",
+  "ticker": "MRK",
+  "cik": 310158,
+  "form": "10-K",
+  "report_date": "2025-12-31",
+  "report_accession": "0000310158-26-000063",
+  "announced": "2026-02-03",
+  "announcement_accession": "0001104659-26-009495"
+ },
+ {
+  "set": "final",
+  "ticker": "CVX",
+  "cik": 93410,
+  "form": "10-Q",
+  "report_date": "2026-09-30",
+  "report_accession": "0000093410-26-000200",
+  "announced": "2026-10-30",
+  "announcement_accession": "0000093410-26-000196"
+ },
+ {
+  "set": "final",
+  "ticker": "CVX",
+  "cik": 93410,
+  "form": "10-Q",
+  "report_date": "2026-06-30",
+  "report_accession": "0000093410-26-000167",
+  "announced": "2026-07-31",
+  "announcement_accession": "0000093410-26-000162"
+ },
+ {
+  "set": "final",
+  "ticker": "CVX",
+  "cik": 93410,
+  "form": "10-Q",
+  "report_date": "2026-03-31",
+  "report_accession": "0000093410-26-000113",
+  "announced": "2026-05-01",
+  "announcement_accession": "0000093410-26-000110"
+ },
+ {
+  "set": "final",
+  "ticker": "CVX",
+  "cik": 93410,
+  "form": "10-K",
+  "report_date": "2025-12-31",
+  "report_accession": "0000093410-26-000078",
+  "announced": "2026-01-30",
+  "announcement_accession": "0000093410-26-000019"
+ },
+ {
+  "set": "final",
+  "ticker": "T",
+  "cik": 732717,
+  "form": "10-Q",
+  "report_date": "2026-09-30",
+  "report_accession": "0000732717-26-000372",
+  "announced": "2026-10-21",
+  "announcement_accession": "0000732717-26-000370"
+ },
+ {
+  "set": "final",
+  "ticker": "T",
+  "cik": 732717,
+  "form": "10-Q",
+  "report_date": "2026-06-30",
+  "report_accession": "0000732717-26-000297",
+  "announced": "2026-07-22",
+  "announcement_accession": "0000732717-26-000294"
+ },
+ {
+  "set": "final",
+  "ticker": "T",
+  "cik": 732717,
+  "form": "10-Q",
+  "report_date": "2026-03-31",
+  "report_accession": "0000732717-26-000206",
+  "announced": "2026-04-22",
+  "announcement_accession": "0000732717-26-000203"
+ },
+ {
+  "set": "final",
+  "ticker": "T",
+  "cik": 732717,
+  "form": "10-K",
+  "report_date": "2025-12-31",
+  "report_accession": "0000732717-26-000120",
+  "announced": "2026-01-28",
+  "announcement_accession": "0000732717-26-000047"
+ },
+ {
+  "set": "final",
+  "ticker": "VZ",
+  "cik": 732712,
+  "form": "10-Q",
+  "report_date": "2026-09-30",
+  "report_accession": "0000732712-26-000052",
+  "announced": "2026-10-26",
+  "announcement_accession": "0000732712-26-000049"
+ },
+ {
+  "set": "final",
+  "ticker": "VZ",
+  "cik": 732712,
+  "form": "10-Q",
+  "report_date": "2026-06-30",
+  "report_accession": "0000732712-26-000046",
+  "announced": "2026-07-24",
+  "announcement_accession": "0000732712-26-000040"
+ },
+ {
+  "set": "final",
+  "ticker": "VZ",
+  "cik": 732712,
+  "form": "10-Q",
+  "report_date": "2026-03-31",
+  "report_accession": "0000732712-26-000023",
+  "announced": "2026-04-27",
+  "announcement_accession": "0000732712-26-000019"
+ },
+ {
+  "set": "final",
+  "ticker": "VZ",
+  "cik": 732712,
+  "form": "10-K",
+  "report_date": "2025-12-31",
+  "report_accession": "0000732712-26-000007",
+  "announced": "2026-01-30",
+  "announcement_accession": "0000732712-26-000003"
+ },
+ {
+  "set": "final",
+  "ticker": "PLTR",
+  "cik": 1321655,
+  "form": "10-Q",
+  "report_date": "2026-09-30",
+  "report_accession": "0001321655-26-000048",
+  "announced": "2026-11-02",
+  "announcement_accession": "0001321655-26-000045"
+ },
+ {
+  "set": "final",
+  "ticker": "PLTR",
+  "cik": 1321655,
+  "form": "10-Q",
+  "report_date": "2026-06-30",
+  "report_accession": "0001321655-26-000041",
+  "announced": "2026-08-03",
+  "announcement_accession": "0001321655-26-000039"
+ },
+ {
+  "set": "final",
+  "ticker": "PLTR",
+  "cik": 1321655,
+  "form": "10-Q",
+  "report_date": "2026-03-31",
+  "report_accession": "0001321655-26-000028",
+  "announced": "2026-05-04",
+  "announcement_accession": "0001321655-26-000026"
+ },
+ {
+  "set": "final",
+  "ticker": "PLTR",
+  "cik": 1321655,
+  "form": "10-K",
+  "report_date": "2025-12-31",
+  "report_accession": "0001321655-26-000011",
+  "announced": "2026-02-02",
+  "announcement_accession": "0001321655-26-000004"
+ }
+]

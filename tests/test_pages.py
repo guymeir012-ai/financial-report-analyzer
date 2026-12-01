@@ -1112,3 +1112,226 @@ def test_block_has_no_scripts_inline_styles_or_links_outside_sec(nvda_submission
     assert SEC_LINK.findall(block) == [ANNOUNCED_LINK]
     external = [u for u in SEC_LINK.findall(html) if u.startswith("http")]
     assert all(u.startswith("https://www.sec.gov/") for u in external)       # no news in this stub: SEC only
+
+
+# ---------- the new quarter, read from the results announcement itself ----------
+
+from tests.conftest import (  # noqa: E402
+    ANNOUNCED_EXHIBIT_URL, ANNOUNCED_INDEX_URL, announced_company, announced_routes,
+)
+
+NEW_QUARTER_NOTE = "נתוני הרבעון החדש, מתוך הודעת התוצאות שהוגשה ל-SEC ב-"
+
+
+def announced_app(nvda_submissions, nvda_facts, recorded, exhibit_html=None, calendar=FRESH_CALENDAR, routes=None,
+                  rows=(ANNOUNCED_ROW,)):
+    """The app when NVDA's results of 17.11.2026 are announced and the 10-Q is not filed; returns (http, session)."""
+    submissions, facts = announced_company(nvda_submissions, nvda_facts, recorded, rows=rows)
+    session = FakeSession({
+        sec_client.TICKERS_URL: FakeResponse(200, TICKERS),
+        sec_client.SUBMISSIONS_URL.format(cik=NVDA_CIK): FakeResponse(200, submissions),
+        sec_client.COMPANY_FACTS_URL.format(cik=NVDA_CIK): FakeResponse(200, facts),
+        **(announced_routes(recorded, exhibit_html) if routes is None else routes),
+    })
+    finnhub = StubFinnhub(quote=QUOTE, peers=["AVGO", "AMD", "INTC", "MU", "TXN"], metrics=FRESH_METRICS, calendar=calendar)
+    client = SecClient(TEST_UA, session=session, min_interval=0)
+    return create_app(client, finnhub=finnhub, tiingo=StubTiingo(CLOSES)).test_client(), session
+
+
+def new_quarter(html: str) -> str:
+    """The comparison read from the announcement: from its opening tag to the next comparison."""
+    found = re.search(r'<div class="comparison[^"]*" data-basis="announced">.*?(?=<div class="comparison|<p class="table-foot">)', html, re.S)
+    return found.group(0) if found else ""
+
+
+def shown(text: str) -> str:
+    return f'<bdi dir="ltr" class="num">{text}</bdi>'
+
+
+def test_the_new_quarter_is_shown_first_read_from_the_announcement(nvda_submissions, nvda_facts, nvda_announced):
+    http, session = announced_app(nvda_submissions, nvda_facts, nvda_announced)
+    resp = http.get("/summary/NVDA")
+    html = text_of(resp)
+    section = reading(html)
+    assert resp.status_code == 200 and 'data-status="ok"' in section
+    assert section.index('data-basis="announced"') < section.index('data-basis="quarter"')      # above the last filed report
+    new = new_quarter(html)
+    assert 'class="comparison comparison-announced"' in new and "הרבעון החדש מול הרבעון המקביל אשתקד" in new
+    assert NEW_QUARTER_NOTE + shown("17.11.2026") + ". הדוח המלא טרם הוגש." in new
+    assert f'<a href="{ANNOUNCED_EXHIBIT_URL}" target="_blank" rel="noopener noreferrer">הודעת התוצאות ב-SEC ↗</a>' in new
+    assert 'data-from="6" data-to="7"' in new and f"משלב {shown('6')} לשלב {shown('7')}" in new
+    revenue, efficiency = line(new, "revenue"), line(new, "efficiency")
+    assert shown("57,006") in revenue and shown("115,844") in revenue and "+103.2%" in revenue
+    assert shown("36.8%") in efficiency and shown("33.1%") in efficiency and "-3.7 pp" in efficiency
+    assert shown("36,010") in line(new, "operating_income") and shown("77,520") in line(new, "operating_income")
+    assert shown("31,910") in line(new, "net_income") and shown("65,287") in line(new, "net_income")
+    assert f"עד {shown('26.10.2025')}" in new and f"עד {shown('25.10.2026')}" in new
+    assert "מעבר מרווח נקי של 31.9 מיליארד דולר לרווח נקי של 65.3 מיליארד דולר" in new
+    previous = new[new.index('data-line="previous_quarter"'):]
+    assert shown("96,221") in previous and "+20.4%" in previous and shown("26.07.2026") in previous
+    assert_clean(resp)
+    fetched = [url for url, _ in session.calls if "/Archives/" in url]
+    assert fetched == [ANNOUNCED_INDEX_URL, ANNOUNCED_EXHIBIT_URL]
+
+
+def test_every_number_of_the_new_quarter_links_to_the_announcement(nvda_submissions, nvda_facts, nvda_announced):
+    html = text_of(announced_app(nvda_submissions, nvda_facts, nvda_announced)[0].get("/summary/NVDA"))
+    new = new_quarter(html)
+    for key in ("revenue", "efficiency", "operating_income", "net_income"):
+        row_html = line(new, key)
+        cells = re.findall(r'<td class="cell" data-label="[^"]*">(.*?)</td>', row_html, re.S)
+        assert len(cells) == 2
+        for cell in cells:
+            assert '<details class="src" name="src">' in cell and "הודעת תוצאות" in cell
+            assert f'href="{ANNOUNCED_EXHIBIT_URL}"' in cell and "0001045810-26-000088" in cell
+    prior_revenue = re.findall(r'<td class="cell" data-label="תקופה מקבילה">(.*?)</td>', line(new, "revenue"), re.S)[0]
+    assert "הנתון הרשמי של אותו רבעון, לאימות" in prior_revenue and "0001045810-25-" in prior_revenue
+    assert set(SEC_LINK.findall(new)) <= {ANNOUNCED_EXHIBIT_URL} | {u for u in SEC_LINK.findall(new) if u.startswith("https://www.sec.gov/Archives/edgar/data/1045810/")}
+    assert all(u.startswith("https://www.sec.gov/") for u in SEC_LINK.findall(new))
+
+
+def test_the_last_filed_report_stays_below_and_says_what_it_is(nvda_submissions, nvda_facts, nvda_announced, nvda_client):
+    html = text_of(announced_app(nvda_submissions, nvda_facts, nvda_announced)[0].get("/summary/NVDA"))
+    filed = comparison(html, "quarter")
+    assert '<p class="basis-note">לפי הדוח האחרון שהוגש.</p>' in filed and "comparison-announced" not in filed
+    assert shown("96,221") in line(filed, "revenue") and shown("46,743") in line(filed, "revenue")
+    block = fresh_block(html)
+    assert 'יוצא מן הכלל הוא הקטע "צמיחה, התייעלות ורווח", שמציג גם את הרבעון החדש.' in block.replace("&#34;", '"')
+    assert "מספרי הרבעון החדש נקראו בקוד מתוך הודעת התוצאות" in reading(html)
+    plain = text_of(create_app(nvda_client).test_client().get("/summary/NVDA"))
+    assert "basis-note" not in plain and "הודעת התוצאות" not in plain and 'data-basis="announced"' not in plain
+
+
+REFUSED_DOCUMENTS = {
+    "no table": "<p>NVIDIA today reported record revenue.</p>",
+    "no scale": None,                      # filled below from the real document
+    "empty": "",
+    "broken": "<table><tr><td>Revenue</td><td>" * 500,
+}
+
+
+@pytest.mark.parametrize("case", ["no table", "no scale", "empty", "broken", "missing", "index missing", "sec down"])
+def test_when_the_reader_refuses_the_page_is_exactly_as_it_was(nvda_submissions, nvda_facts, nvda_announced, case, monkeypatch):
+    import backend.app as app_module
+
+    exhibit = nvda_announced["exhibit_html"]
+    documents = {**REFUSED_DOCUMENTS, "no scale": exhibit.replace("millions", "units").replace("Millions", "Units")}
+    if case == "missing":
+        routes = {ANNOUNCED_INDEX_URL: FakeResponse(200, content=nvda_announced["index_headers"].encode())}
+    elif case == "index missing":
+        routes = {}
+    elif case == "sec down":
+        routes = {ANNOUNCED_INDEX_URL: FakeResponse(503)}
+    else:
+        routes = announced_routes(nvda_announced, documents[case])
+    refused = text_of(announced_app(nvda_submissions, nvda_facts, nvda_announced, routes=routes)[0].get("/summary/NVDA"))
+    monkeypatch.setattr(app_module, "build_announced_quarter", lambda *a, **k: None)        # the page before this feature
+    before = text_of(announced_app(nvda_submissions, nvda_facts, nvda_announced)[0].get("/summary/NVDA"))
+    assert refused == before
+    assert 'data-basis="announced"' not in refused and "basis-note" not in refused and 'id="fresh"' in refused
+
+
+@pytest.mark.parametrize("change", [
+    ("57,006", "57,106"),          # the year-ago column does not reproduce the official revenue
+    ("31,910", "31,810"),          # ... nor the official net income
+    ("36,010", "36,110"),          # ... nor the official operating income
+    ("293,681", "293,781"),        # previous year to date plus the quarter is not the announced year to date
+    ("October 25,", "July 26,"),   # not a quarter that ended after the last filed report
+])
+def test_a_document_that_fails_a_gate_changes_nothing(nvda_submissions, nvda_facts, nvda_announced, change):
+    assert nvda_announced["exhibit_html"].count(change[0]) >= 1
+    tampered = nvda_announced["exhibit_html"].replace(*change)
+    html = text_of(announced_app(nvda_submissions, nvda_facts, nvda_announced, exhibit_html=tampered)[0].get("/summary/NVDA"))
+    assert 'data-basis="announced"' not in html and 'data-basis="quarter"' in html and 'id="fresh"' in html
+
+
+def test_provider_revenue_that_differs_keeps_the_new_quarter_off_the_page(nvda_submissions, nvda_facts, nvda_announced):
+    other = [{"date": "2026-11-17", "revenue": 115_000_000_000.0, "eps": 2.68}]
+    html = text_of(announced_app(nvda_submissions, nvda_facts, nvda_announced, calendar=other)[0].get("/summary/NVDA"))
+    assert 'data-basis="announced"' not in html and 'data-basis="quarter"' in html
+    none = text_of(announced_app(nvda_submissions, nvda_facts, nvda_announced, calendar=[])[0].get("/summary/NVDA"))
+    assert 'data-basis="announced"' in none                     # the provider has nothing: the other gates decide
+
+
+def test_nothing_of_the_document_itself_reaches_the_page(nvda_submissions, nvda_facts, nvda_announced):
+    """The document passes every gate and is full of markup: only its numbers and dates are used."""
+    evil = '<script>alert("pwned")</script><img src=x onerror=alert(1)>EVILMARKER'
+    hostile = (nvda_announced["exhibit_html"].replace("<td>", f"<td><span title='{XSS}'></span>")
+               .replace("</table>", f"<tr><td>{evil}</td><td>javascript:alert(1)</td></tr></table>")
+               + f"<p>{evil}</p><style>body{{background:url(https://evil.example/x)}}</style>")
+    resp = announced_app(nvda_submissions, nvda_facts, nvda_announced, exhibit_html=hostile)[0].get("/summary/NVDA")
+    html = text_of(resp)
+    assert 'data-basis="announced"' in html and shown("115,844") in new_quarter(html)
+    for marker in ("EVILMARKER", "pwned", "onerror", "javascript:", "evil.example", "alert("):
+        assert marker not in html
+    assert resp.headers["Content-Security-Policy"] == CSP
+    assert " style=" not in reading(html) and "<script" not in html.lower()
+    assert all(u.startswith("https://www.sec.gov/") for u in SEC_LINK.findall(html))
+    assert_clean(resp)
+
+
+def test_an_exhibit_address_outside_the_filing_is_never_requested(nvda_submissions, nvda_facts, nvda_announced):
+    index = nvda_announced["index_headers"].replace("q3fy27pr.htm", "../../../../cgi-bin/browse-edgar.htm")
+    routes = {ANNOUNCED_INDEX_URL: FakeResponse(200, content=index.encode())}
+    http, session = announced_app(nvda_submissions, nvda_facts, nvda_announced, routes=routes)
+    assert http.get("/summary/NVDA").status_code == 200
+    for url, kwargs in session.calls:
+        assert url.startswith(("https://www.sec.gov/", "https://data.sec.gov/")) and kwargs["allow_redirects"] is False
+        assert ".." not in url and "cgi-bin" not in url
+
+
+def test_no_announcement_no_request_for_exhibits(nvda_submissions, nvda_facts, nvda_announced):
+    http, session = announced_app(nvda_submissions, nvda_facts, nvda_announced, rows=())
+    html = text_of(http.get("/summary/NVDA"))
+    assert 'data-basis="announced"' not in html and not [url for url, _ in session.calls if "/Archives/" in url]
+
+
+def test_banks_are_never_read_from_an_announcement(nvda_submissions, nvda_facts, nvda_announced):
+    submissions = {**nvda_submissions, "sic": "6021"}
+    http, session = announced_app(submissions, nvda_facts, nvda_announced)
+    assert http.get("/summary/NVDA").status_code == 200
+    assert not [url for url, _ in session.calls if "/Archives/" in url]
+
+
+def test_a_crash_while_reading_the_announcement_never_breaks_the_page(nvda_submissions, nvda_facts, nvda_announced,
+                                                                    monkeypatch, caplog):
+    import backend.app as app_module
+
+    def boom(*args, **kwargs):
+        raise RecursionError("secret-internal-detail")
+
+    monkeypatch.setattr(app_module, "build_announced_quarter", boom)
+    resp = announced_app(nvda_submissions, nvda_facts, nvda_announced)[0].get("/summary/NVDA")
+    html = text_of(resp)
+    assert resp.status_code == 200 and 'data-basis="quarter"' in html and 'data-basis="announced"' not in html
+    assert "secret-internal-detail" not in html and "Reading the results announcement failed" in caplog.text
+    assert_clean(resp)
+
+
+def test_a_crash_while_showing_the_new_quarter_leaves_the_filed_report(nvda_submissions, nvda_facts, nvda_announced,
+                                                                     monkeypatch, caplog):
+    import backend.app as app_module
+
+    real = app_module.build_niv_view
+
+    def boom(result, announced=None):
+        if announced is not None:
+            raise OverflowError("secret-internal-detail")
+        return real(result)
+
+    monkeypatch.setattr(app_module, "build_niv_view", boom)
+    resp = announced_app(nvda_submissions, nvda_facts, nvda_announced)[0].get("/summary/NVDA")
+    html = text_of(resp)
+    assert resp.status_code == 200 and 'data-basis="quarter"' in html and 'data-basis="announced"' not in html
+    assert "secret-internal-detail" not in html and "Showing the announced quarter failed" in caplog.text
+
+
+def test_the_new_quarter_alone_when_the_filed_report_cannot_be_read(nvda_submissions, nvda_facts, nvda_announced, monkeypatch):
+    import backend.app as app_module
+
+    def boom(*args, **kwargs):
+        raise KeyError("x")
+
+    monkeypatch.setattr(app_module, "report_analysis", boom)
+    html = text_of(announced_app(nvda_submissions, nvda_facts, nvda_announced)[0].get("/summary/NVDA"))
+    assert 'data-status="ok"' in reading(html) and 'data-basis="announced"' in html and 'data-basis="quarter"' not in html

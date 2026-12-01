@@ -463,7 +463,10 @@ def build_valuation_view(val: dict[str, Any] | None, report_date: str) -> dict[s
 
 # ---- report reading: growth, efficiency, net profit, 7-stage model ----
 
-NIV_BASIS_HE = {"quarter": "הרבעון מול הרבעון המקביל אשתקד", "annual": "השנה מול השנה הקודמת"}
+NIV_BASIS_HE = {"quarter": "הרבעון מול הרבעון המקביל אשתקד", "annual": "השנה מול השנה הקודמת",
+                "announced": "הרבעון החדש מול הרבעון המקביל אשתקד"}
+NIV_LINES_EN = {"revenue": "Revenue", "operating_income": "Operating income", "net_income": "Net income"}
+ANNOUNCEMENT_KIND = "announcement"
 NIV_LINES_HE = {"revenue": "הכנסות", "costs": "עלות מכר והוצאות תפעול",
                 "operating_income": "רווח תפעולי", "net_income": "רווח נקי"}
 NIV_EFFICIENCY_FORMULA = "(Cost of sales + Operating expenses) / Revenue"
@@ -476,6 +479,14 @@ def _niv_components(line: str, source: dict[str, Any] | None) -> list[dict[str, 
         value, unit_he = _xbrl_value(v)
         tag = v.get("concept", "")
         name, role = TAG_NAMES_HE.get(tag) or NIV_LINES_HE[line], v.get("role_he")
+        if v.get("kind") == ANNOUNCEMENT_KIND:
+            # read from the results announcement itself: the link goes to that document on sec.gov
+            out.append({
+                "kind": ANNOUNCEMENT_KIND, "name_he": NIV_LINES_HE[line], "value": value, "unit_he": unit_he,
+                "period": _period_text(v), "form": v.get("form", ""), "accession": v.get("accession", ""),
+                "filed": format_date(v.get("filed")), "url": safe_sec_url(v.get("url")),
+            })
+            continue
         out.append({
             "kind": "xbrl", "name_he": f"{name}, {role}" if role and role != ROLE_PERIOD_HE else name,
             "tag": tag, "value": value, "unit_he": unit_he, "period": _period_text(v),
@@ -529,8 +540,9 @@ def _niv_comparison(basis: str, c: dict[str, Any]) -> dict[str, Any]:
     def amount(line: str, side: int) -> dict[str, Any]:
         value = values[line][side]
         src = (prior_src, current_src)[side].get(line)
+        concept = (src or {}).get("values", [{}])[0].get("concept", "")
         return _niv_cell(format_millions(value) if _finite(value) else None, NIV_LINES_HE[line],
-                         (src or {}).get("values", [{}])[0].get("concept", ""), [(line, src)])
+                         concept or NIV_LINES_EN.get(line, ""), [(line, src)])
 
     def eff(side: int) -> dict[str, Any]:
         value = (c["efficiency_prior"], c["efficiency_current"])[side]
@@ -574,19 +586,46 @@ def _niv_comparison(basis: str, c: dict[str, Any]) -> dict[str, Any]:
     }
 
 
-def build_niv_view(result: dict[str, Any] | None) -> dict[str, Any]:
-    """View model of the report-reading section; `result` is `report_analysis()` output or None."""
-    if result is None:
-        return {"status": "unavailable", "status_he": UNAVAILABLE_HE, "comparisons": [], "highlights": []}
-    comparisons = [_niv_comparison(basis, c) for basis, c in result["comparisons"].items()]
-    has_data = any(cell["ok"] for comp in comparisons for row in comp["rows"]
-                   for cell in (row["prior"], row["current"]))
-    if not has_data:
-        return {"status": "empty", "status_he": NOT_REPORTED_CELL_HE, "comparisons": [], "highlights": []}
+def _has_data(comparisons: list[dict[str, Any]]) -> bool:
+    return any(cell["ok"] for comp in comparisons for row in comp["rows"]
+               for cell in (row["prior"], row["current"]))
+
+
+def _niv_highlights(result: dict[str, Any]) -> list[dict[str, Any]]:
+    return [{"text_he": h["text_he"], "direction": h["direction"], "basis": h["basis"]}
+            for h in result.get("highlights") or []]
+
+
+def _announced_comparison(announced: dict[str, Any]) -> dict[str, Any] | None:
+    """The quarter read from a results announcement, in the shape of any other comparison."""
+    comparison = _niv_comparison("announced", announced["comparison"])
+    if not _has_data([comparison]):
+        return None
+    filing = announced.get("filing") or {}
+    comparison["announced"] = {"date": format_date(filing.get("filing_date")),
+                               "url": safe_sec_url(announced.get("exhibit_url")) or safe_sec_url(filing.get("url"))}
+    return comparison
+
+
+def build_niv_view(result: dict[str, Any] | None, announced: dict[str, Any] | None = None) -> dict[str, Any]:
+    """View model of the report-reading section.
+
+    `result` is `report_analysis()` output or None. `announced` is `build_announced_quarter()` output
+    or None: a quarter read from a results announcement, shown first, above the last filed report.
+    """
+    new_quarter = _announced_comparison(announced) if announced else None
+    comparisons = [_niv_comparison(basis, c) for basis, c in result["comparisons"].items()] if result else []
+    filed = comparisons if _has_data(comparisons) else []
+    if new_quarter is None and not filed:
+        if result is None:
+            return {"status": "unavailable", "status_he": UNAVAILABLE_HE, "comparisons": [], "highlights": [],
+                    "announced": False}
+        return {"status": "empty", "status_he": NOT_REPORTED_CELL_HE, "comparisons": [], "highlights": [],
+                "announced": False}
+    highlights = (_niv_highlights(announced) if new_quarter else []) + (_niv_highlights(result) if filed else [])
     return {
-        "status": "ok", "status_he": "", "comparisons": comparisons,
-        "highlights": [{"text_he": h["text_he"], "direction": h["direction"], "basis": h["basis"]}
-                       for h in result["highlights"]],
+        "status": "ok", "status_he": "", "comparisons": ([new_quarter] if new_quarter else []) + filed,
+        "highlights": highlights, "announced": new_quarter is not None,
     }
 
 
@@ -636,15 +675,18 @@ def build_news_view(news: dict[str, Any] | None) -> dict[str, Any]:
 
 # ---- results announced after the last filed report ----
 
-def build_announcement_view(result: dict[str, Any] | None) -> dict[str, Any] | None:
-    """View model of the "new results" block; `result` is `build_announcement()` output or None."""
+def build_announcement_view(result: dict[str, Any] | None, analysed: bool = False) -> dict[str, Any] | None:
+    """View model of the "new results" block; `result` is `build_announcement()` output or None.
+
+    `analysed`: the report-reading section shows the new quarter, read from the announcement.
+    """
     if not result:
         return None
     filing, based_on = result.get("filing") or {}, result.get("based_on") or {}
     view: dict[str, Any] = {
         "date": format_date(filing.get("filing_date")), "url": safe_sec_url(filing.get("url")),
         "based_on_date": format_date(based_on.get("report_date")), "based_on_form": based_on.get("form", ""),
-        "numbers": None,
+        "numbers": None, "analysed": bool(analysed),
     }
     numbers = result.get("numbers")
     if numbers:
