@@ -440,3 +440,26 @@ def test_niv_view_without_a_previous_quarter():
 
     quarter, annual = build_niv_view(_clf_reading())["comparisons"]
     assert quarter["previous_quarter"] is None and annual["previous_quarter"] is None
+
+
+# ---------- the year to date of a regular quarterly report ----------
+
+@pytest.mark.parametrize("months,title", [
+    (6, "שישה חודשים מתחילת השנה מול התקופה המקבילה אשתקד"),
+    (9, "תשעה חודשים מתחילת השנה מול התקופה המקבילה אשתקד"),
+    (None, "מתחילת השנה מול התקופה המקבילה אשתקד"),
+])
+def test_niv_view_names_the_year_to_date_comparison_by_its_length(months, title):
+    from backend.niv_method import PeriodPL, report_analysis
+    from backend.views import build_niv_view
+
+    quarter = (PeriodPL("prior", 100e6, 80e6, 20e6, 10e6, end="2025-09-30"), PeriodPL("current", 130e6, 90e6, 40e6, 30e6, end="2026-09-30"))
+    ytd = (PeriodPL("prior", 300e6, 260e6, 40e6, -5e6, end="2025-09-30"), PeriodPL("current", 390e6, 300e6, 90e6, 60e6, end="2026-09-30"))
+    n = build_niv_view(report_analysis({"quarter": quarter, "year_to_date": ytd, "year_to_date_months": months, "annual": None}))
+    assert [c["basis"] for c in n["comparisons"]] == ["quarter", "year_to_date"]
+    year_to_date = n["comparisons"][1]
+    assert year_to_date["title"] == title and year_to_date["previous_quarter"] is None
+    assert (year_to_date["stage"]["from"], year_to_date["stage"]["to"]) == (5, 6)       # operating profit, then net profit
+    assert (year_to_date["prior_end"], year_to_date["current_end"]) == ("30.09.2025", "30.09.2026")
+    assert [h["basis"] for h in n["highlights"]] == ["year_to_date"]
+    assert n["highlights"][0]["text_he"].endswith("בהשוואה המצטברת.")

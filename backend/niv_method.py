@@ -21,6 +21,8 @@ COST_OF_SALES_TAGS = f.COST_TAGS
 OPERATING_EXPENSES_TAGS = ("OperatingExpenses",)
 
 DOUBLE_DIGIT_GROWTH_PCT = 10.0
+# Niv (lesson 14, confirmed 1.12.2026): growth that falls below double digits takes a company down from stage 7.
+SLOWED_GROWTH_HE = "הרווח הנקי גדל, אבל הצמיחה בהכנסות אינה דו-ספרתית: שלב 6 ולא שלב 7."
 
 STAGES_HE = {
     1: "אין מוצר פעיל שמכניס כסף. מחפשים עדכונים על אבני דרך עסקיות.",
@@ -138,7 +140,11 @@ def classify_transition(prior: PeriodPL, current: PeriodPL) -> dict[str, Any]:
         if net_c is not None and net_c > 0 and net_p is not None and net_p <= 0:
             to_stage = 6
         elif net_c is not None and net_c > 0 and net_p is not None and net_c > net_p:
-            to_stage = 7
+            # stage 7 needs double-digit growth; guidance never changes a stage (Niv, 1.12.2026)
+            slowed = growth is not None and not double_digit
+            to_stage = 6 if slowed else 7
+            if slowed:
+                notes.append(SLOWED_GROWTH_HE)
         elif net_c is not None and net_c > 0:
             to_stage = 6
             notes.append("יש רווח נקי, אבל הוא לא גדל לעומת התקופה המקבילה.")
@@ -148,7 +154,7 @@ def classify_transition(prior: PeriodPL, current: PeriodPL) -> dict[str, Any]:
             to_stage = 4 if more_efficient else 3
         if to_stage >= 4 and growth is None:
             notes.append("אין נתון צמיחה בהכנסות, אי אפשר לבדוק את תנאי השלב.")
-        elif to_stage >= 4 and not double_digit:
+        elif to_stage >= 4 and not double_digit and SLOWED_GROWTH_HE not in notes:
             notes.append("הצמיחה בהכנסות נמוכה מדו-ספרתית, תנאי השלב לא מתקיים במלואו.")
         if to_stage >= 4 and not efficiency_known:
             notes.append("אין נתון התייעלות, אי אפשר לבדוק את תנאי השלב.")
@@ -198,11 +204,15 @@ ROLE_FULL_YEAR_HE = "שנה מלאה"
 ROLE_NINE_MONTHS_HE = "תשעה חודשים ראשונים"
 
 
-def _pair(ff: f.FilingFacts, tags: tuple[str, ...]) -> tuple[f.SourcedValue | None, f.SourcedValue | None]:
-    """(prior year, current) of the filing's own period, both from the same concept when possible."""
+def _pair(ff: f.FilingFacts, tags: tuple[str, ...],
+          band: tuple[int, int] | None = None) -> tuple[f.SourcedValue | None, f.SourcedValue | None]:
+    """(prior year, current) of the filing's own period, both from the same concept when possible.
+
+    `band` reads another period that ends on the report date instead: the year to date of a 10-Q.
+    """
     partial: tuple[f.SourcedValue | None, f.SourcedValue | None] = (None, None)
     for tag in tags:
-        current, prior = ff.duration((tag,)), ff.duration((tag,), prior_year=True)
+        current, prior = ff.duration((tag,), band=band), ff.duration((tag,), prior_year=True, band=band)
         if current and prior:
             return prior, current
         if partial == (None, None) and (current or prior):
@@ -306,27 +316,53 @@ def _previous_quarter(ff: f.FilingFacts, current: PeriodPL) -> dict[str, Any] | 
     return None
 
 
+def _own_periods(ff: f.FilingFacts, band: tuple[int, int] | None = None) -> tuple[PeriodPL, PeriodPL, dict[str, Any]]:
+    """(comparable period, current period, the picked values) of one period that ends on the report date."""
+    pairs = {key: _pair(ff, tags, band) for key, tags in PICKED_LINES}
+    prior_end = _end_of([pairs[key][0] for key, _ in LINES])
+    current_end = _end_of([pairs[key][1] for key, _ in LINES])
+    return (_period("prior", {k: _direct(v[0]) for k, v in pairs.items()}, prior_end),
+            _period("current", {k: _direct(v[1]) for k, v in pairs.items()}, current_end), pairs)
+
+
+def _year_to_date(ff: f.FilingFacts) -> tuple[int, tuple[PeriodPL, PeriodPL]] | None:
+    """(months, (comparable year to date, current year to date)) of a second- or third-quarter report.
+
+    Niv (1.12.2026): a regular quarterly report is read against the same quarter a year earlier and
+    against the same months of the year before (nine months in a third quarter; Guy: six in a second).
+    A first-quarter report has no year to date apart from the quarter itself.
+    """
+    for months in sorted(f.YEAR_TO_DATE_BANDS, reverse=True):
+        prior, current, _ = _own_periods(ff, f.YEAR_TO_DATE_BANDS[months])
+        if current.revenue is not None or current.net_income is not None:
+            return months, (prior, current)
+    return None
+
+
 def filing_periods(facts_json: dict[str, Any], filing: f.Filing) -> dict[str, Any]:
     """The comparisons Niv reads in one report, each as (comparable period, current period).
 
-    10-Q: the quarter against the same quarter a year earlier.
+    10-Q: the quarter against the same quarter a year earlier, and from the second quarter on also
+    the year to date against the same months a year earlier ("year_to_date", with its length in
+    "year_to_date_months").
     10-K: the year against the previous year, and the fourth quarter against the same quarter
     a year earlier (derived, because the 10-K reports the full year only).
     "previous_quarter" holds the revenue of the quarter right before the current one, or None.
     """
     ff = f.FilingFacts(facts_json, filing)
-    pairs = {key: _pair(ff, tags) for key, tags in PICKED_LINES}
-    prior_end = _end_of([pairs[key][0] for key, _ in LINES])
-    current_end = _end_of([pairs[key][1] for key, _ in LINES])
-    own = (_period("prior", {k: _direct(v[0]) for k, v in pairs.items()}, prior_end),
-           _period("current", {k: _direct(v[1]) for k, v in pairs.items()}, current_end))
+    prior, current, pairs = _own_periods(ff)
+    own = (prior, current)
     if filing.form != "10-K":
-        return {"quarter": own, "annual": None, "previous_quarter": _previous_quarter(ff, own[1])}
+        months, year_to_date = _year_to_date(ff) or (None, None)
+        return {"quarter": own, "annual": None, "previous_quarter": _previous_quarter(ff, own[1]),
+                "year_to_date": year_to_date, "year_to_date_months": months}
+    prior_end, current_end = prior.end, current.end
     quarter = (_period("prior", {k: _fourth_quarter(ff, v[0]) for k, v in pairs.items()}, prior_end),
                _period("current", {k: _fourth_quarter(ff, v[1]) for k, v in pairs.items()}, current_end))
     has_quarter = any(p.revenue is not None or p.net_income is not None for p in quarter)
     return {"quarter": quarter if has_quarter else None, "annual": own,
-            "previous_quarter": _previous_quarter(ff, quarter[1]) if has_quarter else None}
+            "previous_quarter": _previous_quarter(ff, quarter[1]) if has_quarter else None,
+            "year_to_date": None, "year_to_date_months": None}
 
 
 def compare(prior: PeriodPL, current: PeriodPL) -> dict[str, Any]:
@@ -350,7 +386,7 @@ def compare(prior: PeriodPL, current: PeriodPL) -> dict[str, Any]:
 # Niv (answer of 22.11.2026): there is no fixed basis. A line such as a move from loss to profit
 # matters as part of the report whether it shows up in the quarterly or the annual comparison.
 
-_BASIS_HE = {"quarter": "בהשוואה הרבעונית", "annual": "בהשוואה השנתית"}
+_BASIS_HE = {"quarter": "בהשוואה הרבעונית", "year_to_date": "בהשוואה המצטברת", "annual": "בהשוואה השנתית"}
 
 
 def turning_lines(prior: PeriodPL, current: PeriodPL) -> list[dict[str, Any]]:
@@ -372,11 +408,13 @@ def turning_lines(prior: PeriodPL, current: PeriodPL) -> list[dict[str, Any]]:
 def report_analysis(periods: dict[str, Any]) -> dict[str, Any]:
     """The comparisons side by side; no basis is chosen. Turning lines from any of them are flagged."""
     result: dict[str, Any] = {"comparisons": {}, "highlights": []}
-    for basis in ("quarter", "annual"):
+    for basis in ("quarter", "year_to_date", "annual"):
         pair = periods.get(basis)
         if pair is None:
             continue
         result["comparisons"][basis] = compare(*pair)
+        if basis == "year_to_date":
+            result["comparisons"][basis]["months"] = periods.get("year_to_date_months")
         previous = periods.get("previous_quarter") if basis == "quarter" else None
         if previous:
             # kept apart from the same-quarter numbers: a different comparison, never mixed into the stage
