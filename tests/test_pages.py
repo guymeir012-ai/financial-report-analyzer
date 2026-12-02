@@ -509,8 +509,9 @@ def test_reading_section_on_a_quarterly_report(http):
     html = text_of(resp)
     block = reading(html)
     assert 'data-status="ok"' in block and "צמיחה, התייעלות ורווח" in block
-    # a 10-Q has the quarterly comparison only
-    assert block.count('<div class="comparison"') == 1 and 'data-basis="annual"' not in block
+    # a second-quarter 10-Q: the quarter, then the six months since the start of the year
+    assert block.count('<div class="comparison"') == 2 and 'data-basis="annual"' not in block
+    assert block.index('data-basis="quarter"') < block.index('data-basis="year_to_date"')
     q = comparison(html, "quarter")
     assert 'data-from="6" data-to="7"' in q
     assert re.search(r'משלב <bdi dir="ltr" class="num">6</bdi> לשלב <bdi dir="ltr" class="num">7</bdi>', q)
@@ -1335,3 +1336,50 @@ def test_the_new_quarter_alone_when_the_filed_report_cannot_be_read(nvda_submiss
     monkeypatch.setattr(app_module, "report_analysis", boom)
     html = text_of(announced_app(nvda_submissions, nvda_facts, nvda_announced)[0].get("/summary/NVDA"))
     assert 'data-status="ok"' in reading(html) and 'data-basis="announced"' in html and 'data-basis="quarter"' not in html
+
+
+# ---------- the year to date in a regular quarterly report, and the stage rule (Niv, 1.12.2026) ----------
+
+def year_to_date_block(html: str) -> str:
+    found = re.search(r'<div class="comparison[^"]*" data-basis="year_to_date">.*?(?=<div class="comparison|<p class="table-foot">)', html, re.S)
+    return found.group(0) if found else ""
+
+
+def test_quarterly_report_shows_the_six_months_after_the_quarter(http):
+    resp = http.get("/summary/NVDA")
+    html = text_of(resp)
+    block = year_to_date_block(html)
+    assert "<h3>שישה חודשים מתחילת השנה מול התקופה המקבילה אשתקד</h3>" in block
+    assert 'data-from="6" data-to="7"' in block
+    revenue, efficiency, net = line(block, "revenue"), line(block, "efficiency"), line(block, "net_income")
+    assert shown("90,805") in revenue and shown("177,837") in revenue and "+95.8%" in revenue
+    assert shown("44.9%") in efficiency and shown("34.1%") in efficiency and "-10.8 pp" in efficiency
+    assert shown("45,197") in net and shown("118,010") in net and "+" not in net
+    assert shown("50,078") in line(block, "operating_income") and shown("117,270") in line(block, "operating_income")
+    assert f"עד {shown('27.07.2025')}" in block and f"עד {shown('26.07.2026')}" in block
+    assert "מעבר מרווח נקי של 45.2 מיליארד דולר לרווח נקי של 118 מיליארד דולר." in block
+    assert 'data-line="previous_quarter"' not in block and "basis-note" not in block
+    assert "26.01.2026" in revenue and LATEST_ACCN in revenue                    # the source: this 10-Q, six months
+    assert all(u.startswith("https://www.sec.gov/") for u in SEC_LINK.findall(block))
+    assert_clean(resp)
+
+
+def test_new_quarter_then_the_quarter_and_the_year_to_date_of_the_last_report(nvda_submissions, nvda_facts, nvda_announced):
+    html = text_of(announced_app(nvda_submissions, nvda_facts, nvda_announced)[0].get("/summary/NVDA"))
+    section = reading(html)
+    order = [section.index(f'data-basis="{basis}"') for basis in ("announced", "quarter", "year_to_date")]
+    assert order == sorted(order) and section.count('<div class="comparison') == 3
+    assert section.count('<p class="basis-note">לפי הדוח האחרון שהוגש.</p>') == 2
+    assert "basis-announced" not in year_to_date_block(html)
+
+
+def test_slow_growth_with_a_growing_profit_is_stage_6_on_the_page(nvda_submissions, nvda_facts):
+    facts = copy.deepcopy(nvda_facts)
+    for fact in facts["facts"]["us-gaap"]["Revenues"]["units"]["USD"]:
+        if fact["accn"] == LATEST_ACCN and (fact["start"], fact["end"]) == ("2025-04-28", "2025-07-27"):
+            fact["val"] = 92_000_000_000                      # the same quarter a year earlier: growth of 4.6%
+    html = text_of(page(make_client(nvda_submissions, facts), "/summary/NVDA"))
+    q = comparison(html, "quarter") + html[html.index('data-basis="quarter"'):html.index('data-basis="year_to_date"')]
+    assert 'data-from="6" data-to="6"' in q and "+4.6%" in line(q, "revenue")
+    assert "נשארה בשלב" in q and "ירידה או עמידה באותו שלב" in q
+    assert "הרווח הנקי גדל, אבל הצמיחה בהכנסות אינה דו-ספרתית: שלב 6 ולא שלב 7." in q

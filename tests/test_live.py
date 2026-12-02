@@ -213,6 +213,45 @@ def test_niv_method_nvda_q1_fy2024(client):
     assert (round(c["efficiency_prior"] * 100), round(c["efficiency_current"] * 100)) == (77, 70)
     assert c["values"]["net_income"] == (1_618_000_000, 2_043_000_000)
     assert round(guidance_growth_pct(11_000_000_000, c["values"]["revenue"][1])) == 53
+    # Niv, 1.12.2026: the stage is set against the same quarter, and guidance never changes it
+    assert (c["stage"]["from_stage"], c["stage"]["to_stage"]) == (6, 6)
+
+
+def test_niv_method_year_to_date_of_a_real_third_quarter(client):
+    """NVDA, quarter ended 26.10.2025: the quarter and the nine months, each against the year before."""
+    from backend.filings import find_company_filings
+    from backend.niv_method import filing_periods, report_analysis
+    _, cik, _, periodic, _ = find_company_filings(client, "NVDA")
+    filing = next(x for x in periodic if x.form == "10-Q" and x.report_date == "2025-10-26")
+    periods = filing_periods(client.company_facts(cik), filing)
+    comparisons = report_analysis(periods)["comparisons"]
+    assert list(comparisons) == ["quarter", "year_to_date"] and comparisons["year_to_date"]["months"] == 9
+    assert comparisons["quarter"]["values"]["revenue"] == (35_082_000_000, 57_006_000_000)
+    ytd = comparisons["year_to_date"]
+    assert ytd["values"]["revenue"] == (91_166_000_000, 147_811_000_000)
+    assert ytd["values"]["net_income"] == (50_789_000_000, 77_107_000_000)
+    assert ytd["period_ends"] == ("2024-10-27", "2025-10-26")
+    assert (ytd["stage"]["from_stage"], ytd["stage"]["to_stage"]) == (6, 7)
+
+
+@pytest.mark.parametrize("ticker", ["AAPL", "MSFT", "CLF", "PEP", "RIVN"])
+def test_year_to_date_on_the_latest_quarterly_reports_of_real_companies(client, ticker):
+    from backend.filings import find_company_filings
+    from backend.niv_method import filing_periods, report_analysis
+    _, cik, _, periodic, _ = find_company_filings(client, ticker)
+    facts = client.company_facts(cik)
+    for filing in [x for x in periodic if x.form == "10-Q"][:3]:
+        periods = filing_periods(facts, filing)
+        months, pair = periods["year_to_date_months"], periods["year_to_date"]
+        quarter = periods["quarter"][1]
+        print(f"\n{ticker} {filing.report_date}: year to date {months} months, "
+              f"revenue {pair[1].revenue if pair else None}, quarter {quarter.revenue}")
+        if pair is None:
+            continue                                  # a first quarter: the quarter is the year to date
+        assert months in (6, 9) and pair[1].end == filing.report_date
+        if pair[1].revenue is not None and quarter.revenue is not None:
+            assert pair[1].revenue > quarter.revenue > 0
+        assert "year_to_date" in report_analysis(periods)["comparisons"]
 
 
 # ---- news: Finnhub's real company-news endpoint (needs FINNHUB_API_KEY) ----

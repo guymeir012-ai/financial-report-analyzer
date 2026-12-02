@@ -44,7 +44,7 @@ DATE_SLACK_DAYS = 6
 # The next quarter ends this many days after the previous one.
 NEXT_QUARTER_DAYS = (75, 125)
 # Duration (days) of the year to date that precedes a quarter, by its length in months.
-YEAR_TO_DATE_BANDS = {3: (80, 100), 6: (165, 195), 9: (250, 285)}
+YEAR_TO_DATE_BANDS = {3: f.PERIOD_BANDS["10-Q"], **f.YEAR_TO_DATE_BANDS}
 
 ANNOUNCEMENT_KIND = "announcement"
 LINE_NAMES_EN = {"revenue": "Revenue", "operating_income": "Operating income", "net_income": "Net income"}

@@ -12,6 +12,9 @@ PERIOD_BANDS = {"10-Q": (80, 100), "10-K": (350, 380)}
 PRIOR_YEAR_GAP = (350, 380)
 # Duration (days) of the first nine months of a fiscal year, as reported in the third 10-Q.
 NINE_MONTH_BAND = (260, 285)
+# Duration (days) of the year to date inside a 10-Q, by its length in months: the first half in the
+# second quarter, nine months in the third. Wide enough for 12/12/12/16-week calendars (168 and 252 days).
+YEAR_TO_DATE_BANDS = {6: (165, 195), 9: (250, 285)}
 # The previous period ends at most this many days before the next one starts.
 PREVIOUS_PERIOD_GAP = 7
 
@@ -221,11 +224,15 @@ class FilingFacts:
                 return self._sourced(tag, best, unit)
         return None
 
-    def duration(self, tags: Iterable[str], prior_year: bool = False, unit: str = "USD") -> SourcedValue | None:
-        """Income-statement item for the filing's period, or its prior-year comparative."""
+    def duration(self, tags: Iterable[str], prior_year: bool = False, unit: str = "USD",
+                 band: tuple[int, int] | None = None) -> SourcedValue | None:
+        """Income-statement item for the filing's period, or its prior-year comparative.
+
+        `band` picks another period that ends on the same day, such as the year to date of a 10-Q.
+        """
         if self.report_date is None:
             return None
-        low, high = self.band
+        low, high = band or self.band
 
         def accept(fact: dict[str, Any]) -> bool:
             start, end = _parse_date(fact.get("start")), _parse_date(fact.get("end"))

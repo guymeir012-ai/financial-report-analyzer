@@ -464,7 +464,10 @@ def build_valuation_view(val: dict[str, Any] | None, report_date: str) -> dict[s
 # ---- report reading: growth, efficiency, net profit, 7-stage model ----
 
 NIV_BASIS_HE = {"quarter": "הרבעון מול הרבעון המקביל אשתקד", "annual": "השנה מול השנה הקודמת",
+                "year_to_date": "מתחילת השנה מול התקופה המקבילה אשתקד",
                 "announced": "הרבעון החדש מול הרבעון המקביל אשתקד"}
+NIV_YEAR_TO_DATE_HE = {6: "שישה חודשים מתחילת השנה מול התקופה המקבילה אשתקד",
+                       9: "תשעה חודשים מתחילת השנה מול התקופה המקבילה אשתקד"}
 NIV_LINES_EN = {"revenue": "Revenue", "operating_income": "Operating income", "net_income": "Net income"}
 ANNOUNCEMENT_KIND = "announcement"
 NIV_LINES_HE = {"revenue": "הכנסות", "costs": "עלות מכר והוצאות תפעול",
@@ -579,7 +582,8 @@ def _niv_comparison(basis: str, c: dict[str, Any]) -> dict[str, Any]:
             "change": _niv_change(pq.get("revenue_growth_pct"), "%"),
         }
     return {
-        "basis": basis, "title": NIV_BASIS_HE[basis], "previous_quarter": previous,
+        "basis": basis, "previous_quarter": previous,
+        "title": NIV_YEAR_TO_DATE_HE.get(c.get("months"), NIV_BASIS_HE[basis]) if basis == "year_to_date" else NIV_BASIS_HE[basis],
         "prior_end": format_date(prior_end), "current_end": format_date(current_end),
         "stage": _niv_stage(c["stage"]), "rows": rows,
         "net_text_he": (c.get("net_profit") or {}).get("text_he"),

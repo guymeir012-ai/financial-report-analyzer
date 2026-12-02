@@ -90,9 +90,9 @@ def test_clf_nine_months_come_from_what_was_filed_before_the_report(clf):
 
 # ---------- any filing: 10-Q, shifted fiscal years, gaps ----------
 
-def test_10q_gives_the_quarter_comparison_only(nvda_facts, latest):
+def test_10q_gives_the_quarter_and_from_the_second_quarter_the_year_to_date(nvda_facts, latest):
     periods = filing_periods(nvda_facts, latest)
-    assert periods["annual"] is None
+    assert periods["annual"] is None and periods["year_to_date_months"] == 6
     prior, current = periods["quarter"]
     assert (prior.revenue, current.revenue) == (46_743_000_000, 96_221_000_000)
     assert (prior.end, current.end) == ("2025-07-27", "2026-07-26")
@@ -245,9 +245,34 @@ def test_moving_down_is_not_interesting_for_long():
 
 def test_unmet_conditions_are_flagged():
     s = classify_transition(p(100, 80, 20, 10), p(103, 85, 18, 12))
-    assert s["to_stage"] == 7
+    assert s["to_stage"] == 6                      # net profit grew, growth did not reach double digits
     assert not s["double_digit_growth"] and not s["more_efficient"]
     assert len(s["notes_he"]) == 2
+
+
+# ---------- growth below double digits takes a company down from stage 7 (Niv, lesson 14 and 1.12.2026) ----------
+
+@pytest.mark.parametrize("revenue,stage", [(110, 7), (125, 7), (109.9, 6), (100, 6), (87, 6)])
+def test_stage_7_needs_double_digit_growth(revenue, stage):
+    s = classify_transition(p(100, 80, 20, 10), p(revenue, revenue * 0.7, revenue * 0.3, 20))
+    assert (s["from_stage"], s["to_stage"]) == (6, stage)
+    if stage == 6:
+        assert s["notes_he"] == ["הרווח הנקי גדל, אבל הצמיחה בהכנסות אינה דו-ספרתית: שלב 6 ולא שלב 7."]
+        assert s["verdict_he"].startswith("ירידה או עמידה באותו שלב")
+        assert s["to_stage_he"].startswith("צמיחה דו-ספרתית, התייעלות, ומעבר מהפסד נקי")
+    else:
+        assert s["notes_he"] == [] and s["verdict_he"] == "עלייה של שלב אחד."
+
+
+def test_stage_7_is_kept_when_growth_cannot_be_computed():
+    s = classify_transition(p(None, None, None, 10), p(120, 90, 30, 20))
+    assert s["to_stage"] == 7 and "אין נתון צמיחה בהכנסות, אי אפשר לבדוק את תנאי השלב." in s["notes_he"]
+
+
+def test_a_turn_to_profit_with_slow_growth_is_still_stage_6_with_the_usual_note():
+    s = classify_transition(p(100, 110, -10, -5), p(104, 100, 4, 3))
+    assert (s["from_stage"], s["to_stage"]) == (4, 6)
+    assert s["notes_he"] == ["הצמיחה בהכנסות נמוכה מדו-ספרתית, תנאי השלב לא מתקיים במלואו."]
 
 
 def test_flat_net_profit_is_flagged():
@@ -299,7 +324,6 @@ def test_no_turn_and_missing_quarter():
 
 
 # ---------- golden test: Nvidia Q1 FY2024, Niv's numbers from lesson 14 ----------
-# The stage of this report is deliberately not asserted: it depends on questions still open with Niv.
 
 NVDA_Q1_FY24 = "0001045810-23-000093"
 
@@ -313,6 +337,21 @@ def nvda_q1_filing():
 def nvda_q1():
     facts = json.loads((FIXTURES / "nvda_q1fy24_companyfacts_min.json").read_text())
     return report_analysis(filing_periods(facts, nvda_q1_filing()))["comparisons"]["quarter"]
+
+
+def test_nvda_stage_follows_the_same_quarter_and_not_the_guidance(nvda_q1):
+    """Niv, 1.12.2026: the stage is set against the same quarter a year earlier; guidance never changes it.
+    Revenue fell 13% while net profit grew, so the report is not at stage 7."""
+    stage = nvda_q1["stage"]
+    assert (stage["from_stage"], stage["to_stage"]) == (6, 6)
+    assert "הרווח הנקי גדל, אבל הצמיחה בהכנסות אינה דו-ספרתית: שלב 6 ולא שלב 7." in stage["notes_he"]
+
+
+def test_a_first_quarter_report_has_no_year_to_date_comparison():
+    facts = json.loads((FIXTURES / "nvda_q1fy24_companyfacts_min.json").read_text())
+    periods = filing_periods(facts, nvda_q1_filing())
+    assert periods["year_to_date"] is None and periods["year_to_date_months"] is None
+    assert list(report_analysis(periods)["comparisons"]) == ["quarter"]
 
 
 def test_nvda_revenue_against_the_same_quarter(nvda_q1):
@@ -471,3 +510,80 @@ def test_previous_quarter_ignores_periods_that_do_not_touch_the_current_one():
         ("Revenues", "2026-01-01", "2026-06-30", 380e6),  # year to date, overlaps
     ])
     assert filing_periods(facts, make_filing(accession=accn))["previous_quarter"] is None
+
+
+# ---------- the year to date of a regular quarterly report (Niv, 1.12.2026) ----------
+# "Against the same quarter and against the same nine months (in a third quarter)"; Guy: six months in a second.
+
+def test_second_quarter_six_months_against_the_same_six_months(nvda_facts, latest):
+    periods = filing_periods(nvda_facts, latest)
+    prior, current = periods["year_to_date"]
+    assert (prior.revenue, current.revenue) == (90_805_000_000, 177_837_000_000)
+    assert (prior.operating_income, current.operating_income) == (50_078_000_000, 117_270_000_000)
+    assert (prior.net_income, current.net_income) == (45_197_000_000, 118_010_000_000)
+    assert (prior.end, current.end) == ("2025-07-27", "2026-07-26")
+    source = current.sources["revenue"]["values"][0]
+    assert (source["start"], source["end"], source["accession"]) == ("2026-01-26", "2026-07-26", latest.accession)
+    analysis = report_analysis(periods)
+    assert list(analysis["comparisons"]) == ["quarter", "year_to_date"]
+    c = analysis["comparisons"]["year_to_date"]
+    assert c["months"] == 6 and "previous_quarter" not in c
+    assert c["revenue_growth_pct"] == pytest.approx((177_837 / 90_805 - 1) * 100)
+    assert c["efficiency_prior"] == pytest.approx((90_805 - 50_078) / 90_805)
+    assert c["efficiency_current"] == pytest.approx((177_837 - 117_270) / 177_837)
+    assert (c["stage"]["from_stage"], c["stage"]["to_stage"]) == (6, 7)
+    # the quarter itself is untouched by the new comparison
+    assert analysis["comparisons"]["quarter"]["values"]["revenue"] == (46_743_000_000, 96_221_000_000)
+
+
+def quarterly_facts(start, end, prior_start, prior_end, quarter=("2026-07-01", "2025-07-01"), with_prior=True):
+    accn = "0000000001-26-000030"
+    rows = [("Revenues", quarter[0], end, 300e6), ("NetIncomeLoss", quarter[0], end, 30e6),
+            ("Revenues", quarter[1], prior_end, 250e6), ("NetIncomeLoss", quarter[1], prior_end, -5e6),
+            ("Revenues", start, end, 800e6), ("OperatingIncomeLoss", start, end, 90e6), ("NetIncomeLoss", start, end, 60e6)]
+    if with_prior:
+        rows += [("Revenues", prior_start, prior_end, 600e6), ("OperatingIncomeLoss", prior_start, prior_end, -20e6),
+                 ("NetIncomeLoss", prior_start, prior_end, -40e6)]
+    return make_facts(accn, rows), make_filing(accession=accn, report_date=end)
+
+
+def test_third_quarter_nine_months_against_the_same_nine_months():
+    periods = filing_periods(*quarterly_facts("2026-01-01", "2026-09-30", "2025-01-01", "2025-09-30"))
+    assert periods["year_to_date_months"] == 9
+    prior, current = periods["year_to_date"]
+    assert (prior.revenue, current.revenue, prior.net_income, current.net_income) == (600e6, 800e6, -40e6, 60e6)
+    analysis = report_analysis(periods)
+    c = analysis["comparisons"]["year_to_date"]
+    assert c["months"] == 9 and (c["stage"]["from_stage"], c["stage"]["to_stage"]) == (4, 6)
+    # both placements side by side, nothing chosen between them
+    assert (analysis["comparisons"]["quarter"]["stage"]["from_stage"], analysis["comparisons"]["quarter"]["stage"]["to_stage"]) == (4, 6)
+    turned = {(h["basis"], h["line"]) for h in analysis["highlights"]}
+    assert turned == {("quarter", "net_income"), ("year_to_date", "net_income"), ("year_to_date", "operating_income")}
+    assert any(h["text_he"].endswith("בהשוואה המצטברת.") for h in analysis["highlights"])
+
+
+@pytest.mark.parametrize("start,end,prior_start,prior_end,quarter,months", [
+    ("2025-12-28", "2026-06-13", "2024-12-29", "2025-06-14", ("2026-03-22", "2025-03-23"), 6),      # 24 weeks
+    ("2025-12-28", "2026-09-05", "2024-12-29", "2025-09-06", ("2026-06-14", "2025-06-15"), 9),      # 36 weeks
+    ("2026-02-01", "2026-08-01", "2025-02-02", "2025-08-02", ("2026-05-03", "2025-05-04"), 6),      # a year from February
+])
+def test_year_to_date_of_fiscal_calendars_that_are_not_the_calendar_year(start, end, prior_start, prior_end, quarter, months):
+    periods = filing_periods(*quarterly_facts(start, end, prior_start, prior_end, quarter))
+    assert periods["year_to_date_months"] == months
+    prior, current = periods["year_to_date"]
+    assert (prior.revenue, current.revenue) == (600e6, 800e6) and (prior.end, current.end) == (prior_end, end)
+    assert periods["quarter"][1].revenue == 300e6
+
+
+def test_year_to_date_without_the_comparable_period_shows_what_there_is():
+    periods = filing_periods(*quarterly_facts("2026-01-01", "2026-09-30", "2025-01-01", "2025-09-30", with_prior=False))
+    prior, current = periods["year_to_date"]
+    assert current.revenue == 800e6 and prior.revenue is None and prior.net_income is None
+    c = report_analysis(periods)["comparisons"]["year_to_date"]
+    assert c["revenue_growth_pct"] is None and c["stage"]["from_stage"] is None
+
+
+def test_an_annual_report_and_a_report_without_facts_have_no_year_to_date(clf):
+    assert clf["year_to_date"] is None and clf["year_to_date_months"] is None
+    empty = filing_periods({}, make_filing())
+    assert empty["year_to_date"] is None and list(report_analysis(empty)["comparisons"]) == ["quarter"]
