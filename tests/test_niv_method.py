@@ -587,3 +587,104 @@ def test_an_annual_report_and_a_report_without_facts_have_no_year_to_date(clf):
     assert clf["year_to_date"] is None and clf["year_to_date_months"] is None
     empty = filing_periods({}, make_filing())
     assert empty["year_to_date"] is None and list(report_analysis(empty)["comparisons"]) == ["quarter"]
+
+
+# ---------- golden test: Nvidia Q3 FY2024, Niv's numbers from lesson 15 ----------
+# Niv called this report "7 to 7". The system agrees on where the report lands (7); where a company
+# that was already profitable comes from is still an open question with Niv, so it is not asserted.
+
+NVDA_Q3_FY24 = "0001045810-23-000227"
+
+
+@pytest.fixture(scope="module")
+def nvda_q3():
+    facts = json.loads((FIXTURES / "nvda_q3fy24_companyfacts_min.json").read_text())
+    filing = make_filing(form="10-Q", accession=NVDA_Q3_FY24, report_date="2023-10-29",
+                         filing_date="2023-11-21", cik=1045810, doc="nvda-20231029.htm")
+    return report_analysis(filing_periods(facts, filing))
+
+
+def test_nvda_q3_has_the_quarter_and_the_nine_months(nvda_q3):
+    assert list(nvda_q3["comparisons"]) == ["quarter", "year_to_date"]
+    assert nvda_q3["comparisons"]["year_to_date"]["months"] == 9
+
+
+def test_nvda_q3_quarter_matches_niv(nvda_q3):
+    q = nvda_q3["comparisons"]["quarter"]
+    assert q["values"]["revenue"] == (5_931_000_000, 18_120_000_000)
+    assert round(q["revenue_growth_pct"]) == 206
+    # (2,754 + 2,576) / 5,931 against (4,720 + 2,983) / 18,120; Niv wrote 89 and 42, "an improvement of 47"
+    assert q["values"]["costs"] == (2_754_000_000 + 2_576_000_000, 4_720_000_000 + 2_983_000_000)
+    assert (int(q["efficiency_prior"] * 100), int(q["efficiency_current"] * 100)) == (89, 42)
+    assert round(q["efficiency_change_points"]) == 47
+    assert q["values"]["net_income"] == (680_000_000, 9_243_000_000)
+    assert q["net_profit"]["text_he"] == "מעבר מרווח נקי של 680 מיליון דולר לרווח נקי של 9.2 מיליארד דולר"
+
+
+def test_nvda_q3_nine_months_match_niv(nvda_q3):
+    y = nvda_q3["comparisons"]["year_to_date"]
+    assert y["values"]["revenue"] == (20_923_000_000, 38_819_000_000)
+    # Niv said 85; exact is 85.5
+    assert y["revenue_growth_pct"] == pytest.approx(85.53, abs=0.01) and int(y["revenue_growth_pct"]) == 85
+    # (9,400 + 8,555) / 20,923 against (11,309 + 8,152) / 38,819; Niv wrote 85 and 50, "35"
+    assert y["values"]["costs"] == (9_400_000_000 + 8_555_000_000, 11_309_000_000 + 8_152_000_000)
+    assert (int(y["efficiency_prior"] * 100), int(y["efficiency_current"] * 100)) == (85, 50)
+    assert int(y["efficiency_change_points"]) == 35
+    assert y["values"]["net_income"] == (2_954_000_000, 17_475_000_000)
+
+
+def test_nvda_q3_previous_quarter_is_separate(nvda_q3):
+    previous = nvda_q3["comparisons"]["quarter"]["previous_quarter"]
+    assert previous["revenue"] == 13_507_000_000 and round(previous["revenue_growth_pct"]) == 34
+    assert "previous_quarter" not in nvda_q3["comparisons"]["year_to_date"]
+
+
+def test_nvda_q3_lands_at_stage_7_in_both_comparisons(nvda_q3):
+    for comparison in nvda_q3["comparisons"].values():
+        stage = comparison["stage"]
+        assert stage["to_stage"] == 7 and stage["double_digit_growth"] and stage["more_efficient"]
+        assert stage["notes_he"] == []
+    assert nvda_q3["highlights"] == []
+
+
+# ---------- golden test: Netflix Q4 2023, the report Niv used for the "joker" (lesson 15) ----------
+# The numbers are ordinary; what moved the stock was one line in the highlights about a new, significant,
+# long-term source of revenue (advertising). That line is not in XBRL and is not computed here.
+
+NFLX_10K_2023 = "0001065280-24-000030"
+
+
+@pytest.fixture(scope="module")
+def nflx():
+    facts = json.loads((FIXTURES / "nflx_fy2023_companyfacts_min.json").read_text())
+    filing = make_filing(form="10-K", accession=NFLX_10K_2023, report_date="2023-12-31",
+                         filing_date="2024-01-26", cik=1065280, doc="nflx-20231231.htm")
+    return report_analysis(filing_periods(facts, filing))
+
+
+def test_nflx_growth_matches_niv(nflx):
+    quarter, annual = nflx["comparisons"]["quarter"], nflx["comparisons"]["annual"]
+    assert round(quarter["revenue_growth_pct"]) == 12
+    # Niv said 6 for the year; exact is 6.67
+    assert annual["revenue_growth_pct"] == pytest.approx(6.67, abs=0.01) and int(annual["revenue_growth_pct"]) == 6
+
+
+def test_nflx_operating_margin_matches_niv(nflx):
+    annual = nflx["comparisons"]["annual"]
+    # operating margin 21% against 18% is one minus the efficiency
+    assert round((1 - annual["efficiency_current"]) * 100) == 21
+    assert round((1 - annual["efficiency_prior"]) * 100) == 18
+
+
+def test_nflx_without_a_total_expense_line_all_the_lines_are_counted(nflx):
+    annual = nflx["comparisons"]["annual"]
+    revenue, operating = annual["values"]["revenue"][1], annual["values"]["operating_income"][1]
+    # no total line in the filing: revenue minus operating income is the sum of every expense line above it
+    assert annual["values"]["costs"][1] == revenue - operating
+    assert annual["sources"]["current"]["costs"]["derived"] == "הכנסות פחות רווח תפעולי"
+
+
+def test_nflx_numbers_alone_do_not_carry_the_joker(nflx):
+    assert nflx["highlights"] == []
+    for comparison in nflx["comparisons"].values():
+        assert comparison["stage"]["joker_checked"] is False

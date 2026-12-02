@@ -381,3 +381,27 @@ def test_page_shows_the_new_quarter_only_when_an_announcement_is_pending_and_rea
         values = result["comparison"]["values"]
         assert values["revenue"] == (57_006e6, 115_844e6) and values["net_income"] == (31_910e6, 65_287e6)
         assert values["operating_income"] == (36_010e6, 77_520e6)
+
+
+def test_niv_method_lesson_15_reports(client):
+    """Lesson 15: Nvidia's third quarter of fiscal 2024 and Netflix's fourth quarter of 2023, from EDGAR."""
+    from backend.filings import find_company_filings
+    from backend.niv_method import filing_periods, report_analysis
+
+    def analysis(ticker, form, report_date):
+        _, cik, _, periodic, _ = find_company_filings(client, ticker)
+        filing = next(x for x in periodic if x.form == form and x.report_date == report_date)
+        return report_analysis(filing_periods(client.company_facts(cik), filing))["comparisons"]
+
+    nvda = analysis("NVDA", "10-Q", "2023-10-29")
+    assert nvda["quarter"]["values"]["revenue"] == (5_931_000_000, 18_120_000_000)
+    assert round(nvda["quarter"]["revenue_growth_pct"]) == 206
+    assert (int(nvda["quarter"]["efficiency_prior"] * 100), int(nvda["quarter"]["efficiency_current"] * 100)) == (89, 42)
+    assert nvda["year_to_date"]["values"]["revenue"] == (20_923_000_000, 38_819_000_000)
+    assert nvda["year_to_date"]["values"]["net_income"] == (2_954_000_000, 17_475_000_000)
+    assert nvda["quarter"]["stage"]["to_stage"] == nvda["year_to_date"]["stage"]["to_stage"] == 7
+
+    nflx = analysis("NFLX", "10-K", "2023-12-31")
+    assert round(nflx["quarter"]["revenue_growth_pct"]) == 12
+    assert int(nflx["annual"]["revenue_growth_pct"]) == 6
+    assert round((1 - nflx["annual"]["efficiency_current"]) * 100) == 21
