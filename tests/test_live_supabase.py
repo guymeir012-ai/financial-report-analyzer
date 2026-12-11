@@ -185,6 +185,29 @@ def test_a_user_keeps_the_fifty_latest(client, b):
     assert newest.json()[0]["accession"] == accession(152)
 
 
+def test_two_users_can_save_the_same_report(client, a, b):
+    client.save_analysis(a.access_token, row(7))
+    client.save_analysis(b.access_token, row(7))
+    client.save_analysis(b.access_token, row(7))                        # and again: still one row each
+    for session in (a, b):
+        mine = raw(client, "GET", session.access_token, params={"select": "user_id", "accession": f"eq.{accession(7)}"})
+        assert [r["user_id"] for r in mine.json()] == [session.user_id]
+
+
+def test_many_rows_in_one_request_still_leave_fifty(client, b):
+    _wipe(client, b)
+    many = raw(client, "POST", b.access_token, json=[row(n) for n in range(200, 260)], headers={"Prefer": "return=minimal"})
+    assert many.status_code == 201
+    assert len([r for r in client.list_analyses(b.access_token, 100) if r["ticker"] == "TEST"]) == 50
+
+
+def test_the_size_limit_of_one_analysis(client, a):
+    client.save_analysis(a.access_token, row(8, snapshot={**SNAPSHOT, "pad": "y" * (acc.MAX_SNAPSHOT_BYTES - 1000)}))
+    with pytest.raises(SupabaseError) as exc:
+        client.save_analysis(a.access_token, row(9, snapshot={**SNAPSHOT, "pad": "y" * 300_001}))
+    assert exc.value.status in (400, 413)
+
+
 # ---------- the login ----------
 
 def test_wrong_password_and_refresh_and_sign_out(client, users):

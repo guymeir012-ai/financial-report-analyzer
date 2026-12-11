@@ -42,7 +42,7 @@
 
 1. ב-`.env` ממלאים שלושה ערכים: `SUPABASE_URL`, `SUPABASE_ANON_KEY` (המפתח הציבורי בלבד, anon או `sb_publishable_`), ו-`SESSION_SECRET_KEY` (מחרוזת אקראית של 32 תווים לפחות, הפקודה ליצירה כתובה ב-`.env.example`). כשאחד מהם חסר, הכניסה כבויה והאתר עובד כמו בלעדיה.
 2. המפתח הסודי של Supabase (service role או `sb_secret_`) לא נמצא בשימוש ואסור לשים אותו ב-`.env`. השרת מסרב לעלות עם מפתח כזה בשדה של המפתח הציבורי.
-3. את הטבלה יוצרים מקובץ המיגרציה שב-`supabase/migrations/`, דרך `supabase db push` או בהדבקה לעורך ה-SQL של הפרויקט.
+3. את הטבלה יוצרים מקובץ המיגרציה שב-`supabase/migrations/`, דרך `supabase db push` או בהדבקה לעורך ה-SQL של הפרויקט. המפתח הציבורי נמצא בהגדרות הפרויקט, תחת API Keys, בשורה Publishable key.
 4. בלוח הבקרה של Supabase, תחת Authentication, מכבים את Confirm email.
 
 הפירוט המלא, כולל סקירת האבטחה והמגבלות הידועות, ב-`spec.md`, בסעיף "כניסה ושמירה".
