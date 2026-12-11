@@ -1,6 +1,7 @@
 """Save screenshots of the pages to docs/screenshots/ (offline: NVDA fixtures and stub price providers).
 
 Run from the repo root: python scripts/screenshots.py
+Only the login and saved-analyses screens (in-memory Supabase stub): python scripts/screenshots.py account
 """
 import json
 import sys
@@ -73,5 +74,59 @@ def main() -> None:
         server.shutdown()
 
 
+def account_shots() -> None:
+    """Login, sign-up, the home page with saved analyses and a saved page, on desktop and on a phone."""
+    from tests.conftest import TEST_SECRET, StubSupabase
+
+    OUT.mkdir(parents=True, exist_ok=True)
+    news = [{"id": i, "headline": f"NVIDIA headline number {i}", "source": "Yahoo",
+             "timestamp": 1787774400 - i * 86400, "url": f"https://finance.yahoo.com/news/nvidia-{i}.html"}
+            for i in range(1, 6)]
+    finnhub = StubFinnhub(quote=QUOTE, peers=["AVGO", "AMD", "INTC", "MU", "TXN"], metrics=PEER_METRICS, news=news)
+    app = create_app(fixture_client(), finnhub=finnhub, tiingo=StubTiingo(CLOSES),
+                     supabase=StubSupabase(), session_secret=TEST_SECRET)
+    server = make_server("127.0.0.1", 0, app, threaded=True)
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    base = f"http://127.0.0.1:{server.server_port}"
+    try:
+        with sync_playwright() as pw:
+            browser = pw.chromium.launch()
+            for label, width, height in (("", 1440, 900), ("-phone", 375, 812)):
+                context = browser.new_context(viewport={"width": width, "height": height}, device_scale_factor=2)
+                page = context.new_page()
+
+                def shot(name: str, full: bool = True) -> None:
+                    target = OUT / f"{name}{label}.png"
+                    page.screenshot(path=str(target), full_page=full)
+                    print("saved", target)
+
+                page.goto(base + "/")
+                shot("8-home-visitor")
+                page.goto(base + "/login")
+                page.fill("#email", "dana@example.com")
+                page.fill("#password", "not the password")
+                page.click("button.account-submit")
+                shot("9-login-error")
+                page.goto(base + "/signup")
+                shot("10-signup")
+                page.fill("#email", f"dana{label}@example.com")
+                page.fill("#password", "correct horse 1")
+                page.fill("#password2", "correct horse 1")
+                page.click("button.account-submit")
+                page.wait_for_url(base + "/")
+                shot("11-home-empty")
+                page.goto(base + "/summary/NVDA")
+                shot("12-summary-saved", full=False)
+                page.goto(base + "/")
+                shot("13-home-recent")
+                page.click("#recent a.recent-link")
+                page.wait_for_url("**/saved/*")
+                shot("14-saved", full=False)
+                context.close()
+            browser.close()
+    finally:
+        server.shutdown()
+
+
 if __name__ == "__main__":
-    main()
+    account_shots() if sys.argv[1:] == ["account"] else main()

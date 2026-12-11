@@ -10,6 +10,7 @@
 - שרת (Python + Flask): `backend/`
 - ממשק (HTML + CSS): `frontend/`
 - מסכי העיצוב מ-Stitch: `design/stitch/`
+- מסד הנתונים (Supabase), קובצי המיגרציה: `supabase/migrations/`
 - בדיקות: `tests/`
 
 ## הפעלה
@@ -34,9 +35,22 @@
 ## חדשות
 בתחתית עמוד הסיכום: כתבות על החברה מתחילת הרבעון של הדוח ועד יום ההגשה, מ-Finnhub (`company-news`), כפי שהתקבלו: כותרת, מקור, תאריך וקישור. בלי סינון, בלי סיכום ובלי מסקנה. קישור מוצג רק כשהוא כתובת https רגילה, וכותרת שקוראת לפעולה במניה לא מוצגת. הכללים המלאים ב-`spec.md`, בסעיף "חדשות".
 
+## כניסה וניתוחים שמורים
+משתמש נרשם ונכנס עם מייל וסיסמה (Supabase Auth). כל עמוד סיכום שמשתמש מחובר פותח נשמר, והמסך הראשי מציג את עשרת הניתוחים האחרונים שלו עם קישור חזרה. ניתוח שמור מוצג כפי שהיה ביום השמירה. מי שלא מחובר משתמש במנתח כרגיל, בלי שמירה.
+
+הגדרה:
+
+1. ב-`.env` ממלאים שלושה ערכים: `SUPABASE_URL`, `SUPABASE_ANON_KEY` (המפתח הציבורי בלבד, anon או `sb_publishable_`), ו-`SESSION_SECRET_KEY` (מחרוזת אקראית של 32 תווים לפחות, הפקודה ליצירה כתובה ב-`.env.example`). כשאחד מהם חסר, הכניסה כבויה והאתר עובד כמו בלעדיה.
+2. המפתח הסודי של Supabase (service role או `sb_secret_`) לא נמצא בשימוש ואסור לשים אותו ב-`.env`. השרת מסרב לעלות עם מפתח כזה בשדה של המפתח הציבורי.
+3. את הטבלה יוצרים מקובץ המיגרציה שב-`supabase/migrations/`, דרך `supabase db push` או בהדבקה לעורך ה-SQL של הפרויקט.
+4. בלוח הבקרה של Supabase, תחת Authentication, מכבים את Confirm email.
+
+הפירוט המלא, כולל סקירת האבטחה והמגבלות הידועות, ב-`spec.md`, בסעיף "כניסה ושמירה".
+
 ## בדיקות
 
 1. כל הבדיקות הרגילות, בלי רשת: `python -m pytest -q`
 2. בדיקות דפדפן אמיתי דורשות `pip install -r requirements-dev.txt` והתקנה של Chromium, ובלעדיהן הן מדלגות.
 3. בדיקות חיות מול SEC, Finnhub ו-Tiingo, דורשות `SEC_EDGAR_USER_AGENT` ואת שני המפתחות: `python -m pytest -q -m live`
-4. צילומי מסך של הדפים אל `docs/screenshots/`: `python scripts/screenshots.py`
+4. בדיקות חיות מול פרויקט Supabase אמיתי (הרשאות בין שני משתמשי בדיקה, אילוצי הטבלה, והזרימה המלאה), דורשות את שלושת הערכים ב-`.env` ואת הטבלה: `python -m pytest -q -m live tests/test_live_supabase.py`
+5. צילומי מסך של הדפים אל `docs/screenshots/`: `python scripts/screenshots.py`. מסכי הכניסה והניתוחים השמורים: `python scripts/screenshots.py account`

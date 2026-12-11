@@ -39,4 +39,28 @@
     {% endfor %}
   </div>
 </section>
+
+{% if recent %}
+<section class="panel recent" id="recent">
+  <div class="panel-head"><h2>הניתוחים האחרונים שלך</h2></div>
+  {% if not recent.ok %}
+  <p class="status recent-empty">הניתוחים השמורים אינם זמינים כרגע.</p>
+  {% elif not recent["items"] %}
+  <p class="status recent-empty">עוד אין ניתוחים שמורים.</p>
+  {% else %}
+  <ul class="recent-list">
+    {% for r in recent["items"] %}
+    <li class="recent-item">
+      <a class="recent-link" href="{{ url_for('saved', analysis_id=r.id) }}">
+        <bdi dir="ltr" class="tag">{{ r.ticker }}</bdi>
+        <bdi dir="ltr" class="recent-company">{{ r.company }}</bdi>
+      </a>
+      <span class="recent-meta"><bdi dir="ltr" class="num">{{ r.form }}</bdi>{% if r.report_date %} · סוף התקופה <bdi dir="ltr" class="num">{{ r.report_date }}</bdi>{% endif %}</span>
+      <span class="recent-meta">נשמר ב-<bdi dir="ltr" class="num">{{ r.saved_at }}</bdi></span>
+    </li>
+    {% endfor %}
+  </ul>
+  {% endif %}
+</section>
+{% endif %}
 {% endblock %}

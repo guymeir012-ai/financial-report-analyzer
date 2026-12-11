@@ -16,6 +16,20 @@
       <span>מנתח דוחות כספיים</span>
     </a>
     <span class="topbar-tag"><bdi dir="ltr">SEC EDGAR // US EQUITIES</bdi></span>
+    {% if account %}
+    <nav class="account" aria-label="חשבון">
+      {% if account.email %}
+      <span class="account-email"><bdi dir="ltr">{{ account.email }}</bdi></span>
+      <form class="account-form" action="{{ url_for('logout') }}" method="post">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <button type="submit" class="btn btn-small">יציאה</button>
+      </form>
+      {% else %}
+      <a class="btn btn-small" href="{{ url_for('login') }}">כניסה</a>
+      <a class="btn btn-small" href="{{ url_for('signup') }}">הרשמה</a>
+      {% endif %}
+    </nav>
+    {% endif %}
   </header>
   <main class="page {% block page_class %}{% endblock %}">
     {% block content %}{% endblock %}

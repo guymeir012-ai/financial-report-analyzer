@@ -8,6 +8,7 @@ from flask import Flask, jsonify, render_template, request
 from werkzeug.exceptions import HTTPException
 
 from backend import filings as f
+from backend.accounts import UNSET, setup_accounts
 from backend.announced_quarter import build_announced_quarter
 from backend.announcement import build_announcement, pending_announcement
 from backend.config import (
@@ -65,8 +66,12 @@ SECURITY_HEADERS = {
 _UNSET: Any = object()
 
 
-def create_app(client: SecClient | None = None, finnhub: Any = _UNSET, tiingo: Any = _UNSET) -> Flask:
-    """`finnhub` / `tiingo`: a client, None (not configured), or unset = built from .env on first use."""
+def create_app(client: SecClient | None = None, finnhub: Any = _UNSET, tiingo: Any = _UNSET,
+               supabase: Any = UNSET, session_secret: Any = UNSET) -> Flask:
+    """`finnhub` / `tiingo`: a client, None (not configured), or unset = built from .env on first use.
+
+    `supabase` / `session_secret`: the same for login and saved analyses; without both there is no login.
+    """
     app = Flask(
         __name__,
         template_folder=str(FRONTEND_DIR / "templates"),
@@ -78,6 +83,7 @@ def create_app(client: SecClient | None = None, finnhub: Any = _UNSET, tiingo: A
     app.jinja_env.lstrip_blocks = True
     holder: dict[str, Any] = {}
     lock = threading.Lock()
+    accounts = setup_accounts(app, supabase, session_secret)
 
     def get_client() -> SecClient:
         if client is not None:
@@ -178,7 +184,7 @@ def create_app(client: SecClient | None = None, finnhub: Any = _UNSET, tiingo: A
                   suggestions: list[dict[str, Any]] | None = None):
         html = render_template(
             "home.html", message=message, ticker=ticker, suggestions=suggestions or [],
-            examples=EXAMPLE_TICKERS,
+            examples=EXAMPLE_TICKERS, recent=accounts.recent() if accounts else None,
         )
         return html, status
 
@@ -220,7 +226,9 @@ def create_app(client: SecClient | None = None, finnhub: Any = _UNSET, tiingo: A
         n = report_reading_for(loaded, filing)
         w = build_news_view(news_for(loaded, filing))
         a = build_announcement_view(announcement_for(loaded, filing, valuation), analysed=n["announced"])
-        return render_template("summary.html", s=s, v=v, n=n, w=w, a=a)
+        views = {"s": s, "v": v, "n": n, "w": w, "a": a}
+        save_state = accounts.save(s["ticker"], s["company"], filing, views) if accounts else None
+        return render_template("summary.html", **views, save_state=save_state)
 
     # ---- JSON API ----
 

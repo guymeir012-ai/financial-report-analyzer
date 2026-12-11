@@ -107,6 +107,17 @@
 {% endmacro %}
 
 {% block content %}
+{% if saved %}
+<div class="alert alert-notice saved-banner" id="saved">
+  <p>ניתוח שמור{% if saved.at %}, מ-<bdi dir="ltr" class="num">{{ saved.at }}</bdi> {{ saved.clock }}{% endif %}. המספרים, המחיר והחדשות מוצגים כפי שהיו באותו מועד.{% if saved.ticker %} <a href="{{ url_for('summary', ticker=saved.ticker) }}">לניתוח עדכני</a>{% endif %}</p>
+</div>
+{% elif save_state == 'saved' %}
+<p class="save-note" id="save-note" data-state="saved">הניתוח נשמר ברשימת הניתוחים שלך.</p>
+{% elif save_state == 'failed' %}
+<p class="save-note save-failed" id="save-note" data-state="failed">הניתוח לא נשמר כרגע.</p>
+{% elif save_state == 'skipped' %}
+<p class="save-note" id="save-note" data-state="skipped">הניתוח לא נשמר ברשימת הניתוחים שלך. <a href="{{ url_for('summary', ticker=s.ticker) }}">שמירה</a></p>
+{% endif %}
 <section class="panel summary-head">
   <div class="summary-title">
     <h1 class="company"><bdi dir="ltr">{{ s.company }}</bdi></h1>
