@@ -375,3 +375,48 @@ span.news-title.status { color: var(--muted); font-weight: 400; }
   .source { position: static; width: auto; max-width: none; flex-basis: 100%; margin-top: 8px; }
   .src[open] { flex-basis: 100%; }
 }
+
+/* ---- account: login, sign-up, saved analyses ---- */
+.account { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.account-form { margin: 0; display: flex; }
+.account-email { color: var(--text-dim); font-size: 13px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 260px; }
+.topbar .btn-small { min-height: 32px; padding: 0 14px; }
+.page-account { max-width: 480px; padding-top: 56px; }
+.account-box { padding: 32px 36px 28px; }
+.account-box h1 { font-size: 26px; margin-bottom: 20px; }
+.account-box .alert { margin: 0 0 18px; }
+.account-fields { display: grid; }
+.field-label { color: var(--text-dim); font-size: 14px; margin: 14px 0 6px; }
+.field-label:first-of-type { margin-top: 0; }
+.field-input {
+  width: 100%; min-height: 44px; padding: 8px 12px; border-radius: 4px; text-align: left;
+  background: var(--bg); color: var(--text); border: 1px solid var(--border);
+  font: 400 16px/1.4 var(--font-mono);
+}
+.field-input:focus { outline: none; border-color: var(--primary-strong); }
+.account-submit { margin-top: 24px; width: 100%; }
+.account-switch { margin-top: 18px; color: var(--muted); font-size: 14px; text-align: center; }
+.recent { margin-top: 24px; }
+.recent-empty { padding: 0 28px 24px; }
+.recent-list { list-style: none; margin: 0; padding: 0 0 8px; }
+.recent-item {
+  display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 18px;
+  padding: 12px 28px; border-top: 1px solid var(--border-soft);
+}
+.recent-link { display: inline-flex; align-items: baseline; gap: 10px; flex: 1 1 260px; min-width: 0; font-weight: 500; }
+.recent-company { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.recent-meta { color: var(--muted); font-size: 13px; white-space: nowrap; }
+.save-note { margin: 0 0 12px; color: var(--muted); font-size: 13.5px; }
+.save-note.save-failed { color: var(--warn); }
+.saved-banner a { white-space: nowrap; }
+@media (max-width: 760px) {
+  .topbar { padding: 0 14px; gap: 10px; }
+  .topbar-tag:has(~ .account) { display: none; }
+  .topbar:has(.account) .brand { font-size: 16px; white-space: nowrap; flex-shrink: 0; }
+  .account { gap: 8px; }
+  .account-email { max-width: 96px; font-size: 12px; }
+  .topbar .btn-small { padding: 0 10px; }
+  .account-box { padding: 24px 20px 22px; }
+  .recent-item { padding: 12px 20px; }
+  .recent-empty { padding: 0 20px 20px; }
+}

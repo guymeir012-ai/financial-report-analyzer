@@ -64,3 +64,88 @@ def test_price_cache_dir_default_and_override(monkeypatch, tmp_path):
     assert get_price_cache_dir() == tmp_path / "p"
     monkeypatch.setenv("PRICE_CACHE_DIR", "  ")
     assert get_price_cache_dir().parts[-2:] == (".cache", "prices")
+
+
+# ---------- login and saved analyses (Supabase) ----------
+
+def _jwt(role):
+    import base64
+    import json
+
+    part = lambda d: base64.urlsafe_b64encode(json.dumps(d).encode()).decode().rstrip("=")  # noqa: E731
+    return f"{part({'alg': 'HS256', 'typ': 'JWT'})}.{part({'iss': 'supabase', 'role': role})}.signature"
+
+
+def test_supabase_settings_are_optional(monkeypatch):
+    from backend.config import get_session_secret, get_supabase_anon_key, get_supabase_url
+
+    for name in ("SUPABASE_URL", "SUPABASE_ANON_KEY", "SESSION_SECRET_KEY"):
+        monkeypatch.setenv(name, "  ")
+    assert get_supabase_url() is None and get_supabase_anon_key() is None and get_session_secret() is None
+
+
+@pytest.mark.parametrize("value,expected", [
+    ("https://abcdefghijklmnop.supabase.co", "https://abcdefghijklmnop.supabase.co"),
+    ('"https://abcdefghijklmnop.supabase.co/"', "https://abcdefghijklmnop.supabase.co"),
+    ("http://127.0.0.1:54321", "http://127.0.0.1:54321"),
+    ("http://localhost:54321/", "http://localhost:54321"),
+])
+def test_supabase_url_accepted(monkeypatch, value, expected):
+    from backend.config import get_supabase_url
+
+    monkeypatch.setenv("SUPABASE_URL", value)
+    assert get_supabase_url() == expected
+
+
+@pytest.mark.parametrize("value", [
+    "http://abcdefghijklmnop.supabase.co", "abcdefghijklmnop.supabase.co", "ftp://x.supabase.co",
+    "https://x.supabase.co/rest/v1", "https://x.supabase.co?a=1", "https://user:pw@x.supabase.co",
+    "https://x.supabase.co:notaport", "https://", "javascript:alert(1)", "http://localhost.evil.example",
+])
+def test_supabase_url_refused_without_echoing_it(monkeypatch, value):
+    from backend.config import get_supabase_url
+
+    monkeypatch.setenv("SUPABASE_URL", value)
+    with pytest.raises(ConfigError) as exc:
+        get_supabase_url()
+    assert value not in str(exc.value) and "pw" not in str(exc.value)
+
+
+def test_anon_key_accepted(monkeypatch):
+    from backend.config import get_supabase_anon_key
+
+    for value in ("sb_publishable_abc123", _jwt("anon"), "an-opaque-key"):
+        monkeypatch.setenv("SUPABASE_ANON_KEY", value)
+        assert get_supabase_anon_key() == value
+
+
+@pytest.mark.parametrize("value", ["sb_secret_abc123", _jwt("service_role"), _jwt("supabase_admin"), _jwt("authenticated")])
+def test_a_key_that_bypasses_row_level_security_is_refused(monkeypatch, value):
+    from backend.config import get_supabase_anon_key
+
+    monkeypatch.setenv("SUPABASE_ANON_KEY", value)
+    with pytest.raises(ConfigError) as exc:
+        get_supabase_anon_key()
+    assert value not in str(exc.value) and "abc123" not in str(exc.value)
+
+
+def test_session_secret_must_be_long(monkeypatch):
+    from backend.config import MIN_SESSION_SECRET, get_session_secret
+
+    monkeypatch.setenv("SESSION_SECRET_KEY", "x" * (MIN_SESSION_SECRET - 1))
+    with pytest.raises(ConfigError) as exc:
+        get_session_secret()
+    assert "xxxx" not in str(exc.value)
+    monkeypatch.setenv("SESSION_SECRET_KEY", "y" * MIN_SESSION_SECRET)
+    assert get_session_secret() == "y" * MIN_SESSION_SECRET
+
+
+def test_env_example_has_no_slot_for_a_key_that_bypasses_row_level_security():
+    from pathlib import Path
+
+    example = (Path(__file__).parent.parent / ".env.example").read_text(encoding="utf-8")
+    slots = [line.split("=")[0] for line in example.splitlines() if "=" in line and not line.startswith("#")]
+    assert {"SUPABASE_URL", "SUPABASE_ANON_KEY", "SESSION_SECRET_KEY"} <= set(slots)
+    assert not any("SERVICE_ROLE" in s or "SECRET_KEY" in s and s != "SESSION_SECRET_KEY" for s in slots)
+    assert all(line.split("=", 1)[1].strip() in ("", '"Your Name your-email@example.com"')
+               for line in example.splitlines() if "=" in line and not line.startswith("#"))

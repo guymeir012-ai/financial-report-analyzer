@@ -24,6 +24,9 @@ def block_network(request, monkeypatch):
     # unit tests never build real price clients from a developer's .env
     monkeypatch.delenv("FINNHUB_API_KEY", raising=False)
     monkeypatch.delenv("TIINGO_API_KEY", raising=False)
+    # ... and never a real Supabase client: without these there is no login at all
+    for name in ("SUPABASE_URL", "SUPABASE_ANON_KEY", "SUPABASE_SERVICE_ROLE_KEY", "SESSION_SECRET_KEY"):
+        monkeypatch.delenv(name, raising=False)
 
     def refuse(*args, **kwargs):
         raise AssertionError("network access is not allowed in unit tests")
@@ -271,3 +274,118 @@ PEER_METRICS = {
     "TXN": {"pe_ttm": 30.0, "eps_ttm": 5.0, "market_cap": 180_000},
     "NVDA": {"pe_ttm": 25.8, "eps_ttm": 7.91, "market_cap": 4_981_229},
 }
+
+
+# ---- Supabase stub: accounts and saved analyses in memory, with the same ownership rule as the real table ----
+
+TEST_SECRET = "unit-test-session-secret-0123456789abcdef"
+
+
+class StubSupabase:
+    """In-memory stand-in for `SupabaseClient`. Rows are kept per user, as row level security does."""
+
+    def __init__(self, confirm_email=False, token_seconds=3600, clock=None):
+        import itertools
+        import time
+        import uuid
+
+        self._uuid, self._count = uuid, itertools.count(1)
+        self._clock = clock or time.time
+        self.confirm_email, self.token_seconds = confirm_email, token_seconds
+        self.users: dict[str, dict[str, str]] = {}      # email -> {id, password}
+        self.tokens: dict[str, str] = {}                # access token -> user id
+        self.refresh_tokens: dict[str, str] = {}        # refresh token -> user id
+        self.rows: list[dict[str, Any]] = []
+        self.calls: list[tuple] = []
+        self.fail: dict[str, Exception] = {}            # method name -> error to raise
+
+    def _maybe_fail(self, name):
+        if name in self.fail:
+            raise self.fail[name]
+
+    def _session(self, user_id, email):
+        from backend.supabase_client import AuthSession
+
+        n = next(self._count)
+        access, refresh = f"access-{n}-{self._uuid.uuid4().hex}", f"refresh-{n}"
+        self.tokens[access], self.refresh_tokens[refresh] = user_id, user_id
+        return AuthSession(user_id, email, access, refresh, int(self._clock()) + self.token_seconds)
+
+    def _user(self, token):
+        from backend.supabase_client import SessionExpired
+
+        if token not in self.tokens:
+            raise SessionExpired(401, "bad_jwt")
+        return self.tokens[token]
+
+    def add_user(self, email, password):
+        self.users[email] = {"id": str(self._uuid.uuid4()), "password": password}
+        return self.users[email]["id"]
+
+    def sign_up(self, email, password):
+        from backend.supabase_client import UserExists
+
+        self.calls.append(("sign_up", email))
+        self._maybe_fail("sign_up")
+        if email in self.users:
+            raise UserExists(422, "user_already_exists")
+        user_id = self.add_user(email, password)
+        return None if self.confirm_email else self._session(user_id, email)
+
+    def sign_in(self, email, password):
+        from backend.supabase_client import InvalidCredentials
+
+        self.calls.append(("sign_in", email))
+        self._maybe_fail("sign_in")
+        user = self.users.get(email)
+        if user is None or user["password"] != password:
+            raise InvalidCredentials(400, "invalid_credentials")
+        return self._session(user["id"], email)
+
+    def refresh(self, refresh_token):
+        from backend.supabase_client import SessionExpired
+
+        self.calls.append(("refresh",))
+        self._maybe_fail("refresh")
+        user_id = self.refresh_tokens.pop(refresh_token, None)
+        if user_id is None:
+            raise SessionExpired(400, "refresh_token_not_found")
+        email = next(e for e, u in self.users.items() if u["id"] == user_id)
+        return self._session(user_id, email)
+
+    def sign_out(self, access_token):
+        self.calls.append(("sign_out",))
+        self._maybe_fail("sign_out")
+        # as at Supabase: the refresh tokens are revoked, and an access token that was already
+        # issued is still accepted by the database until it expires
+        user_id = self.tokens.get(access_token)
+        for token in [t for t, u in self.refresh_tokens.items() if u == user_id]:
+            del self.refresh_tokens[token]
+
+    def list_analyses(self, access_token, limit):
+        self.calls.append(("list_analyses", limit))
+        self._maybe_fail("list_analyses")
+        user_id = self._user(access_token)
+        mine = sorted((r for r in self.rows if r["user_id"] == user_id), key=lambda r: r["saved_at"], reverse=True)
+        return [{k: v for k, v in r.items() if k not in ("snapshot", "user_id")} for r in mine[:limit]]
+
+    def get_analysis(self, access_token, analysis_id):
+        self.calls.append(("get_analysis", analysis_id))
+        self._maybe_fail("get_analysis")
+        user_id = self._user(access_token)
+        return next((dict(r) for r in self.rows if r["id"] == analysis_id and r["user_id"] == user_id), None)
+
+    def save_analysis(self, access_token, row):
+        import copy
+        from datetime import datetime, timezone
+
+        self.calls.append(("save_analysis", row.get("ticker")))
+        self._maybe_fail("save_analysis")
+        user_id = self._user(access_token)
+        stamp = datetime.fromtimestamp(1_800_000_000 + next(self._count), tz=timezone.utc).isoformat()
+        stored = {**copy.deepcopy(row), "user_id": user_id, "saved_at": stamp}
+        for existing in self.rows:
+            if existing["user_id"] == user_id and existing["accession"] == row["accession"]:
+                existing.update(stored)
+                return
+        self.rows.append({"id": str(self._uuid.uuid4()), **stored})

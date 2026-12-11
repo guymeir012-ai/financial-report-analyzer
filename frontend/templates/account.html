@@ -1,0 +1,38 @@
+{% extends "base.html" %}
+{% block title %}{{ "הרשמה" if kind == "signup" else "כניסה" }} · מנתח דוחות כספיים{% endblock %}
+{% block page_class %}page-account{% endblock %}
+{% block content %}
+<section class="panel account-box">
+  <h1>{{ "הרשמה" if kind == "signup" else "כניסה" }}</h1>
+
+  {% if notice %}
+  <div class="alert alert-notice" role="status"><p>{{ notice }}</p></div>
+  {% endif %}
+  {% if message %}
+  <div class="alert alert-error" role="alert"><p>{{ message }}</p></div>
+  {% endif %}
+
+  <form class="account-fields" action="{{ url_for(kind) }}" method="post">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <label class="field-label" for="email">כתובת מייל</label>
+    <input id="email" name="email" type="email" dir="ltr" class="field-input" maxlength="254"
+           autocomplete="username" spellcheck="false" required value="{{ email }}"{% if not email %} autofocus{% endif %}>
+    <label class="field-label" for="password">סיסמה</label>
+    <input id="password" name="password" type="password" dir="ltr" class="field-input" required
+           {% if kind == "signup" %}minlength="8" maxlength="72" autocomplete="new-password"{% else %}autocomplete="current-password"{% endif %}>
+    {% if kind == "signup" %}
+    <p class="hint">לפחות <bdi dir="ltr" class="num">8</bdi> תווים.</p>
+    <label class="field-label" for="password2">הסיסמה פעם נוספת</label>
+    <input id="password2" name="password2" type="password" dir="ltr" class="field-input" required
+           minlength="8" maxlength="72" autocomplete="new-password">
+    {% endif %}
+    <button type="submit" class="btn primary account-submit">{{ "הרשמה" if kind == "signup" else "כניסה" }}</button>
+  </form>
+
+  {% if kind == "signup" %}
+  <p class="account-switch">כבר נרשמתם? <a href="{{ url_for('login') }}">כניסה</a></p>
+  {% else %}
+  <p class="account-switch">עוד אין חשבון? <a href="{{ url_for('signup') }}">הרשמה</a></p>
+  {% endif %}
+</section>
+{% endblock %}

@@ -55,3 +55,75 @@ def get_sec_cache_dir() -> Path:
 def get_price_cache_dir() -> Path:
     """Directory for the on-disk price cache (PRICE_CACHE_DIR, default <repo>/.cache/prices)."""
     return _cache_dir("PRICE_CACHE_DIR", "prices")
+
+
+# ---- login and saved analyses (Supabase) ----
+
+MIN_SESSION_SECRET = 32
+_LOCAL_HOSTS = frozenset({"localhost", "127.0.0.1"})
+
+
+def get_supabase_url() -> str | None:
+    """SUPABASE_URL without a trailing slash, or None when not configured.
+
+    Only an https address of the project itself (no path, query, user name or password); plain http is
+    accepted for a Supabase that runs on this machine.
+    """
+    from urllib.parse import urlsplit
+
+    value = _optional("SUPABASE_URL")
+    if value is None:
+        return None
+    value = value.rstrip("/")
+    try:
+        parts = urlsplit(value)
+        parts.port
+    except ValueError:
+        raise ConfigError("SUPABASE_URL is not a valid address") from None
+    host = parts.hostname or ""
+    plain = not (parts.path or parts.query or parts.fragment or parts.username or parts.password)
+    secure = parts.scheme == "https" or (parts.scheme == "http" and host in _LOCAL_HOSTS)
+    if not host or not plain or not secure:
+        raise ConfigError("SUPABASE_URL must be the https address of the project, with no path")
+    return value
+
+
+def _jwt_role(token: str) -> str | None:
+    """The `role` claim of a JWT-shaped key, read without verifying it (used only to refuse a wrong key)."""
+    import base64
+    import json
+
+    parts = token.split(".")
+    if len(parts) != 3:
+        return None
+    try:
+        payload = json.loads(base64.urlsafe_b64decode(parts[1] + "=" * (-len(parts[1]) % 4)))
+    except (ValueError, UnicodeDecodeError):
+        return None
+    role = payload.get("role") if isinstance(payload, dict) else None
+    return role if isinstance(role, str) else None
+
+
+def get_supabase_anon_key() -> str | None:
+    """SUPABASE_ANON_KEY (the anon or publishable key), or None when not configured.
+
+    A key that bypasses row level security (service role or secret key) is refused: the app must
+    never hold one, so pasting it into this slot by mistake does not go unnoticed.
+    """
+    value = _optional("SUPABASE_ANON_KEY")
+    if value is None:
+        return None
+    if value.startswith("sb_secret_") or _jwt_role(value) not in (None, "anon"):
+        raise ConfigError("SUPABASE_ANON_KEY holds a key that bypasses row level security; "
+                          "use the anon (publishable) key")
+    return value
+
+
+def get_session_secret() -> str | None:
+    """SESSION_SECRET_KEY, which signs the login cookie, or None when not configured."""
+    value = _optional("SESSION_SECRET_KEY")
+    if value is None:
+        return None
+    if len(value) < MIN_SESSION_SECRET:
+        raise ConfigError(f"SESSION_SECRET_KEY must be at least {MIN_SESSION_SECRET} characters")
+    return value

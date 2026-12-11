@@ -354,3 +354,143 @@ def test_new_quarter_from_the_announcement_sits_above_the_last_filed_report(brow
     assert plain.locator("#reading .comparison[data-basis=announced]").count() == 0
     assert plain.locator("#reading .basis-note").count() == 0 and plain.locator("#fresh").count() == 1
     context.close()
+
+
+# ---- login and saved analyses, in a real browser (in-memory Supabase stub) ----
+
+@pytest.fixture(scope="module")
+def account_url(nvda_facts, nvda_submissions):
+    from tests.conftest import TEST_SECRET, StubSupabase
+
+    session = FakeSession({
+        sec_client.TICKERS_URL: FakeResponse(200, TICKERS),
+        sec_client.SUBMISSIONS_URL.format(cik=NVDA_CIK): FakeResponse(200, nvda_submissions),
+        sec_client.COMPANY_FACTS_URL.format(cik=NVDA_CIK): FakeResponse(200, nvda_facts),
+    })
+    finnhub = StubFinnhub(quote=QUOTE, peers=["AVGO", "AMD", "INTC", "MU", "TXN"], metrics=PEER_METRICS, news=NEWS)
+    app = create_app(SecClient(TEST_UA, session=session, min_interval=0), finnhub=finnhub, tiingo=StubTiingo(CLOSES),
+                     supabase=StubSupabase(), session_secret=TEST_SECRET)
+    server = make_server("127.0.0.1", 0, app, threaded=True)
+    thread = threading.Thread(target=server.serve_forever, daemon=True)
+    thread.start()
+    yield f"http://127.0.0.1:{server.server_port}"
+    server.shutdown()
+    thread.join(timeout=5)
+
+
+def account_page(browser, base, width=1440, height=900):
+    context = browser.new_context(viewport={"width": width, "height": height})
+    context.route("**/*", lambda route: route.continue_() if route.request.url.startswith(base) else route.abort())
+    page = context.new_page()
+    page.csp_errors = []
+    page.on("console", lambda msg: page.csp_errors.append(msg.text) if "Content Security Policy" in msg.text else None)
+    return context, page
+
+
+def test_sign_up_analyse_come_back_and_sign_out(browser, account_url):
+    context, page = account_page(browser, account_url)
+    try:
+        page.goto(account_url + "/")
+        assert page.locator("#recent").count() == 0
+        page.click("nav.account >> text=הרשמה")
+        page.wait_for_url("**/signup")
+        assert page.get_attribute("#email", "dir") == "ltr" and page.get_attribute("#password", "type") == "password"
+        page.fill("#email", "dana@example.com")
+        page.fill("#password", "correct horse 1")
+        page.fill("#password2", "correct horse 1")
+        page.click("button.account-submit")
+        page.wait_for_url(account_url + "/")
+        assert "dana@example.com" in page.inner_text("nav.account")
+        assert "עוד אין ניתוחים שמורים." in page.inner_text("#recent")
+
+        cookie = next(c for c in context.cookies() if c["name"] == "__Host-session")
+        assert cookie["httpOnly"] and cookie["secure"] and cookie["sameSite"] == "Lax"
+        assert page.evaluate("document.cookie") == ""             # the page's own scripts could not read it
+
+        page.goto(account_url + "/summary/NVDA")
+        assert page.inner_text("#save-note") == "הניתוח נשמר ברשימת הניתוחים שלך."
+        gross = source_summary(page, "gross_margin").inner_text().strip()
+
+        page.goto(account_url + "/")
+        link = page.locator("#recent a.recent-link")
+        assert link.count() == 1 and "NVDA" in link.inner_text() and "NVIDIA CORP" in link.inner_text()
+        link.click()
+        page.wait_for_url("**/saved/*")
+        assert "ניתוח שמור" in page.inner_text("#saved")
+        assert source_summary(page, "gross_margin").inner_text().strip() == gross
+        saved_address = page.url
+        page.click("#saved a")
+        page.wait_for_url("**/summary/NVDA")
+
+        page.click("nav.account button")
+        page.wait_for_url(account_url + "/")
+        assert "dana@example.com" not in page.inner_text("header") and page.locator("#recent").count() == 0
+        page.goto(saved_address)
+        page.wait_for_url("**/login")
+        assert page.csp_errors == []
+    finally:
+        context.close()
+
+
+def test_a_link_on_another_site_shows_the_page_but_does_not_save_it(browser, account_url):
+    """A real browser sends the login cookie on a link from any site. The page opens, nothing is
+    written into the user's list, and the link on the page itself saves it."""
+    attacker = "https://attacker.example/"
+    context = browser.new_context(viewport={"width": 1440, "height": 900})
+
+    def route(r):
+        if r.request.url == attacker:
+            r.fulfill(status=200, content_type="text/html; charset=utf-8",
+                      body=f'<!doctype html><a id="go" href="{account_url}/summary/NVDA">a harmless link</a>')
+        elif r.request.url.startswith(account_url):
+            r.continue_()
+        else:
+            r.abort()
+
+    context.route("**/*", route)
+    page = context.new_page()
+    try:
+        page.goto(account_url + "/signup")
+        page.fill("#email", "noa@example.com")
+        page.fill("#password", "correct horse 1")
+        page.fill("#password2", "correct horse 1")
+        page.click("button.account-submit")
+        page.wait_for_url(account_url + "/")
+
+        page.goto(attacker)
+        page.click("#go")
+        page.wait_for_url("**/summary/NVDA")
+        assert "noa@example.com" in page.inner_text("nav.account")          # the cookie did travel
+        assert page.get_attribute("#save-note", "data-state") == "skipped"
+        page.goto(account_url + "/")
+        assert "עוד אין ניתוחים שמורים." in page.inner_text("#recent")       # and nothing was written
+
+        page.goto(attacker)
+        page.click("#go")
+        page.wait_for_url("**/summary/NVDA")
+        page.click("#save-note a")
+        page.wait_for_function("document.querySelector('#save-note').dataset.state === 'saved'")
+        page.goto(account_url + "/")
+        assert page.locator("#recent a.recent-link").count() == 1
+    finally:
+        context.close()
+
+
+def test_account_screens_fit_a_narrow_phone(browser, account_url):
+    context, page = account_page(browser, account_url, 375, 812)
+    try:
+        for path in ("/login", "/signup", "/"):
+            page.goto(account_url + path)
+            assert page.evaluate("document.documentElement.scrollWidth") <= 375, path
+        page.goto(account_url + "/login")
+        box = page.locator("button.account-submit").bounding_box()
+        assert box["height"] >= 44 and box["width"] > 200
+        page.fill("#email", "dana@example.com")
+        page.fill("#password", "wrong password")
+        page.click("button.account-submit")
+        assert "כתובת המייל או הסיסמה שגויות." in page.inner_text(".alert-error")
+        assert page.input_value("#email") == "dana@example.com" and page.input_value("#password") == ""
+        assert page.evaluate("document.documentElement.scrollWidth") <= 375
+        assert page.csp_errors == []
+    finally:
+        context.close()
