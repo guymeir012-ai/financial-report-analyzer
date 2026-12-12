@@ -67,7 +67,7 @@ _UNSET: Any = object()
 
 
 def create_app(client: SecClient | None = None, finnhub: Any = _UNSET, tiingo: Any = _UNSET,
-               supabase: Any = UNSET, session_secret: Any = UNSET) -> Flask:
+               supabase: Any = UNSET, session_secret: Any = UNSET, site_url: Any = UNSET) -> Flask:
     """`finnhub` / `tiingo`: a client, None (not configured), or unset = built from .env on first use.
 
     `supabase` / `session_secret`: the same for login and saved analyses; without both there is no login.
@@ -83,7 +83,7 @@ def create_app(client: SecClient | None = None, finnhub: Any = _UNSET, tiingo: A
     app.jinja_env.lstrip_blocks = True
     holder: dict[str, Any] = {}
     lock = threading.Lock()
-    accounts = setup_accounts(app, supabase, session_secret)
+    accounts = setup_accounts(app, supabase, session_secret, site_url=site_url)
 
     def get_client() -> SecClient:
         if client is not None:

@@ -88,6 +88,31 @@ def get_supabase_url() -> str | None:
     return value
 
 
+def get_site_url() -> str | None:
+    """SITE_URL: the public address of this site, without a trailing slash, or None when not set.
+
+    Used for one thing: the address that the link in a confirmation email comes back to. Only an
+    https address with no path, query, user name or password; plain http is accepted for this machine.
+    """
+    from urllib.parse import urlsplit
+
+    value = _optional("SITE_URL")
+    if value is None:
+        return None
+    value = value.rstrip("/")
+    try:
+        parts = urlsplit(value)
+        parts.port
+    except ValueError:
+        raise ConfigError("SITE_URL is not a valid address") from None
+    host = parts.hostname or ""
+    plain = not (parts.path or parts.query or parts.fragment or parts.username or parts.password)
+    secure = parts.scheme == "https" or (parts.scheme == "http" and host in _LOCAL_HOSTS)
+    if not host or not plain or not secure:
+        raise ConfigError("SITE_URL must be the https address of the site, with no path")
+    return value
+
+
 def _jwt_role(token: str) -> str | None:
     """The `role` claim of a JWT-shaped key, read without verifying it (used only to refuse a wrong key)."""
     import base64

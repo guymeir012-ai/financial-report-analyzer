@@ -180,9 +180,20 @@ class SupabaseClient:
             raise SupabaseError(status, "unexpected_answer")
         return AuthSession(user_id.lower(), email, access, refresh, int(self._clock()) + expires_in)
 
-    def sign_up(self, email: str, password: str) -> AuthSession | None:
-        """Create the account. None when the project wants the email confirmed before the first sign-in."""
-        resp = self._send("POST", "/auth/v1/signup", json={"email": email, "password": password})
+    def sign_up(self, email: str, password: str, code_challenge: str | None = None,
+                redirect_to: str | None = None) -> AuthSession | None:
+        """Create the account. None when the project wants the email confirmed before the first sign-in.
+
+        `code_challenge` (PKCE, SHA-256): the link in the confirmation email then comes back with a
+        one-time code instead of login tokens in the address. This app never redeems that code.
+        `redirect_to`: where that link comes back to; Supabase accepts it only when it is on the
+        project's list of allowed addresses.
+        """
+        body = {"email": email, "password": password}
+        if code_challenge:
+            body.update(code_challenge=code_challenge, code_challenge_method="s256")
+        params = {"redirect_to": redirect_to} if redirect_to else None
+        resp = self._send("POST", "/auth/v1/signup", json=body, params=params)
         if resp.status_code != 200:
             raise self._auth_error(resp)
         body = self._json(resp)

@@ -54,6 +54,18 @@ def test_sign_up_with_and_without_a_session():
     assert c.sign_up("dana@example.com", "pass word 1").user_id == USER_ID
     assert http.calls[0][1] == f"{URL}/auth/v1/signup"
     assert c.sign_up("a@b.co", "pass word 1") is None          # the project wants the email confirmed first
+    assert http.calls[0][2]["json"] == {"email": "dana@example.com", "password": "pass word 1"}
+    assert http.calls[0][2]["params"] is None
+
+
+def test_sign_up_with_a_challenge_and_a_return_address():
+    c, http = client(FakeResponse(200, {"id": USER_ID, "email": "a@b.co"}))
+    assert c.sign_up("a@b.co", "pass word 1", code_challenge="c" * 43,
+                     redirect_to="https://analyzer.example/confirmed") is None
+    _, _, kw = http.calls[0]
+    assert kw["json"] == {"email": "a@b.co", "password": "pass word 1", "code_challenge": "c" * 43,
+                          "code_challenge_method": "s256"}
+    assert kw["params"] == {"redirect_to": "https://analyzer.example/confirmed"}
 
 
 @pytest.mark.parametrize("status,body,expected", [
