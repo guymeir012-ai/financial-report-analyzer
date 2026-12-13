@@ -144,6 +144,19 @@ def test_form_pages(site, path, title):
     assert_page_rules(resp)
 
 
+@pytest.mark.parametrize("path", ["/login", "/signup"])
+def test_form_pages_show_what_the_product_gives_without_inline_styles(site, path):
+    """The lit panel beside the form is drawn by the stylesheet alone: the CSP allows no style attributes."""
+    http, _ = site
+    html = text_of(http.get(path))
+    panel = re.search(r'<aside class="lit account-show">.*?</aside>', html, re.S).group(0)
+    assert panel.count('<li class="give">') == 3 and panel.count("<i") == 9
+    for name in ("מודל שבעת השלבים", "מה השתנה מהתקופה הקודמת", "מקור לכל מספר"):
+        assert f'<span class="give-name">{name}</span>' in panel
+    assert "style=" not in html and "<style" not in html and "<script" not in html
+    assert html.index('class="account-box"') < html.index('class="lit account-show"')        # the form comes first
+
+
 def test_the_cookie_is_httponly_secure_and_samesite(site):
     http, _ = site
     anonymous = session_cookie(http.get("/login"))

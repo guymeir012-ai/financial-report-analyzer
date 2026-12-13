@@ -71,6 +71,25 @@ def test_static_css_served_and_no_tailwind(http):
     assert "cdn.tailwindcss" not in text_of(http.get("/"))
 
 
+def test_templates_carry_no_inline_styles_or_scripts():
+    """style-src has no 'unsafe-inline' and script-src is 'none': a style attribute would be dropped silently by the browser."""
+    templates = sorted((Path(__file__).resolve().parents[1] / "frontend" / "templates").glob("*.html"))
+    assert len(templates) >= 6
+    for template in templates:
+        source = template.read_text(encoding="utf-8")
+        assert not re.search(r"\bstyle\s*=|<style|<script|\bon[a-z]+\s*=\s*[\"']", source), template.name
+
+
+def test_stylesheet_is_the_night_desk_palette_with_one_font(http):
+    css = text_of(http.get("/static/css/app.css"))
+    for token in ("--bg: #0a0c10", "--surface: #14171d", "--primary: #f5b544", "--on-primary: #1a1304", "--good: #3ddc97", "--bad: #ff7f8a"):
+        assert token in css, token
+    assert "url(" not in css and "@import" not in css and "expression(" not in css          # nothing is fetched from the stylesheet
+    home = text_of(http.get("/"))
+    assert "family=Rubik:wght@400;500;600;700;800&display=swap" in home and "JetBrains" not in home
+    assert home.count('rel="stylesheet"') == 2
+
+
 @pytest.mark.parametrize("path", ["/confirm?ticker=", "/confirm?ticker=%20%20", "/confirm"])
 def test_empty_ticker_returns_home_with_message(http, path):
     resp = http.get(path)

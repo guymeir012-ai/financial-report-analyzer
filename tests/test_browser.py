@@ -476,6 +476,24 @@ def test_a_link_on_another_site_shows_the_page_but_does_not_save_it(browser, acc
         context.close()
 
 
+def test_login_screen_puts_the_form_beside_the_lit_panel(browser, account_url):
+    context, page = account_page(browser, account_url)
+    try:
+        page.goto(account_url + "/login")
+        form, panel = page.locator(".account-box").bounding_box(), page.locator(".account-show").bounding_box()
+        assert form["x"] > panel["x"] + panel["width"]                       # right to left: the form is on the right
+        assert panel["y"] < form["y"] and panel["y"] + panel["height"] > form["y"] + form["height"]
+        heights = page.eval_on_selector_all(".stairs i", "els => els.map(e => e.getBoundingClientRect().height)")
+        assert len(heights) == 7 and heights == sorted(heights) and heights[0] < heights[-1] / 3   # the stylesheet draws the stairs
+        assert page.locator("nav.account a.btn").count() == 2 and not page.locator("nav.account a.btn").first.is_visible()
+        assert page.evaluate("document.activeElement.id") == "email"
+        page.goto(account_url + "/")
+        assert page.locator("nav.account a.btn").first.is_visible()           # the way in stays in the top bar elsewhere
+        assert page.csp_errors == []
+    finally:
+        context.close()
+
+
 def test_account_screens_fit_a_narrow_phone(browser, account_url):
     context, page = account_page(browser, account_url, 375, 812)
     try:
