@@ -4,18 +4,17 @@
 {% block content %}
 <section class="hero lit">
   <div class="hero-main">
-  <h1>לדעת מה אתם קונים.</h1>
-  <p class="lead">המספרים החשובים מהדוח האחרון של החברה, בעברית. בלי לקרוא עשרות עמודים באנגלית, ועם מקור לכל מספר.</p>
+  <h1>המניה חזקה. והחברה?</h1>
+  <p class="lead">מה חדש בדוח האחרון שלה, בעברית.</p>
 
   <form class="search" action="/confirm" method="get">
-    <label class="search-label" for="ticker">הקלידו סימול מניה אמריקאית</label>
+    <label class="search-label" for="ticker">סימול של מניה אמריקאית</label>
     <div class="search-row">
       <input id="ticker" name="ticker" type="text" dir="ltr" class="ticker-input" maxlength="10"
              autocomplete="off" autocapitalize="characters" spellcheck="false"
              placeholder="NVDA" value="{{ ticker }}" autofocus>
       <button type="submit" class="btn primary">חיפוש</button>
     </div>
-    <p class="hint">כל מניה שנסחרת ב-NYSE או ב-NASDAQ.</p>
   </form>
 
   {% if message %}

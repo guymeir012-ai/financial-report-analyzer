@@ -118,7 +118,7 @@ p { margin: 0; }
 .hero { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 300px); align-items: center; gap: 56px; padding: 56px; }
 .hero.lit { box-shadow: 0 0 0 1px rgba(245, 181, 68, 0.34), 0 36px 70px -36px rgba(245, 181, 68, 0.3); }
 .hero h1 { font-size: 60px; font-weight: 800; letter-spacing: -0.035em; line-height: 1.05; margin-bottom: 18px; text-wrap: balance; }
-.lead { color: var(--on-lit-dim); max-width: 34em; margin: 0 0 32px; }
+.lead { color: var(--on-lit-dim); font-size: 19px; max-width: 34em; margin: 0 0 36px; }
 .search { max-width: 560px; text-align: start; }
 .search-label { display: block; color: var(--on-lit); font-size: 14px; font-weight: 500; margin-bottom: 8px; }
 .search-row {
