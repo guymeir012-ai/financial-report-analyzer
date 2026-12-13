@@ -127,7 +127,7 @@ def test_pe_loss_is_not_computable_without_a_number():
     ])
     pe = v.pe_from(price(50.0), v.eps_ttm(FilingFacts(facts, filing)))
     assert pe["status"] == "not_computable" and pe["value"] is None
-    assert pe["status_he"] == "לא ניתן לחישוב: הפסד ב-12 החודשים האחרונים"
+    assert pe["status_he"] == "אי אפשר לחשב: הפסד ב-12 החודשים האחרונים"
 
 
 def test_pe_without_price_is_unavailable(nvda_facts, nvda_filings):

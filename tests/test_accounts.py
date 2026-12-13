@@ -1160,3 +1160,40 @@ def test_error_pages_work_signed_in(site):
     resp = http.get("/nope")
     assert resp.status_code == 404 and EMAIL in text_of(resp)
     assert_page_rules(resp)
+
+
+def reading_block(html: str) -> str:
+    return re.search(r'<section class="panel reading".*?</section>', html, re.S).group(0)
+
+
+def test_a_snapshot_saved_before_the_drawings_still_opens(site):
+    """Analyses saved before the designed page carry no drawing sizes: the numbers and the ladder still show."""
+    http, stub = site
+    sign_up(http)
+    http.get("/summary/NVDA")
+    for c in stub.rows[0]["snapshot"]["n"]["comparisons"]:
+        c.pop("art", None)
+    resp = http.get(f"/saved/{stub.rows[0]['id']}")
+    html = text_of(resp)
+    assert resp.status_code == 200 and "96,221" in html and '<ol class="ladder"' in html
+    assert html.count('<td class="art" aria-hidden="true">') == html.count("<tr data-line=")
+    assert "lvl-" not in html and '<svg class="ring"' not in html and "style=" not in html
+
+
+@pytest.mark.parametrize("art", [
+    None, "x", 7, [], {}, {"revenue": None, "efficiency": None}, {"revenue": {"prior": None, "current": None}},
+    {"revenue": "x", "efficiency": 3}, {"revenue": {"prior": '5" onmouseover="x', "current": 101}, "efficiency": {"prior": -4, "current": "9 9"}},
+    {"revenue": {"prior": True, "current": 2.5, "prior_loss": "yes"}, "efficiency": {"prior": True, "current": 1e9}},
+])
+def test_a_snapshot_with_odd_drawing_sizes_still_opens(site, art):
+    http, stub = site
+    sign_up(http)
+    http.get("/summary/NVDA")
+    for c in stub.rows[0]["snapshot"]["n"]["comparisons"]:
+        c["art"] = art
+    resp = http.get(f"/saved/{stub.rows[0]['id']}")
+    html = text_of(resp)
+    assert resp.status_code == 200 and "96,221" in html
+    assert "onmouseover" not in html and "lvl-101" not in html and "loss" not in reading_block(html)
+    assert all(0 <= int(n) <= 100 for n in re.findall(r"lvl-(\d+)", html))
+    assert not re.search(r'stroke-dasharray="(?!\d+(\.\d+)? 100")', html)

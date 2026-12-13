@@ -185,8 +185,8 @@ def test_summary_values_changes_and_headers(http):
 
 def test_summary_previous_column_status_not_a_guess(http):
     qoq = row(text_of(http.get("/summary/NVDA")), "revenue_growth_qoq")
-    assert "17.9%" in qoq and "לא ניתן לחישוב" in qoq
-    assert 'change none' in qoq and "—" in qoq
+    assert "17.9%" in qoq and "אי אפשר לחשב" in qoq
+    assert 'change none' in qoq and "אין נתון" in qoq
 
 
 def test_summary_source_panel(http):
@@ -222,7 +222,7 @@ def test_summary_missing_value_shows_not_reported(nvda_submissions, nvda_facts):
     html = text_of(resp)
     gross = row(html, "gross_margin")
     assert resp.status_code == 200 and gross.count("לא דווח") >= 2
-    assert "change none" in gross and "—" in gross
+    assert "change none" in gross and "אין נתון" in gross
     assert "חסר בדוח" in gross and "רווח גולמי" in gross
     assert re.search(r"\d+\.\d%", gross) is None
     assert_clean(resp)
@@ -1415,3 +1415,57 @@ def test_headline_speaks_for_the_whole_product_and_copy_has_no_long_dashes():
         text = (templates / name).read_text(encoding="utf-8")
         assert "ניתוח דוחות כספיים לחברות אמריקאיות" not in text and "מהווה" not in text, name
         assert "\u2014" not in text and "\u2013" not in text, name
+
+
+# ---- the analysis page as a designed page: the stage ladder and the drawings beside the numbers ----
+
+def test_stage_panel_draws_the_seven_rungs_and_marks_now_and_last_year(http):
+    html = text_of(http.get("/summary/NVDA"))
+    block = comparison(html, "quarter")
+    ladder = re.search(r'<ol class="ladder" aria-hidden="true">.*?</ol>', block, re.S).group(0)
+    assert ladder.count('<li class="rung rung-') == 7
+    assert re.findall(r'<li class="rung rung-(\d)', ladder) == ["7", "6", "5", "4", "3", "2", "1"]
+    assert 'class="rung rung-7 now"' in ladder and "<em>עכשיו</em>" in ladder
+    assert 'class="rung rung-6 was"' in ladder and "<em>אשתקד</em>" in ladder
+    assert ladder.count("<em>") == 2
+    assert '<span class="stage-n" aria-hidden="true"><bdi dir="ltr" class="num">7</bdi></span>' in block
+    assert html.count('<ol class="ladder"') == html.count('<div class="comparison')
+
+
+def test_every_line_of_the_reading_has_a_drawing_sized_by_a_class(http):
+    html = text_of(http.get("/summary/NVDA"))
+    block = comparison(html, "quarter")
+    for key in ("revenue", "operating_income", "net_income"):
+        art = re.search(r'<td class="art" aria-hidden="true">(.*?)</td>', line(block, key), re.S).group(1)
+        levels = [int(n) for n in re.findall(r"lvl-(\d+)", art)]
+        assert len(levels) == 2 and max(levels) == 100 and all(0 <= n <= 100 for n in levels)
+        assert levels[1] == 100 and "loss" not in art          # every one of the three grew, so today is the tall bar
+    ring = re.search(r'<td class="art" aria-hidden="true">(.*?)</td>', line(block, "efficiency"), re.S).group(1)
+    assert '<svg class="ring"' in ring
+    assert 'class="ring-now"' in ring and 'stroke-dasharray="33.8 100"' in ring
+    assert 'class="ring-was"' in ring and 'stroke-dasharray="39.2 100"' in ring
+    assert "style=" not in reading(html) and "<script" not in reading(html)
+
+
+def test_stylesheet_carries_every_drawing_level(http):
+    css = http.get("/static/css/app.css").get_data(as_text=True)
+    for n in range(101):
+        assert f".lvl-{n} {{ --lvl: {n}%; }}" in css
+    assert ".lvl-101" not in css
+
+
+def test_a_loss_is_drawn_as_a_loss(nvda_submissions, nvda_facts):
+    facts = copy.deepcopy(nvda_facts)
+    for fact in facts["facts"]["us-gaap"]["NetIncomeLoss"]["units"]["USD"]:
+        if fact["end"] == "2026-07-26":
+            fact["val"] = -abs(fact["val"])
+    html = text_of(page(make_client(nvda_submissions, facts), "/summary/NVDA"))
+    art = re.search(r'<td class="art" aria-hidden="true">(.*?)</td>', line(comparison(html, "quarter"), "net_income"), re.S).group(1)
+    assert re.search(r'<i class="on lvl-\d+ loss">', art)
+
+
+def test_page_has_no_long_dash_anywhere(http, nvda_submissions, nvda_facts):
+    facts = copy.deepcopy(nvda_facts)
+    facts["facts"]["us-gaap"].pop("GrossProfit", None)
+    for html in (text_of(http.get("/summary/NVDA")), text_of(page(make_client(nvda_submissions, facts), "/summary/NVDA"))):
+        assert "\u2014" not in html and "\u2013" not in html

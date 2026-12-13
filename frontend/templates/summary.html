@@ -30,7 +30,7 @@
       <div class="comp-meta">
         רבעון שהסתיים ב-<bdi dir="ltr" class="num">{{ c.period.end }}</bdi>
         · הודעת תוצאות <bdi dir="ltr" class="num">{{ c.form }}</bdi>
-        · הוגשה <bdi dir="ltr" class="num">{{ c.filed or "—" }}</bdi>
+        · הוגשה <bdi dir="ltr" class="num">{{ c.filed or "אין נתון" }}</bdi>
         <br>מספר accession: <bdi dir="ltr" class="num">{{ c.accession }}</bdi>
         {% if c.url %}· <a href="{{ c.url }}" target="_blank" rel="noopener noreferrer">הודעת התוצאות ב-SEC ↗</a>{% endif %}
       </div>
@@ -49,7 +49,7 @@
         תקופה:
         {% if c.period.start %}<bdi dir="ltr" class="num">{{ c.period.start }}</bdi> עד <bdi dir="ltr" class="num">{{ c.period.end }}</bdi>{% else %}נכון ל-<bdi dir="ltr" class="num">{{ c.period.end }}</bdi>{% endif %}
         · דוח <bdi dir="ltr" class="num">{{ c.form }}</bdi>
-        · הוגש <bdi dir="ltr" class="num">{{ c.filed or "—" }}</bdi>
+        · הוגש <bdi dir="ltr" class="num">{{ c.filed or "אין נתון" }}</bdi>
         <br>מספר accession: <bdi dir="ltr" class="num">{{ c.accession }}</bdi>
         {% if c.url %}· <a href="{{ c.url }}" target="_blank" rel="noopener noreferrer">הדוח ב-SEC ↗</a>{% endif %}
       </div>
@@ -84,7 +84,7 @@
 
 {% macro col_head(label, h) %}
 <th scope="col" class="col-val">{{ label }}
-  {% if h %}<span class="col-sub"><bdi dir="ltr" class="num">{{ h.form }}</bdi> · <bdi dir="ltr" class="num">{{ h.report_date or "—" }}</bdi></span>{% endif %}
+  {% if h %}<span class="col-sub"><bdi dir="ltr" class="num">{{ h.form }}</bdi> · <bdi dir="ltr" class="num">{{ h.report_date or "אין נתון" }}</bdi></span>{% endif %}
 </th>
 {% endmacro %}
 
@@ -106,6 +106,36 @@
 {% endfor %}
 {% endmacro %}
 
+{% macro ladder(stage) %}
+<ol class="ladder" aria-hidden="true">
+  {% for num, name in [(7, "רווח נקי שגדל"), (6, "מעבר לרווח נקי"), (5, "מעבר לרווח תפעולי"), (4, "צמיחה והתייעלות"), (3, "הכנסות ראשונות"), (2, "צפי להכנסות ראשונות"), (1, "לפני הכנסות")] %}
+  <li class="rung rung-{{ num }}{% if num == stage.to %} now{% elif num == stage.from %} was{% endif %}"><span class="rung-n num">{{ num }}</span><span class="rung-bar"><span class="rung-name">{{ name }}</span>{% if num == stage.to %}<em>עכשיו</em>{% elif num == stage.from %}<em>אשתקד</em>{% endif %}</span></li>
+  {% endfor %}
+</ol>
+{% endmacro %}
+
+{% macro line_art(key, art) %}
+{# sizes only, never numbers; a saved analysis may carry none, or carry something else in their place #}
+{% set d = art[key] if art is mapping and art[key] is mapping else none %}
+{% if d and key == 'efficiency' %}
+{% set was = d.prior if d.prior is number and d.prior is not boolean and 0 <= d.prior <= 100 else none %}
+{% set now = d.current if d.current is number and d.current is not boolean and 0 <= d.current <= 100 else none %}
+{% if was is not none or now is not none %}
+<svg class="ring" viewBox="0 0 36 36" focusable="false">
+  <circle class="ring-bg" cx="18" cy="18" r="15.9155"></circle>
+  {% if was is not none %}<circle class="ring-was" cx="18" cy="18" r="11.5" pathLength="100" stroke-dasharray="{{ was }} 100" transform="rotate(-90 18 18)"></circle>{% endif %}
+  {% if now is not none %}<circle class="ring-now" cx="18" cy="18" r="15.9155" pathLength="100" stroke-dasharray="{{ now }} 100" transform="rotate(-90 18 18)"></circle>{% endif %}
+</svg>
+{% endif %}
+{% elif d %}
+{% set was = d.prior if d.prior is integer and 0 <= d.prior <= 100 else none %}
+{% set now = d.current if d.current is integer and 0 <= d.current <= 100 else none %}
+{% if was is not none or now is not none %}
+<span class="vbars"><i class="{% if was is not none %}lvl-{{ was }}{% endif %}{% if d.prior_loss is true %} loss{% endif %}"></i><i class="on{% if now is not none %} lvl-{{ now }}{% endif %}{% if d.current_loss is true %} loss{% endif %}"></i></span>
+{% endif %}
+{% endif %}
+{% endmacro %}
+
 {% block content %}
 {% if saved %}
 <div class="alert alert-notice saved-banner" id="saved">
@@ -120,14 +150,14 @@
 {% endif %}
 <section class="panel summary-head">
   <div class="summary-title">
-    <h1 class="company"><bdi dir="ltr">{{ s.company }}</bdi></h1>
     <span class="tag tag-primary"><bdi dir="ltr">{{ s.ticker }}</bdi></span>
+    <h1 class="company"><bdi dir="ltr">{{ s.company }}</bdi></h1>
+    <p class="report-line">{{ {"10-Q": "דוח רבעוני", "10-K": "דוח שנתי"}.get(s.latest.form, "דוח") }}
+      (<bdi dir="ltr" class="num">{{ s.latest.form }}</bdi>){% if s.latest.report_date %} לתקופה שהסתיימה ב-<bdi dir="ltr" class="num">{{ s.latest.report_date }}</bdi>{% endif %}{% if s.latest.filing_date %}, הוגש ב-<bdi dir="ltr" class="num">{{ s.latest.filing_date }}</bdi>{% endif %}.
+      {% if s.latest.url %}<a href="{{ s.latest.url }}" target="_blank" rel="noopener noreferrer">הדוח באתר SEC ↗</a>{% endif %}
+    </p>
   </div>
   <dl class="facts facts-inline">
-    <div class="fact"><dt>סוג הדוח</dt><dd><bdi dir="ltr" class="num">{{ s.latest.form }}</bdi></dd></div>
-    <div class="fact"><dt>סוף התקופה</dt><dd><bdi dir="ltr" class="num">{{ s.latest.report_date or "—" }}</bdi></dd></div>
-    <div class="fact"><dt>תאריך הגשה</dt><dd><bdi dir="ltr" class="num">{{ s.latest.filing_date or "—" }}</bdi></dd></div>
-    <div class="fact"><dt>CIK</dt><dd><bdi dir="ltr" class="num">{{ "%010d"|format(s.cik) }}</bdi></dd></div>
     <div class="fact fact-price"><dt>מחיר המניה</dt>
       <dd>{% if v.price %}<bdi dir="ltr" class="num">${{ v.price.text }}</bdi>
         <span class="fact-sub"><bdi dir="ltr" class="num">{{ v.price.as_of }}</bdi>{% if v.price.as_of_label %} {{ v.price.as_of_label }}{% endif %} · {{ v.price.provider }}</span>
@@ -135,9 +165,6 @@
     </div>
     <div class="fact fact-pe"><dt>מכפיל רווח (P/E TTM)</dt><dd>{{ value_cell(v.pe) }}{% if a %}<span class="fact-sub">לפי הדוח האחרון שהוגש</span>{% endif %}</dd></div>
   </dl>
-  {% if s.latest.url %}
-  <a class="btn btn-small" href="{{ s.latest.url }}" target="_blank" rel="noopener noreferrer">הדוח באתר SEC ↗</a>
-  {% endif %}
 </section>
 
 {% if a %}
@@ -167,7 +194,7 @@
 <section class="panel reading" id="reading" data-status="{{ n.status }}">
   <div class="panel-head">
     <h2>צמיחה, התייעלות ורווח</h2>
-    <p class="legend">מול התקופה המקבילה אשתקד. לחיצה על מספר מציגה את המקור שלו.</p>
+    <p class="legend">מול התקופה המקבילה אשתקד. לחיצה על מספר פותחת את המקור שלו.</p>
   </div>
   {% if n.status != 'ok' %}
   <p class="status reading-empty">{{ n.status_he }}</p>
@@ -189,18 +216,24 @@
     {% endif %}
     <div class="stage" data-from="{{ c.stage.from if c.stage.from is not none else '' }}" data-to="{{ c.stage.to if c.stage.to is not none else '' }}">
       <p class="stage-label">מודל שבעת השלבים של חברת צמיחה</p>
-      {% if not c.stage.known %}
-      <p class="stage-move status">אין נתונים למיקום במודל</p>
-      {% elif c.stage.moved %}
-      <p class="stage-move">משלב <bdi dir="ltr" class="num">{{ c.stage.from }}</bdi> לשלב <bdi dir="ltr" class="num">{{ c.stage.to }}</bdi></p>
-      {% elif c.stage.from is none %}
-      <p class="stage-move">שלב <bdi dir="ltr" class="num">{{ c.stage.to }}</bdi></p>
-      {% else %}
-      <p class="stage-move">נשארה בשלב <bdi dir="ltr" class="num">{{ c.stage.to }}</bdi></p>
-      {% endif %}
-      {% if c.stage.verdict_he %}<p class="stage-verdict">{{ c.stage.verdict_he }}</p>{% endif %}
-      {% if c.stage.to_he %}<p class="stage-desc">שלב <bdi dir="ltr" class="num">{{ c.stage.to }}</bdi>: {{ c.stage.to_he }}</p>{% endif %}
-      {% for note in c.stage.notes_he %}<p class="row-note">{{ note }}</p>{% endfor %}
+      <div class="stage-top">
+        {% if c.stage.known %}<span class="stage-n" aria-hidden="true"><bdi dir="ltr" class="num">{{ c.stage.to }}</bdi></span>{% endif %}
+        <div class="stage-say">
+          {% if not c.stage.known %}
+          <p class="stage-move status">אין נתונים למיקום במודל</p>
+          {% elif c.stage.moved %}
+          <p class="stage-move">משלב <bdi dir="ltr" class="num">{{ c.stage.from }}</bdi> לשלב <bdi dir="ltr" class="num">{{ c.stage.to }}</bdi></p>
+          {% elif c.stage.from is none %}
+          <p class="stage-move">שלב <bdi dir="ltr" class="num">{{ c.stage.to }}</bdi></p>
+          {% else %}
+          <p class="stage-move">נשארה בשלב <bdi dir="ltr" class="num">{{ c.stage.to }}</bdi></p>
+          {% endif %}
+          {% if c.stage.verdict_he %}<p class="stage-verdict">{{ c.stage.verdict_he }}</p>{% endif %}
+          {% if c.stage.to_he %}<p class="stage-desc">שלב <bdi dir="ltr" class="num">{{ c.stage.to }}</bdi>: {{ c.stage.to_he }}</p>{% endif %}
+          {% for note in c.stage.notes_he %}<p class="row-note">{{ note }}</p>{% endfor %}
+        </div>
+      </div>
+      {{ ladder(c.stage) }}
     </div>
     <table class="ratio-table reading-table">
       <thead>
@@ -225,6 +258,7 @@
             <span class="muted">{{ r.change.text }}</span>
             {% endif %}
           </td>
+          <td class="art" aria-hidden="true">{{ line_art(r.key, c.art) }}</td>
         </tr>
         {% endfor %}
       </tbody>
@@ -251,48 +285,6 @@
   {% endif %}
 </section>
 
-<section class="panel ratios">
-  <div class="panel-head">
-    <h2>יחסים פיננסיים</h2>
-    <p class="legend">לחיצה על מספר מציגה את המקור שלו.
-      <span class="good">▲ ירוק: שינוי לטובה</span> ·
-      <span class="bad">▼ אדום: שינוי לרעה</span></p>
-  </div>
-  <table class="ratio-table">
-    <thead>
-      <tr>
-        <th scope="col" class="col-name">יחס</th>
-        {{ col_head("תקופה נוכחית", s.latest) }}
-        {% if s.previous %}{{ col_head("תקופה קודמת", s.previous) }}{% else %}<th scope="col" class="col-val">תקופה קודמת</th>{% endif %}
-        <th scope="col" class="col-change">שינוי</th>
-      </tr>
-    </thead>
-    <tbody>
-      {% for r in s.rows %}
-      <tr data-key="{{ r.key }}">
-        <th scope="row" class="name">
-          <span class="name-he">{{ r.name }}</span>
-          {% if r.period_he %}<span class="badge">{{ r.period_he }}</span>{% endif %}
-          {% if r.name_en %}<bdi dir="ltr" class="name-en">{{ r.name_en }}</bdi>{% endif %}
-          {% if r.note_he %}<span class="row-note">{{ r.note_he }}</span>{% endif %}
-        </th>
-        <td class="cell" data-label="תקופה נוכחית">{{ value_cell(r.current) }}</td>
-        <td class="cell" data-label="תקופה קודמת">{{ value_cell(r.previous) }}</td>
-        <td class="cell change {{ r.change.tone or 'none' }}" data-label="שינוי">
-          {% if r.change.tone %}
-          <bdi dir="ltr" class="num"><span class="arrow" aria-hidden="true">{{ r.change.arrow }}</span> {{ r.change.text }}</bdi>
-          <span class="sr-only">{{ r.change.tone_he }}</span>
-          {% else %}
-          <span class="muted">{{ r.change.text }}</span>
-          {% endif %}
-        </td>
-      </tr>
-      {% endfor %}
-    </tbody>
-  </table>
-  <p class="table-foot">הסימן (+/-) מראה את כיוון המספר והצבע מראה אם השינוי לטובה. בחוב להון ירידה נחשבת לשינוי לטובה. כל החישובים בקוד, מתוך נתוני <bdi dir="ltr">XBRL</bdi> של SEC.</p>
-</section>
-
 <section class="panel valuation" id="valuation" data-status="{{ v.status }}">
   <div class="panel-head">
     <h2>תמחור</h2>
@@ -316,7 +308,12 @@
       {% if v.sic %}<div class="fact kpi"><dt>ענף לפי SEC (SIC)</dt><dd><bdi dir="ltr" class="num">{{ v.sic }}</bdi></dd></div>{% endif %}
     </dl>
 
-    <div class="val-block">
+    <div class="val-block explanation">
+      <h3>מה המספרים אומרים</h3>
+      {% for line in v.explanation %}<p>{{ line }}</p>{% endfor %}
+    </div>
+
+    <div class="val-block" data-block="bars">
       <h3>המכפיל מול ההיסטוריה והמתחרות</h3>
       {% if v.bars %}
       <ul class="bars">
@@ -377,8 +374,8 @@
         <li class="peer{% if r.leader %} peer-leader{% endif %}" data-peer="{{ r.ticker }}">
           <span class="peer-ticker"><bdi dir="ltr" class="tag">{{ r.ticker }}</bdi>{% if r.leader %}<span class="badge">מובילה</span>{% endif %}</span>
           <span class="peer-pe">{% if r.status == 'ok' %}<bdi dir="ltr" class="num">{{ r.pe }}</bdi>{% else %}<span class="status">{{ r.status_he }}</span>{% endif %}</span>
-          <span class="peer-gap">פער <bdi dir="ltr" class="num">{{ r.gap }}</bdi></span>
-          <span class="peer-meta">שווי שוק <bdi dir="ltr" class="num">{{ r.market_cap }}</bdi> מיליארד דולר · Finnhub <bdi dir="ltr" class="num">{{ r.as_of }}</bdi>{% if r.as_of_label %} {{ r.as_of_label }}{% endif %}</span>
+          {% if r.gap not in ("—", "אין נתון") %}<span class="peer-gap">פער <bdi dir="ltr" class="num">{{ r.gap }}</bdi></span>{% endif %}
+          <span class="peer-meta">{% if r.market_cap not in ("—", "אין נתון") %}שווי שוק <bdi dir="ltr" class="num">{{ r.market_cap }}</bdi> מיליארד דולר · {% endif %}Finnhub <bdi dir="ltr" class="num">{{ r.as_of }}</bdi>{% if r.as_of_label %} {{ r.as_of_label }}{% endif %}</span>
         </li>
         {% endfor %}
       </ul>
@@ -386,13 +383,50 @@
       {% else %}<p class="status">{{ v.peers.status_he or "לא זמין כרגע" }}</p>{% endif %}
     </div>
 
-    <div class="val-block explanation">
-      <h3>מה המספרים אומרים</h3>
-      {% for line in v.explanation %}<p>{{ line }}</p>{% endfor %}
-    </div>
-
     <div class="alert alert-notice val-warning" role="note"><p><strong>זולה לא אומר ראויה להשקעה.</strong> המכפיל מתאר מה השוק משלם על כל דולר רווח, לא את איכות החברה ולא את הסיכון שלה.</p></div>
   </div>
+</section>
+
+<section class="panel ratios">
+  <div class="panel-head">
+    <h2>יחסים פיננסיים</h2>
+    <p class="legend">לחיצה על מספר מציגה את המקור שלו.
+      <span class="good">▲ ירוק: שינוי לטובה</span> ·
+      <span class="bad">▼ אדום: שינוי לרעה</span></p>
+  </div>
+  <table class="ratio-table">
+    <thead>
+      <tr>
+        <th scope="col" class="col-name">יחס</th>
+        {{ col_head("תקופה נוכחית", s.latest) }}
+        {% if s.previous %}{{ col_head("תקופה קודמת", s.previous) }}{% else %}<th scope="col" class="col-val">תקופה קודמת</th>{% endif %}
+        <th scope="col" class="col-change">שינוי</th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for r in s.rows %}
+      <tr data-key="{{ r.key }}">
+        <th scope="row" class="name">
+          <span class="name-he">{{ r.name }}</span>
+          {% if r.period_he %}<span class="badge">{{ r.period_he }}</span>{% endif %}
+          {% if r.name_en %}<bdi dir="ltr" class="name-en">{{ r.name_en }}</bdi>{% endif %}
+          {% if r.note_he %}<span class="row-note">{{ r.note_he }}</span>{% endif %}
+        </th>
+        <td class="cell" data-label="תקופה נוכחית">{{ value_cell(r.current) }}</td>
+        <td class="cell" data-label="תקופה קודמת">{{ value_cell(r.previous) }}</td>
+        <td class="cell change {{ r.change.tone or 'none' }}" data-label="שינוי">
+          {% if r.change.tone %}
+          <bdi dir="ltr" class="num"><span class="arrow" aria-hidden="true">{{ r.change.arrow }}</span> {{ r.change.text }}</bdi>
+          <span class="sr-only">{{ r.change.tone_he }}</span>
+          {% else %}
+          <span class="muted">{{ r.change.text }}</span>
+          {% endif %}
+        </td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  <p class="table-foot">הסימן (+/-) מראה את כיוון המספר והצבע מראה אם השינוי לטובה. בחוב להון ירידה נחשבת לשינוי לטובה. כל החישובים בקוד, מתוך נתוני <bdi dir="ltr">XBRL</bdi> של SEC.</p>
 </section>
 
 <section class="panel news" id="news" data-status="{{ w.status }}">

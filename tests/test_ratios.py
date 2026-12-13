@@ -157,7 +157,7 @@ def test_zero_revenue_not_computable():
     r = by_key(compute_ratios(facts, filing))
     for key in ("gross_margin", "net_margin", "revenue_growth_yoy"):
         assert r[key]["status"] == "not_computable", key
-        assert r[key]["status_he"].startswith("לא ניתן לחישוב: ")
+        assert r[key]["status_he"].startswith("אי אפשר לחשב: ")
         assert r[key]["value"] is None
 
 
@@ -236,7 +236,7 @@ def test_qoq_not_computable_when_previous_is_10k(nvda_facts, latest):
     tenk = make_filing(form="10-K", accession=PREVIOUS_ACCN, report_date="2026-04-26")
     qoq = by_key(compute_ratios(nvda_facts, latest, tenk))["revenue_growth_qoq"]
     assert qoq["status"] == "not_computable"
-    assert qoq["status_he"].startswith("לא ניתן לחישוב: ")
+    assert qoq["status_he"].startswith("אי אפשר לחשב: ")
     assert qoq["value"] is None
 
 

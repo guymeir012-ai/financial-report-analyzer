@@ -25,7 +25,7 @@ HISTORY_CHART = {"width": 640, "height": 170, "top": 14, "bottom": 30, "side": 2
 
 SEC_PREFIX = "https://www.sec.gov/"
 NO_PREVIOUS_HE = "אין דוח קודם"
-NO_CHANGE = "—"
+NO_CHANGE = "אין נתון"
 
 _ARROWS = {"up": "▲", "down": "▼", "flat": ""}
 _TONE_HE = {"good": "לטובה", "bad": "לרעה", "neutral": "ללא שינוי"}
@@ -526,6 +526,38 @@ def _niv_change(delta: float | None, unit: str, good_when_positive: bool = True)
             "arrow": _ARROWS[direction], "tone_he": _TONE_HE[tone]}
 
 
+def _level(value: Any, top: float) -> int | None:
+    """A drawing level from 0 to 100: the size of `value` beside the largest one drawn with it."""
+    if not _finite(value) or not _finite(top) or top <= 0:
+        return None
+    return max(0, min(100, round(abs(value) / top * 100)))
+
+
+def _pair_art(prior: Any, current: Any) -> dict[str, Any] | None:
+    """Two bars, last year beside now, on one scale. A loss is drawn by its size and marked as a loss."""
+    top = max((abs(v) for v in (prior, current) if _finite(v)), default=0.0)
+    if not top:
+        return None
+    return {"prior": _level(prior, top), "current": _level(current, top),
+            "prior_loss": bool(_finite(prior) and prior < 0), "current_loss": bool(_finite(current) and current < 0)}
+
+
+def _ring_art(prior: Any, current: Any) -> dict[str, Any] | None:
+    """Costs out of every 100 dollars of revenue, capped at the full ring."""
+    def share(value: Any) -> float | None:
+        return max(0.0, min(100.0, round(value * 100, 1))) if _finite(value) else None
+    ring = {"prior": share(prior), "current": share(current)}
+    return ring if ring["prior"] is not None or ring["current"] is not None else None
+
+
+def _niv_art(c: dict[str, Any]) -> dict[str, Any]:
+    """Sizes for the drawings beside the numbers. The numbers themselves are never taken from here."""
+    values = c["values"]
+    return {"revenue": _pair_art(*values["revenue"]), "operating_income": _pair_art(*values["operating_income"]),
+            "net_income": _pair_art(*values["net_income"]),
+            "efficiency": _ring_art(c["efficiency_prior"], c["efficiency_current"])}
+
+
 def _niv_stage(stage: dict[str, Any]) -> dict[str, Any]:
     start, end = stage.get("from_stage"), stage.get("to_stage")
     return {
@@ -587,6 +619,7 @@ def _niv_comparison(basis: str, c: dict[str, Any]) -> dict[str, Any]:
         "prior_end": format_date(prior_end), "current_end": format_date(current_end),
         "stage": _niv_stage(c["stage"]), "rows": rows,
         "net_text_he": (c.get("net_profit") or {}).get("text_he"),
+        "art": _niv_art(c),
     }
 
 
