@@ -2,7 +2,8 @@
 {% block title %}מנתח דוחות כספיים{% endblock %}
 {% block page_class %}page-home{% endblock %}
 {% block content %}
-<section class="hero panel">
+<section class="hero lit">
+  <div class="hero-main">
   <p class="eyebrow"><bdi dir="ltr">10-Q / 10-K</bdi> · נתוני <bdi dir="ltr">XBRL</bdi> של SEC</p>
   <h1>ניתוח דוחות כספיים לחברות אמריקאיות</h1>
   <p class="lead">מקלידים סימול, מאשרים את החברה, ומקבלים יחסים פיננסיים בעברית, מה השתנה מהתקופה הקודמת ומקור לכל מספר.</p>
@@ -38,6 +39,8 @@
     <a class="chip" href="{{ url_for('confirm', ticker=t) }}"><bdi dir="ltr" class="tag">{{ t }}</bdi></a>
     {% endfor %}
   </div>
+  </div>
+  <div class="hero-art stairs" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i class="on"></i></div>
 </section>
 
 {% if recent %}
@@ -55,6 +58,7 @@
         <bdi dir="ltr" class="tag">{{ r.ticker }}</bdi>
         <bdi dir="ltr" class="recent-company">{{ r.company }}</bdi>
       </a>
+      <span class="recent-stage"{% if r.stage %} data-stage="{{ r.stage }}"{% endif %}>{% if r.stage %}<span class="stairs-s at-{{ r.stage }}" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i></span><span>שלב <bdi dir="ltr" class="num recent-stage-n">{{ r.stage }}</bdi></span>{% endif %}</span>
       <span class="recent-meta"><bdi dir="ltr" class="num">{{ r.form }}</bdi>{% if r.report_date %} · סוף התקופה <bdi dir="ltr" class="num">{{ r.report_date }}</bdi>{% endif %}</span>
       <span class="recent-meta">נשמר ב-<bdi dir="ltr" class="num">{{ r.saved_at }}</bdi></span>
     </li>

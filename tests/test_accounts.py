@@ -762,6 +762,44 @@ def test_home_lists_the_users_analyses_with_links_back(site):
     assert '<bdi dir="ltr" class="num">10-Q</bdi>' in block and ">26.07.2026</bdi>" in block
     assert re.search(r'נשמר ב-<bdi dir="ltr" class="num">\d\d\.\d\d\.\d{4} \d\d:\d\d</bdi>', block)
     assert ("list_analyses", acc.RECENT_LIMIT) in stub.calls
+    # the stage of the first comparison on the saved page (NVDA went from 6 to 7), drawn as small stairs
+    assert row["snapshot"]["n"]["comparisons"][0]["stage"]["to"] == 7
+    assert '<span class="recent-stage" data-stage="7"><span class="stairs-s at-7" aria-hidden="true">' in block
+    assert 'שלב <bdi dir="ltr" class="num recent-stage-n">7</bdi>' in block and block.count("<i></i>") == 7
+    assert "style=" not in block
+
+
+@pytest.mark.parametrize("stage", [None, True, 0, 8, -1, 7.0, "7", "at-7", [7], {"to": 7}, '"><script>alert(1)</script>'])
+def test_home_shows_no_stage_when_the_stored_one_is_not_a_stage_of_the_model(site, stage):
+    """The snapshot is written by its user, so the number picked out of it is checked like anything else in a row."""
+    http, stub = site
+    sign_up(http)
+    http.get("/summary/NVDA")
+    stub.rows[0]["snapshot"]["n"]["comparisons"][0]["stage"]["to"] = stage
+    html = text_of(http.get("/"))
+    block = re.search(r'<section class="panel recent".*?</section>', html, re.S).group(0)
+    assert block.count('<li class="recent-item">') == 1 and '<span class="recent-stage"></span>' in block
+    assert "stairs-s" not in block and "data-stage" not in block and "<script>" not in block
+
+
+@pytest.mark.parametrize("stage", [1, 4, 7])
+def test_home_draws_each_stage_with_its_own_class(site, stage):
+    http, stub = site
+    sign_up(http)
+    http.get("/summary/NVDA")
+    stub.rows[0]["snapshot"]["n"]["comparisons"][0]["stage"]["to"] = stage
+    block = re.search(r'<section class="panel recent".*?</section>', text_of(http.get("/")), re.S).group(0)
+    assert f'data-stage="{stage}"><span class="stairs-s at-{stage}"' in block
+
+
+def test_home_shows_no_stage_for_a_snapshot_without_a_reading(site):
+    http, stub = site
+    sign_up(http)
+    http.get("/summary/NVDA")
+    for broken in ({}, {"n": None}, {"n": {"comparisons": []}}, {"n": {"comparisons": "x"}}, {"n": {"comparisons": [{}]}}):
+        stub.rows[0]["snapshot"] = broken
+        html = text_of(http.get("/"))
+        assert html.count('<li class="recent-item">') == 1 and "stairs-s" not in html
 
 
 def test_home_shows_only_the_latest_ten(site):

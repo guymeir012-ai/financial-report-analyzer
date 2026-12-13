@@ -23,7 +23,8 @@ pytestmark = pytest.mark.live
 
 TABLE = "/rest/v1/analyses"
 SNAPSHOT = {"s": {"ticker": "TEST", "company": "Live Test Inc", "latest": {"form": "10-Q", "url": None}, "rows": []},
-            "v": {}, "n": {}, "w": {}, "a": None}
+            "v": {}, "n": {"comparisons": [{"basis": "quarter", "stage": {"from": 4, "to": 5}}, {"stage": {"to": 2}}]},
+            "w": {}, "a": None}
 
 
 def accession(n: int) -> str:
@@ -100,6 +101,7 @@ def test_save_list_and_read_back(client, a):
     client.save_analysis(a.access_token, row(1))
     listed = [r for r in client.list_analyses(a.access_token, 50) if r["ticker"] == "TEST"]
     assert len(listed) == 1 and "snapshot" not in listed[0] and "user_id" not in listed[0]
+    assert listed[0]["stage"] == 5 and type(listed[0]["stage"]) is int          # picked by the database, as a number
     got = client.get_analysis(a.access_token, listed[0]["id"])
     assert got["snapshot"] == SNAPSHOT and got["snapshot_version"] == 1 and got["accession"] == accession(1)
     assert (got["report_date"], got["filing_date"]) == ("2026-06-30", "2026-08-01")
@@ -310,3 +312,13 @@ def test_nobody_can_call_the_projects_helper_function(client, a):
     for token in (None, a.access_token):
         resp = client._send("POST", "/rest/v1/rpc/rls_auto_enable", token=token, json={})
         assert resp.status_code in (401, 403, 404), resp.status_code
+
+
+def test_the_list_gives_no_stage_when_the_snapshot_has_none(client, a):
+    """A missing step on the path is a null in that line, never an error for the whole list. Kept last: it adds rows."""
+    readings = ({}, {"comparisons": []}, {"comparisons": [{"stage": {"to": None}}]}, {"comparisons": "x"}, {"comparisons": [7]})
+    for n, reading in enumerate(readings, start=40):
+        client.save_analysis(a.access_token, row(n, company="No Stage Inc", snapshot={**SNAPSHOT, "n": reading}))
+    listed = [r for r in client.list_analyses(a.access_token, 100) if r["company"] == "No Stage Inc"]
+    assert len(listed) == len(readings) and all(r["stage"] is None for r in listed)
+    assert all("snapshot" not in r and "user_id" not in r for r in listed)

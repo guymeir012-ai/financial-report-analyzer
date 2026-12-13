@@ -385,7 +385,19 @@ class StubSupabase:
         self._maybe_fail("list_analyses")
         user_id = self._user(access_token)
         mine = sorted((r for r in self.rows if r["user_id"] == user_id), key=lambda r: r["saved_at"], reverse=True)
-        return [{k: v for k, v in r.items() if k not in ("snapshot", "user_id")} for r in mine[:limit]]
+        return [{**{k: v for k, v in r.items() if k not in ("snapshot", "user_id")}, "stage": self._stage_of(r)}
+                for r in mine[:limit]]
+
+    @staticmethod
+    def _stage_of(row):
+        """What the database returns for snapshot->n->comparisons->0->stage->to: the value, or null when the path breaks."""
+        node = row.get("snapshot")
+        for key in ("n", "comparisons", 0, "stage", "to"):
+            if isinstance(key, int):
+                node = node[key] if isinstance(node, list) and len(node) > key else None
+            else:
+                node = node.get(key) if isinstance(node, dict) else None
+        return node
 
     def get_analysis(self, access_token, analysis_id):
         self.calls.append(("get_analysis", analysis_id))

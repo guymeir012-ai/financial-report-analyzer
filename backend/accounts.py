@@ -244,10 +244,12 @@ def _recent_item(row: dict[str, Any]) -> dict[str, Any] | None:
         return None
     text = {k: (row.get(k) if isinstance(row.get(k), str) else "") for k in
             ("ticker", "company", "form", "report_date", "saved_at")}
+    stage = row.get("stage")
     return {
         "id": row["id"].lower(), "ticker": text["ticker"][:10], "company": text["company"][:MAX_COMPANY],
         "form": text["form"][:10], "report_date": format_date(text["report_date"])[:10],
         "saved_at": format_israel_time(text["saved_at"])[:16],
+        "stage": stage if type(stage) is int and 1 <= stage <= 7 else None,     # a whole number of the model, or nothing
     }
 
 
