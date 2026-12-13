@@ -4,9 +4,8 @@
 {% block content %}
 <section class="hero lit">
   <div class="hero-main">
-  <p class="eyebrow"><bdi dir="ltr">10-Q / 10-K</bdi> · נתוני <bdi dir="ltr">XBRL</bdi> של SEC</p>
-  <h1>ניתוח דוחות כספיים לחברות אמריקאיות</h1>
-  <p class="lead">מקלידים סימול, מאשרים את החברה, ומקבלים יחסים פיננסיים בעברית, מה השתנה מהתקופה הקודמת ומקור לכל מספר.</p>
+  <h1>לדעת מה אתם קונים.</h1>
+  <p class="lead">המספרים החשובים מהדוח האחרון של החברה, בעברית. בלי לקרוא עשרות עמודים באנגלית, ועם מקור לכל מספר.</p>
 
   <form class="search" action="/confirm" method="get">
     <label class="search-label" for="ticker">הקלידו סימול מניה אמריקאית</label>
@@ -14,16 +13,16 @@
       <input id="ticker" name="ticker" type="text" dir="ltr" class="ticker-input" maxlength="10"
              autocomplete="off" autocapitalize="characters" spellcheck="false"
              placeholder="NVDA" value="{{ ticker }}" autofocus>
-      <button type="submit" class="btn primary">המשך</button>
+      <button type="submit" class="btn primary">חיפוש</button>
     </div>
-    <p class="hint">למשל <bdi dir="ltr">NVDA</bdi>, <bdi dir="ltr">AAPL</bdi> או <bdi dir="ltr">BRK-B</bdi>. מניות הנסחרות ב-NYSE וב-NASDAQ.</p>
+    <p class="hint">כל מניה שנסחרת ב-NYSE או ב-NASDAQ.</p>
   </form>
 
   {% if message %}
   <div class="alert alert-error" role="alert">
     <p>{{ message }}</p>
     {% if suggestions %}
-    <p class="suggest-title">האם התכוונת ל:</p>
+    <p class="suggest-title">אולי התכוונתם ל:</p>
     <ul class="suggestions">
       {% for s in suggestions %}
       <li><a class="chip" href="{{ url_for('confirm', ticker=s.ticker) }}"><bdi dir="ltr" class="tag">{{ s.ticker }}</bdi> <bdi dir="ltr">{{ s.title }}</bdi></a></li>
@@ -45,11 +44,11 @@
 
 {% if recent %}
 <section class="panel recent" id="recent">
-  <div class="panel-head"><h2>הניתוחים האחרונים שלך</h2></div>
+  <div class="panel-head"><h2>הניתוחים האחרונים שלכם</h2></div>
   {% if not recent.ok %}
-  <p class="status recent-empty">הניתוחים השמורים אינם זמינים כרגע.</p>
+  <p class="status recent-empty">לא הצלחנו לטעון את הניתוחים השמורים. נסו שוב בעוד כמה דקות.</p>
   {% elif not recent["items"] %}
-  <p class="status recent-empty">עוד אין ניתוחים שמורים.</p>
+  <p class="status recent-empty">עוד אין ניתוחים שמורים. כל ניתוח שתפתחו יישמר כאן.</p>
   {% else %}
   <ul class="recent-list">
     {% for r in recent["items"] %}

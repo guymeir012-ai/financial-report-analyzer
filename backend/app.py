@@ -34,15 +34,15 @@ FRONTEND_DIR = Path(__file__).resolve().parent.parent / "frontend"
 EXAMPLE_TICKERS = ("NVDA", "AAPL", "MSFT")
 
 HTTP_ERRORS_HE = {
-    404: "הכתובת המבוקשת לא קיימת.",
+    404: "הדף הזה לא קיים.",
     405: "השיטה המבוקשת אינה נתמכת בכתובת זו.",
 }
-GENERIC_ERROR_HE = "אירעה שגיאה בשרת. נסו שוב מאוחר יותר."
-INVALID_TICKER_HE = "סימול המניה אינו תקין. יש להזין סימול באותיות לועזיות ובספרות בלבד."
-EMPTY_TICKER_HE = "יש להזין סימול."
+GENERIC_ERROR_HE = "משהו השתבש אצלנו. נסו שוב בעוד כמה דקות."
+INVALID_TICKER_HE = "הסימול לא תקין. כותבים אותו באותיות באנגלית ובספרות בלבד."
+EMPTY_TICKER_HE = "הקלידו סימול."
 NOT_FOUND_TICKER_HE = "לא נמצאה חברה עם הסימול הזה."
 NO_FILINGS_HE = "לא נמצאו דוחות תקופתיים (10-Q או 10-K) לחברה הזו."
-UPSTREAM_HE = "לא ניתן לקבל נתונים מ-SEC כרגע. נסו שוב בעוד מספר דקות."
+UPSTREAM_HE = "לא הצלחנו לקבל נתונים מ-SEC כרגע. נסו שוב בעוד כמה דקות."
 UPSTREAM_VALUATION_HE = "נתוני התמחור אינם זמינים כרגע."
 PAGE_TITLES_HE = {
     404: "הדף לא נמצא",
@@ -189,7 +189,7 @@ def create_app(client: SecClient | None = None, finnhub: Any = _UNSET, tiingo: A
         return html, status
 
     def error_page(status: int, message: str, **extra: Any):
-        title = PAGE_TITLES_HE.get(status, "אירעה שגיאה")
+        title = PAGE_TITLES_HE.get(status, "משהו השתבש")
         return render_template("error.html", status=status, title=title, message=message, **extra), status
 
     @app.after_request

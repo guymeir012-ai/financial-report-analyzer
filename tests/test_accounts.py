@@ -151,7 +151,7 @@ def test_form_pages_show_what_the_product_gives_without_inline_styles(site, path
     html = text_of(http.get(path))
     panel = re.search(r'<aside class="lit account-show">.*?</aside>', html, re.S).group(0)
     assert panel.count('<li class="give">') == 3 and panel.count("<i") == 9
-    for name in ("מודל שבעת השלבים", "מה השתנה מהתקופה הקודמת", "מקור לכל מספר"):
+    for name in ("באיזה שלב החברה, מתוך שבעה", "מה השתנה מאז הדוח הקודם", "מקור לכל מספר"):
         assert f'<span class="give-name">{name}</span>' in panel
     assert "style=" not in html and "<style" not in html and "<script" not in html
     assert html.index('class="account-box"') < html.index('class="lit account-show"')        # the form comes first
@@ -757,7 +757,7 @@ def test_home_lists_the_users_analyses_with_links_back(site):
     html = text_of(http.get("/"))
     row = stub.rows[0]
     block = re.search(r'<section class="panel recent".*?</section>', html, re.S).group(0)
-    assert "הניתוחים האחרונים שלך" in block and f'href="/saved/{row["id"]}"' in block
+    assert "הניתוחים האחרונים שלכם" in block and f'href="/saved/{row["id"]}"' in block
     assert '<bdi dir="ltr" class="tag">NVDA</bdi>' in block and "NVIDIA CORP" in block
     assert '<bdi dir="ltr" class="num">10-Q</bdi>' in block and ">26.07.2026</bdi>" in block
     assert re.search(r'נשמר ב-<bdi dir="ltr" class="num">\d\d\.\d\d\.\d{4} \d\d:\d\d</bdi>', block)
@@ -819,7 +819,7 @@ def test_home_when_the_list_is_unavailable(site, caplog):
     sign_up(http)
     stub.fail["list_analyses"] = SupabaseError(503)
     resp = http.get("/")
-    assert resp.status_code == 200 and "הניתוחים השמורים אינם זמינים כרגע." in text_of(resp)
+    assert resp.status_code == 200 and "לא הצלחנו לטעון את הניתוחים השמורים." in text_of(resp)
     assert 'name="ticker"' in text_of(resp)
 
 
@@ -1096,7 +1096,7 @@ def test_an_expired_token_that_cannot_be_renewed_right_now_is_not_a_sign_out(nvd
     resp = http.get(path)
     assert resp.status_code == 502 and acc.SAVED_UNAVAILABLE_HE in text_of(resp)
     home = text_of(http.get("/"))
-    assert EMAIL in home and "הניתוחים השמורים אינם זמינים כרגע." in home
+    assert EMAIL in home and "לא הצלחנו לטעון את הניתוחים השמורים." in home
     assert 'data-state="failed"' in text_of(http.get("/summary/NVDA"))
     del stub.fail["refresh"]
     assert http.get(path).status_code == 200                       # and it recovers by itself

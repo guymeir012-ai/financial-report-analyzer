@@ -94,7 +94,7 @@ def test_stylesheet_is_the_night_desk_palette_with_one_font(http):
 def test_empty_ticker_returns_home_with_message(http, path):
     resp = http.get(path)
     assert resp.status_code == 400
-    assert "יש להזין סימול" in text_of(resp) and 'name="ticker"' in text_of(resp)
+    assert "הקלידו סימול." in text_of(resp) and 'name="ticker"' in text_of(resp)
 
 
 @pytest.mark.parametrize("path", [
@@ -105,7 +105,7 @@ def test_invalid_ticker_400_and_never_reflected(http, path):
     resp = http.get(path)
     html = text_of(resp)
     assert resp.status_code == 400
-    assert "סימול המניה אינו תקין" in html and 'name="ticker"' in html
+    assert "הסימול לא תקין." in html and 'name="ticker"' in html
     assert XSS not in html and "alert(1)" not in html and "&lt;script" not in html
     assert_clean(resp)
 
@@ -119,7 +119,7 @@ def test_unknown_ticker_404_with_suggestions(http):
     resp = http.get("/confirm?ticker=nvdx")
     html = text_of(resp)
     assert resp.status_code == 404
-    assert "לא נמצאה חברה" in html and "האם התכוונת ל:" in html
+    assert "לא נמצאה חברה" in html and "אולי התכוונתם ל:" in html
     assert 'href="/confirm?ticker=NVDA"' in html and "NVIDIA CORP" in html
     assert 'value="NVDX"' in html
     assert_clean(resp)
@@ -127,7 +127,7 @@ def test_unknown_ticker_404_with_suggestions(http):
 
 def test_unknown_ticker_on_summary_route(http):
     resp = http.get("/summary/NVDX")
-    assert resp.status_code == 404 and "האם התכוונת ל:" in text_of(resp)
+    assert resp.status_code == 404 and "אולי התכוונתם ל:" in text_of(resp)
 
 
 # ---------- confirm ----------
@@ -138,7 +138,7 @@ def test_confirm_shows_company_and_latest_filing(http):
     assert resp.status_code == 200
     for expected in ("NVIDIA CORP", "NVDA", "0001045810", "10-Q", "26.07.2026", "26.08.2026"):
         assert expected in html
-    assert 'href="/summary/NVDA"' in html and "אישור, נתח" in html
+    assert 'href="/summary/NVDA"' in html and "כן, לנתח" in html
     assert 'href="/"' in html and "לא החברה הנכונה" in html
     assert 'rel="noopener noreferrer"' in html
     assert_clean(resp)
@@ -292,7 +292,7 @@ def test_sec_unavailable_502(fake_time):
     client = SecClient(TEST_UA, session=session, max_retries=1)
     for path in ("/confirm?ticker=NVDA", "/summary/NVDA"):
         resp = page(client, path)
-        assert resp.status_code == 502 and "לא ניתן לקבל נתונים מ-SEC" in text_of(resp)
+        assert resp.status_code == 502 and "לא הצלחנו לקבל נתונים מ-SEC" in text_of(resp)
         assert "לא זמין כרגע" in text_of(resp)
         assert_clean(resp)
 
@@ -304,7 +304,7 @@ def test_unexpected_error_500_no_leak(nvda_client, monkeypatch):
     monkeypatch.setattr("backend.app.analyze", boom)
     resp = create_app(nvda_client).test_client().get("/summary/NVDA")
     html = text_of(resp)
-    assert resp.status_code == 500 and "אירעה שגיאה בשרת" in html
+    assert resp.status_code == 500 and "משהו השתבש אצלנו" in html
     assert "secret internal detail" not in html and "RuntimeError" not in html
     assert_clean(resp)
 
@@ -1402,3 +1402,14 @@ def test_slow_growth_with_a_growing_profit_is_stage_6_on_the_page(nvda_submissio
     assert 'data-from="6" data-to="6"' in q and "+4.6%" in line(q, "revenue")
     assert "נשארה בשלב" in q and "ירידה או עמידה באותו שלב" in q
     assert "הרווח הנקי גדל, אבל הצמיחה בהכנסות אינה דו-ספרתית: שלב 6 ולא שלב 7." in q
+
+
+def test_headline_speaks_for_the_whole_product_and_copy_has_no_long_dashes():
+    """Guy, 13.12.2026: the product is not only report analysis, so the big headline does not say so."""
+    templates = Path(__file__).resolve().parent.parent / "frontend" / "templates"
+    home, account = ((templates / name).read_text(encoding="utf-8") for name in ("home.html", "account.html"))
+    assert "<h1>לדעת מה אתם קונים.</h1>" in home and "<h2>לדעת מה אתם קונים.</h2>" in account
+    for name in ("base.html", "home.html", "account.html", "error.html"):
+        text = (templates / name).read_text(encoding="utf-8")
+        assert "ניתוח דוחות כספיים לחברות אמריקאיות" not in text and "מהווה" not in text, name
+        assert "\u2014" not in text and "\u2013" not in text, name

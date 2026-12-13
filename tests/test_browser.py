@@ -100,7 +100,7 @@ def test_full_flow_type_confirm_and_open_source(page, base_url):
     assert "NVIDIA CORP" in page.inner_text("h1")
     assert "26.07.2026" in page.inner_text("main")
 
-    page.click("text=אישור, נתח")
+    page.click("text=כן, לנתח")
     page.wait_for_url("**/summary/NVDA")
     assert page.locator("tr[data-key]").count() == 9
     assert source_summary(page, "gross_margin").inner_text().strip() == "75.0%"
@@ -165,7 +165,7 @@ def test_unknown_ticker_suggestion_click_leads_to_confirm(page, base_url):
     page.goto(base_url + "/")
     page.fill("#ticker", "NVDX")
     page.click("button[type=submit]")
-    assert "האם התכוונת ל:" in page.inner_text("main")
+    assert "אולי התכוונתם ל:" in page.inner_text("main")
     page.click(".suggestions a")
     page.wait_for_url("**/confirm?ticker=NVDA")
     assert "NVIDIA CORP" in page.inner_text("h1")
