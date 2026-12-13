@@ -1408,7 +1408,8 @@ def test_headline_speaks_for_the_whole_product_and_copy_has_no_long_dashes():
     """Guy, 13.12.2026: the product is not only report analysis, so the big headline does not say so."""
     templates = Path(__file__).resolve().parent.parent / "frontend" / "templates"
     home, account = ((templates / name).read_text(encoding="utf-8") for name in ("home.html", "account.html"))
-    assert "<h1>המניה חזקה. והחברה?</h1>" in home and "<h2>המניה חזקה. והחברה?</h2>" in account
+    assert "<h1>מהסריקה ועד העסקה.</h1>" in home and "<h2>מהסריקה ועד העסקה.</h2>" in account
+    assert "בעברית" not in home and "בעברית" not in account                                  # the product is a trading strategy, not a translation
     assert home.count('class="lead"') == 1 and 'class="hint"' not in home          # one short line under the headline
     for name in ("base.html", "home.html", "account.html", "error.html"):
         text = (templates / name).read_text(encoding="utf-8")

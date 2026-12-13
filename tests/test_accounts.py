@@ -150,8 +150,8 @@ def test_form_pages_show_what_the_product_gives_without_inline_styles(site, path
     http, _ = site
     html = text_of(http.get(path))
     panel = re.search(r'<aside class="lit account-show">.*?</aside>', html, re.S).group(0)
-    assert panel.count('<li class="give">') == 3 and panel.count("<i") == 9
-    for name in ("השלב שלה, מתוך שבעה", "מה השתנה מאז הדוח הקודם", "מקור לכל מספר"):
+    assert panel.count('<li class="give">') == 3 and panel.count("<i") == 12
+    for name in ("סריקה שבועית", "בדיקת החברה", "תכנית עבודה"):
         assert f'<span class="give-name">{name}</span>' in panel
     assert "style=" not in html and "<style" not in html and "<script" not in html
     assert html.index('class="account-box"') < html.index('class="lit account-show"')        # the form comes first

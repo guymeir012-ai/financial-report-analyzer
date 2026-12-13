@@ -450,6 +450,10 @@ body:has(.page-account) .topbar .account > a.btn { display: none; }
 .give-art.pair { gap: 14px; }
 .give-art.pair i { border-radius: 9px 9px 4px 4px; }
 .give-art.pair i:first-child { height: 52%; }
+.give-art.plan { flex-direction: column; align-items: flex-start; justify-content: space-between; gap: 0; padding: 8px 0; }
+.give-art.plan i { flex: none; height: 7px; border-radius: 4px; width: 100%; }
+.give-art.plan i:nth-child(2) { width: 68%; }
+.give-art.plan i:nth-child(3) { width: 40%; }
 .give-source { direction: ltr; display: flex; align-items: flex-end; height: 84px; font-size: 44px; font-weight: 800; letter-spacing: -0.04em; line-height: 1; }
 @media (prefers-reduced-motion: no-preference) {
   .give-art i { transform-origin: bottom; animation: rise 520ms cubic-bezier(0.23, 1, 0.32, 1) both; animation-delay: 120ms; }
