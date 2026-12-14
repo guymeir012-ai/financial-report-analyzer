@@ -168,16 +168,16 @@ def test_summary_values_changes_and_headers(http):
     assert html.count('<tr data-key=') == 9
 
     margin = row(html, "gross_margin")
-    assert ">75.0%<" in margin and ">74.9%<" in margin and "0.0 pp" in margin
-    assert "change neutral" in margin and "▲" not in margin and "▼" not in margin
+    assert ">75.0%<" in margin and ">74.9%<" in margin and "+0.1 pp" in margin
+    assert "change good" in margin and "▲" in margin      # 75.0 less 74.9, the two numbers as shown
 
     net = row(html, "net_margin")
-    assert ">62.0%<" in net and "-9.4 pp" in net and "change bad" in net and "▼" in net
+    assert ">62.0%<" in net and "-9.5 pp" in net and "change bad" in net and "▼" in net
 
     assert "+1.15x" in row(html, "current_ratio") and "change good" in row(html, "current_ratio")
     # debt to equity went up: shown as +, colored as unfavorable
     de = row(html, "debt_to_equity")
-    assert ">0.15x<" in de and "+0.10x" in de and "change bad" in de and "▲" in de
+    assert ">0.15x<" in de and "+0.11x" in de and "change bad" in de and "▲" in de
     assert "+0.6 pp" in row(html, "operating_margin") and "change good" in row(html, "operating_margin")
     assert "12 חודשים אחרונים" in row(html, "roe")
     assert_clean(resp)
@@ -1177,7 +1177,7 @@ def test_the_new_quarter_is_shown_first_read_from_the_announcement(nvda_submissi
     assert section.index('data-basis="announced"') < section.index('data-basis="quarter"')      # above the last filed report
     new = new_quarter(html)
     assert 'class="comparison comparison-announced"' in new and "הרבעון החדש מול הרבעון המקביל אשתקד" in new
-    assert NEW_QUARTER_NOTE + shown("17.11.2026") + ". הדוח המלא טרם הוגש." in new
+    assert NEW_QUARTER_NOTE + shown("17.11.2026") + ". הדוח המלא עוד לא הוגש." in new
     assert f'<a href="{ANNOUNCED_EXHIBIT_URL}" target="_blank" rel="noopener noreferrer">הודעת התוצאות ב-SEC ↗</a>' in new
     assert 'data-from="6" data-to="7"' in new and f"משלב {shown('6')} לשלב {shown('7')}" in new
     revenue, efficiency = line(new, "revenue"), line(new, "efficiency")
@@ -1216,7 +1216,8 @@ def test_the_last_filed_report_stays_below_and_says_what_it_is(nvda_submissions,
     assert '<p class="basis-note">לפי הדוח האחרון שהוגש.</p>' in filed and "comparison-announced" not in filed
     assert shown("96,221") in line(filed, "revenue") and shown("46,743") in line(filed, "revenue")
     block = fresh_block(html)
-    assert 'יוצא מן הכלל הוא הקטע "צמיחה, התייעלות ורווח", שמציג גם את הרבעון החדש.' in block.replace("&#34;", '"')
+    assert ("הדוח המלא של הרבעון הזה עוד לא הוגש ל-SEC. היחסים והתמחור מבוססים על הדוח האחרון שהוגש, "
+            'לתקופה שהסתיימה ב-<bdi dir="ltr" class="num">26.07.2026</bdi>.') in block and "יוצא מן הכלל" not in block
     assert "מספרי הרבעון החדש נקראו בקוד מתוך הודעת התוצאות" in reading(html)
     plain = text_of(create_app(nvda_client).test_client().get("/summary/NVDA"))
     assert "basis-note" not in plain and "הודעת התוצאות" not in plain and 'data-basis="announced"' not in plain
@@ -1477,7 +1478,7 @@ from backend.ratios import analyze as _real_analyze  # noqa: E402
 
 def conclusions(html: str) -> str:
     found = re.search(r'<section class="panel conclusions" id="conclusions">.*?</section>', html, re.S)
-    return found.group(0) if found else ""
+    return found.group(0).replace("\u00a0", " ") if found else ""      # "stage 7" never breaks across lines
 
 
 def point(block: str, key: str) -> str:
@@ -1504,13 +1505,13 @@ def test_conclusions_open_the_analysis_with_what_the_sections_below_show(nvda_cl
     assert re.findall(r'data-point="(\w+)"', check) == ["margin_down", "debt", "valuation"]
     growth = point(block, "growth")
     assert 'href="#reading"' in growth and "ההכנסות יותר מהוכפלו מול הרבעון המקביל אשתקד." in growth
-    assert '<bdi dir="ltr" class="num say-value good"><span class="arrow" aria-hidden="true">▲</span> 105.9%</bdi>' in growth
+    assert '<bdi dir="ltr" class="num say-value good"><span class="arrow" aria-hidden="true">▲</span> +105.9%</bdi><span class="sr-only">לטובה</span>' in growth
     assert "ההוצאות ירדו מ-39.2 ל-33.8 דולר על כל 100 דולר הכנסות." in point(block, "efficiency")
     net = point(block, "net_income")
     assert "הרווח הנקי גדל מ-26.4 מיליארד דולר ל-59.7 מיליארד דולר." in net and "say-value" not in net
     margin = point(block, "margin_down")
     assert 'href="#ratios"' in margin and "שיעור הרווח הנקי ירד" in margin and "מ-71.5% בדוח הקודם ל-62.0%." in margin
-    assert 'say-value bad"><span class="arrow" aria-hidden="true">▼</span> 9.4</bdi>' in margin
+    assert 'say-value bad"><span class="arrow" aria-hidden="true">▼</span> -9.5 pp</bdi><span class="sr-only">לרעה</span>' in margin
     assert "חוב להון עלה מ-0.04 בדוח הקודם ל-0.15." in point(block, "debt")
     value = point(block, "valuation")
     assert 'href="#valuation"' in value and "יקרה מול עצמה, זולה מול המתחרות" in value
@@ -1532,8 +1533,12 @@ def test_conclusions_repeat_the_numbers_of_the_tables_below(nvda_client):
     """The block may never show a number that the page below does not show."""
     html = text_of(valuation_app(nvda_client).get("/summary/NVDA"))
     assert "+105.9%" in line(reading(html), "revenue") and "-5.4 pp" in line(reading(html), "efficiency")
-    assert "62.0%" in row(html, "net_margin") and "0.15" in row(html, "debt_to_equity")
-    assert "5.4" in point(conclusions(html), "efficiency")
+    block = conclusions(html)
+    for key, table_row in (("margin_down", row(html, "net_margin")), ("debt", row(html, "debt_to_equity"))):
+        chip = re.search(r'</span> ([^<]+)</bdi>', point(block, key)).group(1)
+        assert f"</span> {chip}</bdi>" in table_row                 # the same change, written the same way
+    assert "</span> -5.4 pp</bdi>" in point(block, "efficiency") and "</span> +105.9%</bdi>" in point(block, "growth")
+    assert "\u00a0" in text_of(valuation_app(nvda_client).get("/summary/NVDA")).split('class="say-lead"')[1][:80]
 
 
 def test_without_prices_the_conclusions_keep_what_the_report_alone_shows(http):
@@ -1547,7 +1552,8 @@ def test_conclusions_of_the_new_quarter_say_which_lines_come_from_the_filed_repo
     block = conclusions(html)
     assert "ברבעון החדש החברה עלתה משלב 6 לשלב 7, הגבוה במודל" in block
     assert "ההכנסות יותר מהוכפלו מול הרבעון המקביל אשתקד." in point(block, "growth")      # 103.2%, the new quarter
-    assert "103.2%" in point(block, "growth") and "מ-36.8 ל-33.1 דולר" in point(block, "efficiency")
+    assert "+103.2%" in point(block, "growth") and "מ-36.8 ל-33.1 דולר" in point(block, "efficiency")
+    assert 'data-point="valuation"' not in block            # the fresh panel above shows the updated multiple
     assert "מ-31.9 מיליארד דולר ל-65.3 מיליארד דולר" in point(block, "net_income")
     assert "לפי הדוח האחרון שהוגש." in point(block, "margin_down") and "לפי הדוח האחרון שהוגש." in point(block, "debt")
     assert "הדוח האחרון" not in point(block, "growth")

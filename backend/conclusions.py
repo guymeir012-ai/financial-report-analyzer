@@ -73,16 +73,16 @@ def _growth(c: dict[str, Any], against: str) -> tuple[str, dict[str, Any]] | Non
     if shown >= DOUBLE_DIGIT_GROWTH_PCT:
         text = (f"ההכנסות יותר מהוכפלו {against}." if shown >= 100
                 else f"ההכנסות גדלו ב-{_number(shown)}% {against}.")
-        return "strong", _item("growth", "צומחת", text, "reading", "good", f"{_number(shown)}%", "▲")
+        return "strong", _item("growth", "צומחת", text, "reading", "good", f"{shown:+,.1f}%", "▲")
     if shown > 0:
         limit = f"{DOUBLE_DIGIT_GROWTH_PCT:g}"
         return "check", _item("growth", "צמיחה חד-ספרתית",
                               f"ההכנסות גדלו ב-{_number(shown)}% {against}, פחות מ-{limit}%.",
-                              "reading", "neutral", f"{_number(shown)}%", "▲")
+                              "reading", "neutral", f"{shown:+,.1f}%", "▲")
     if shown == 0:
         return "check", _item("growth", "ההכנסות לא גדלו", f"כמעט בלי שינוי {against}.", "reading", "neutral")
-    return "check", _item("growth", "ההכנסות ירדו", f"ב-{_number(shown)}% {against}.",
-                          "reading", "bad", f"{_number(shown)}%", "▼")
+    return "check", _item("growth", "ההכנסות ירדו", f"ירידה של {_number(shown)}% {against}.",
+                          "reading", "bad", f"{shown:+,.1f}%", "▼")
 
 
 def _efficiency(c: dict[str, Any]) -> tuple[str, dict[str, Any]] | None:
@@ -92,7 +92,7 @@ def _efficiency(c: dict[str, Any]) -> tuple[str, dict[str, Any]] | None:
     was, now = round(prior * 100, 1), round(current * 100, 1)
     if was == now:
         return None
-    move = _number(now - was)
+    move = f"{round(now - was, 1):+,.1f} pp"
     if now < was:
         return "strong", _item("efficiency", "מתייעלת",
                                f"ההוצאות ירדו מ-{_number(was)} ל-{_number(now)} דולר על כל 100 דולר הכנסות.",
@@ -160,7 +160,7 @@ def _previous_quarter(c: dict[str, Any]) -> tuple[str, dict[str, Any]] | None:
         return None
     shown = _number(round(growth, 1))
     return "check", _item("previous_quarter", "ירידה מול הרבעון הקודם",
-                          f"ההכנסות ירדו ב-{shown}%.", "reading", "bad", f"{shown}%", "▼")
+                          f"ההכנסות ירדו ב-{shown}%.", "reading", "bad", f"-{shown}%", "▼")
 
 
 def _other_basis(basis: str, stage: Any, result: dict[str, Any] | None) -> tuple[str, dict[str, Any]] | None:
@@ -195,6 +195,13 @@ def _ratio_values(analysis: dict[str, Any] | None, key: str) -> tuple[float, flo
     return None if current is None or previous is None else (current, previous)
 
 
+def _before_he(analysis: dict[str, Any] | None) -> str:
+    """How the report before the last one is called: an annual report is not just 'the previous report'."""
+    filing = ((analysis or {}).get("previous") or {}).get("filing")
+    form = filing.get("form") if isinstance(filing, dict) else getattr(filing, "form", None)
+    return "בדוח השנתי" if form == "10-K" else "בדוח הקודם"
+
+
 def _margins(analysis: dict[str, Any] | None) -> list[tuple[str, dict[str, Any]]]:
     """One line for the margin that rose the most, and one for the margin that fell the most."""
     moves = []
@@ -203,19 +210,21 @@ def _margins(analysis: dict[str, Any] | None) -> list[tuple[str, dict[str, Any]]
         if pair is None:
             continue
         current, previous = pair
-        moves.append((round((current - previous) * 100, 1), name, current, previous))
+        moves.append((round(round(current * 100, 1) - round(previous * 100, 1), 1), name, current, previous))
     found = []
+    before = _before_he(analysis)
     rose = max(moves, key=lambda m: m[0], default=None)
     fell = min(moves, key=lambda m: m[0], default=None)
     for move, side in ((rose, "strong"), (fell, "check")):
         if move is None or abs(move[0]) < MARGIN_MOVE_PP or (move[0] > 0) != (side == "strong"):
             continue
         delta, name, current, previous = move
-        text = f"מ{_percent_he(previous)} בדוח הקודם ל{_percent_he(current)}."
+        text = f"מ{_percent_he(previous)} {before} ל{_percent_he(current)}."
+        chip = f"{delta:+,.1f} pp"
         if side == "strong":
-            found.append((side, _item("margin_up", f"{name} עלה", text, "ratios", "good", _number(delta), "▲")))
+            found.append((side, _item("margin_up", f"{name} עלה", text, "ratios", "good", chip, "▲")))
         else:
-            found.append((side, _item("margin_down", f"{name} ירד", text, "ratios", "bad", _number(delta), "▼")))
+            found.append((side, _item("margin_down", f"{name} ירד", text, "ratios", "bad", chip, "▼")))
     return found
 
 
@@ -224,15 +233,15 @@ def _debt(analysis: dict[str, Any] | None) -> tuple[str, dict[str, Any]] | None:
     if pair is None or min(pair) < 0:
         return None
     current, previous = pair
-    move = round(current - previous, 2)
+    move = round(round(current, 2) - round(previous, 2), 2)
     if abs(move) < DEBT_MOVE:
         return None
-    was, now = _number(previous, 2), _number(current, 2)
+    was, now, before, chip = _number(previous, 2), _number(current, 2), _before_he(analysis), f"{move:+,.2f}x"
     if move > 0:
-        return "check", _item("debt", "החוב גדל", f"חוב להון עלה מ-{was} בדוח הקודם ל-{now}.",
-                              "ratios", "bad", _number(move, 2), "▲")
-    return "strong", _item("debt", "החוב קטן", f"חוב להון ירד מ-{was} בדוח הקודם ל-{now}.",
-                           "ratios", "good", _number(move, 2), "▼")
+        return "check", _item("debt", "החוב גדל", f"חוב להון עלה מ-{was} {before} ל-{now}.",
+                              "ratios", "bad", chip, "▲")
+    return "strong", _item("debt", "החוב קטן", f"חוב להון ירד מ-{was} {before} ל-{now}.",
+                           "ratios", "good", chip, "▼")
 
 
 def _current_ratio(analysis: dict[str, Any] | None) -> tuple[str, dict[str, Any]] | None:
@@ -263,6 +272,10 @@ def _valuation(valuation: dict[str, Any] | None) -> tuple[str, dict[str, Any]] |
     peers_median = peers.get("median") if peers.get("status") == "ok" and _finite(peers.get("median")) else None
     own, others = relative(value, own_median), relative(value, peers_median)
     titles, facts = [], []
+
+    def side(gap: float) -> str:
+        return "יקרה" if gap > VALUATION_BAND else "זולה" if gap < -VALUATION_BAND else "קרובה"
+
     if own is not None:
         titles.append("יקרה מול עצמה" if own > VALUATION_BAND
                       else "זולה מול עצמה" if own < -VALUATION_BAND else "קרובה לחציון שלה")
@@ -275,6 +288,9 @@ def _valuation(valuation: dict[str, Any] | None) -> tuple[str, dict[str, Any]] |
         facts.append(f"חציון המתחרות {_number(peers_median)}")
     if not titles:
         return None
+    if own is not None and others is not None and side(own) == side(others):
+        titles = [{"יקרה": "יקרה מול עצמה ומול המתחרות", "זולה": "זולה מול עצמה ומול המתחרות",
+                   "קרובה": "קרובה לחציון שלה ולמתחרות"}[side(own)]]
     text = f"מכפיל הרווח {_number(value)}. " + ", ו".join(facts) + "."
     return "check", _item("valuation", ", ".join(titles), text, "valuation", "neutral", f"{_number(value)}x")
 
@@ -339,13 +355,14 @@ def build_conclusions(reading_view: dict[str, Any] | None, result: dict[str, Any
         found += [_growth(comparison, against), _efficiency(comparison), _net_income(comparison),
                   _operating_turn(comparison), _previous_quarter(comparison),
                   _other_basis(basis, stage, result)]
-    from_last_report = [*_margins(analysis), _debt(analysis), _current_ratio(analysis), _valuation(valuation)]
+    from_last_report = [*_margins(analysis), _debt(analysis), _current_ratio(analysis)]
     if basis == "announced":
-        # these lines are about the last filed report, not about the quarter the block opens with
+        # These lines are about the last filed report, not about the quarter the block opens with. The
+        # multiple is left out: the page shows an updated one for the new quarter right above the block.
         for entry in from_last_report:
             if entry:
                 entry[1]["text"] = f"{entry[1]['text']} {BY_LAST_FILED_HE}"
-    found += from_last_report
+    found += from_last_report if basis == "announced" else [*from_last_report, _valuation(valuation)]
     strong = [item for side, item in filter(None, found) if side == "strong"]
     check = [item for side, item in filter(None, found) if side == "check"]
     if not comparison and not strong and not check:

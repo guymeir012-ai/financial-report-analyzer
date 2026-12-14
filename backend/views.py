@@ -117,11 +117,9 @@ def compute_change(key: str, current: float | None, previous: float | None) -> d
     """
     if not _finite(current) or not _finite(previous):
         return {"text": NO_CHANGE, "direction": None, "tone": None, "arrow": "", "tone_he": ""}
-    if key in MULTIPLE_KEYS:
-        delta, places, unit = current - previous, 2, "x"
-    else:
-        delta, places, unit = (current - previous) * 100, 1, " pp"
-    rounded = round(delta, places)
+    scale, places, unit = (1, 2, "x") if key in MULTIPLE_KEYS else (100, 1, " pp")
+    # the difference between the two numbers as the page shows them, so the three always add up
+    rounded = round(round(current * scale, places) - round(previous * scale, places), places)
     if rounded == 0:
         direction, tone, text = "flat", "neutral", f"{0:.{places}f}{unit}"
     else:

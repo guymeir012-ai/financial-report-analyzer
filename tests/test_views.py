@@ -491,3 +491,13 @@ def test_ring_art_is_the_share_of_costs_capped_at_the_full_ring():
     assert views._ring_art(1.7, -0.2) == {"prior": 100.0, "current": 0.0}
     assert views._ring_art(None, 0.5) == {"prior": None, "current": 50.0}
     assert views._ring_art(None, float("nan")) is None
+
+
+def test_a_change_is_the_difference_between_the_two_numbers_as_shown():
+    """71.46% and 62.04% are shown as 71.5% and 62.0%, so the change beside them is 9.5 and not 9.4."""
+    from backend.views import compute_change
+    assert compute_change("net_margin", 0.6204, 0.7146)["text"] == "-9.5 pp"
+    assert compute_change("debt_to_equity", 0.1457, 0.0432)["text"] == "+0.11x"
+    assert compute_change("gross_margin", 0.7501, 0.7499) == {
+        "text": "0.0 pp", "direction": "flat", "tone": "neutral", "arrow": "", "tone_he": "ללא שינוי"}
+    assert compute_change("roe", 0.8424, 0.8166)["text"] == "+2.5 pp"

@@ -108,12 +108,12 @@ def test_nothing_to_check_says_nothing_about_it():
 # ---------- growth ----------
 
 @pytest.mark.parametrize("current,side,title,value,arrow,tone", [
-    (205.9, "strong", "צומחת", "105.9%", "▲", "good"),
-    (134.12, "strong", "צומחת", "34.1%", "▲", "good"),
-    (110, "strong", "צומחת", "10.0%", "▲", "good"),
-    (109.94, "check", "צמיחה חד-ספרתית", "9.9%", "▲", "neutral"),
+    (205.9, "strong", "צומחת", "+105.9%", "▲", "good"),
+    (134.12, "strong", "צומחת", "+34.1%", "▲", "good"),
+    (110, "strong", "צומחת", "+10.0%", "▲", "good"),
+    (109.94, "check", "צמיחה חד-ספרתית", "+9.9%", "▲", "neutral"),
     (100.02, "check", "ההכנסות לא גדלו", None, "", "neutral"),
-    (86.8, "check", "ההכנסות ירדו", "13.2%", "▼", "bad"),
+    (86.8, "check", "ההכנסות ירדו", "-13.2%", "▼", "bad"),
 ])
 def test_growth_line(current, side, title, value, arrow, tone):
     out = block(comparison(prior=(100, 70, 20, 10), current=(current, 60, 20, 10)))
@@ -132,7 +132,7 @@ def test_growth_text_is_plain_and_names_the_basis():
     flat = by_key(block(comparison(current=(100.02, 60, 20, 10))), "growth")
     assert flat["text"] == "כמעט בלי שינוי מול הרבעון המקביל אשתקד."
     down = by_key(block(comparison(current=(86.8, 60, 20, 10)), basis="year_to_date"), "growth")
-    assert down["text"] == "ב-13.2% מול התקופה המקבילה אשתקד."          # the title already says they fell
+    assert down["text"] == "ירידה של 13.2% מול התקופה המקבילה אשתקד."
 
 
 def test_no_growth_number_means_no_growth_line():
@@ -144,11 +144,11 @@ def test_no_growth_number_means_no_growth_line():
 
 def test_efficiency_in_dollars_out_of_a_hundred():
     better = by_key(block(comparison(prior=(100, 39.2, 20, 10), current=(100, 33.8, 20, 10))), "efficiency")
-    assert better["title"] == "מתייעלת" and better["tone"] == "good" and (better["arrow"], better["value"]) == ("▼", "5.4")
+    assert better["title"] == "מתייעלת" and better["tone"] == "good" and (better["arrow"], better["value"]) == ("▼", "-5.4 pp")
     assert better["text"] == "ההוצאות ירדו מ-39.2 ל-33.8 דולר על כל 100 דולר הכנסות."
     out = block(comparison(prior=(100, 33.8, 20, 10), current=(100, 39.2, 20, 10)))
     worse = by_key(out, "efficiency")
-    assert worse in out["check"] and worse["title"] == "פחות יעילה" and (worse["arrow"], worse["tone"]) == ("▲", "bad")
+    assert worse in out["check"] and worse["title"] == "פחות יעילה" and (worse["arrow"], worse["value"], worse["tone"]) == ("▲", "+5.4 pp", "bad")
     assert worse["text"] == "ההוצאות עלו מ-33.8 ל-39.2 דולר על כל 100 דולר הכנסות."
 
 
@@ -196,7 +196,7 @@ def test_revenue_below_the_quarter_before_is_worth_checking():
     out = block(comparison(previous_growth=-4.26))
     item = by_key(out, "previous_quarter")
     assert item in out["check"] and (item["title"], item["text"]) == ("ירידה מול הרבעון הקודם", "ההכנסות ירדו ב-4.3%.")
-    assert (item["value"], item["arrow"]) == ("4.3%", "▼")
+    assert (item["value"], item["arrow"]) == ("-4.3%", "▼")
     for growth in (0.0, 17.9, -0.04, None, math.nan):
         assert "previous_quarter" not in keys(block(comparison(previous_growth=growth))["check"])
 
@@ -238,9 +238,9 @@ def test_only_the_margin_that_moved_most_in_each_direction():
     out = block(comparison(), analysis_=analysis(latest, previous))
     up, down = by_key(out, "margin_up"), by_key(out, "margin_down")
     assert up in out["strong"] and up["title"] == "שיעור הרווח הגולמי עלה" and up["text"] == "מ-70.0% בדוח הקודם ל-75.0%."
-    assert (up["arrow"], up["value"], up["tone"], up["to"]) == ("▲", "5.0", "good", "ratios")
+    assert (up["arrow"], up["value"], up["tone"], up["to"]) == ("▲", "+5.0 pp", "good", "ratios")
     assert down in out["check"] and down["title"] == "שיעור הרווח הנקי ירד" and down["text"] == "מ-71.5% בדוח הקודם ל-62.0%."
-    assert (down["arrow"], down["value"], down["tone"]) == ("▼", "9.5", "bad")
+    assert (down["arrow"], down["value"], down["tone"]) == ("▼", "-9.5 pp", "bad")
     assert keys(out["strong"] + out["check"]).count("margin_down") == 1
 
 
@@ -254,6 +254,22 @@ def test_only_the_margin_that_moved_most_in_each_direction():
 def test_a_small_or_unknown_margin_move_is_not_a_line(latest, previous):
     out = block(comparison(), analysis_=analysis(latest, previous))
     assert not {"margin_up", "margin_down"} & set(keys(out["strong"] + out["check"]))
+
+
+def test_the_shown_move_is_the_difference_between_the_two_shown_numbers():
+    """71.46% and 62.04% are shown as 71.5% and 62.0%: the chip says 9.5, never the 9.4 of the raw numbers."""
+    out = block(comparison(), analysis_=analysis({"net_margin": 0.6204, "debt_to_equity": 0.1457},
+                                                {"net_margin": 0.7146, "debt_to_equity": 0.0432}))
+    assert by_key(out, "margin_down")["text"] == "מ-71.5% בדוח הקודם ל-62.0%." and by_key(out, "margin_down")["value"] == "-9.5 pp"
+    assert by_key(out, "debt")["text"] == "חוב להון עלה מ-0.04 בדוח הקודם ל-0.15." and by_key(out, "debt")["value"] == "+0.11x"
+
+
+def test_an_annual_report_before_the_last_one_is_called_by_its_name():
+    numbers = analysis({"net_margin": 0.62, "debt_to_equity": 0.15}, {"net_margin": 0.715, "debt_to_equity": 0.04})
+    numbers["previous"]["filing"] = {"form": "10-K"}
+    out = block(comparison(), analysis_=numbers)
+    assert by_key(out, "margin_down")["text"] == "מ-71.5% בדוח השנתי ל-62.0%."
+    assert by_key(out, "debt")["text"] == "חוב להון עלה מ-0.04 בדוח השנתי ל-0.15."
 
 
 def test_a_negative_margin_is_written_in_words():
@@ -271,17 +287,17 @@ def test_a_move_of_two_points_as_shown_counts():
     """The rule works on the rounded number the reader sees, so the line never disagrees with its own chip."""
     for previous in (0.62, 0.6199):
         out = block(comparison(), analysis_=analysis({"net_margin": 0.60}, {"net_margin": previous}))
-        assert by_key(out, "margin_down")["value"] == "2.0"
+        assert by_key(out, "margin_down")["value"] == "-2.0 pp"
 
 
 def test_debt_lines():
     up = block(comparison(), analysis_=analysis({"debt_to_equity": 0.1457}, {"debt_to_equity": 0.0432}))
     item = by_key(up, "debt")
     assert item in up["check"] and item["title"] == "החוב גדל" and item["text"] == "חוב להון עלה מ-0.04 בדוח הקודם ל-0.15."
-    assert (item["arrow"], item["value"], item["tone"]) == ("▲", "0.10", "bad")
+    assert (item["arrow"], item["value"], item["tone"]) == ("▲", "+0.11x", "bad")
     down = block(comparison(), analysis_=analysis({"debt_to_equity": 0.30}, {"debt_to_equity": 0.52}))
     item = by_key(down, "debt")
-    assert item in down["strong"] and item["title"] == "החוב קטן" and (item["arrow"], item["value"], item["tone"]) == ("▼", "0.22", "good")
+    assert item in down["strong"] and item["title"] == "החוב קטן" and (item["arrow"], item["value"], item["tone"]) == ("▼", "-0.22x", "good")
     for latest, previous in ((0.15, 0.11), (0.15, None), (-0.4, 0.2), (0.4, -0.2)):
         out = block(comparison(), analysis_=analysis({"debt_to_equity": latest}, {"debt_to_equity": previous}))
         assert "debt" not in keys(out["strong"] + out["check"])
@@ -309,7 +325,10 @@ def test_a_bank_gets_no_lines_from_ratios_that_do_not_apply():
 @pytest.mark.parametrize("pe,own,peers,title", [
     (25.6, 15.3, 35.8, "יקרה מול עצמה, זולה מול המתחרות"),
     (10.0, 15.3, 8.0, "זולה מול עצמה, יקרה מול המתחרות"),
-    (16.0, 15.3, 15.0, "קרובה לחציון שלה, קרובה למתחרות"),
+    (16.0, 15.3, 15.0, "קרובה לחציון שלה ולמתחרות"),
+    (40.0, 15.3, 20.0, "יקרה מול עצמה ומול המתחרות"),
+    (5.0, 15.3, 20.0, "זולה מול עצמה ומול המתחרות"),
+    (16.0, 15.3, 35.8, "קרובה לחציון שלה, זולה מול המתחרות"),
     (25.6, None, 35.8, "זולה מול המתחרות"),
     (25.6, 15.3, None, "יקרה מול עצמה"),
 ])
@@ -340,8 +359,9 @@ def test_no_multiple_or_nothing_to_set_it_against_means_no_line(val):
 def test_the_new_quarter_marks_the_lines_that_come_from_the_older_report():
     latest, previous = {"net_margin": 0.62, "debt_to_equity": 0.15}, {"net_margin": 0.715, "debt_to_equity": 0.04}
     out = block(comparison(), basis="announced", analysis_=analysis(latest, previous), valuation_=valuation())
-    for key in ("margin_down", "debt", "valuation"):
+    for key in ("margin_down", "debt"):
         assert by_key(out, key)["text"].endswith(" לפי הדוח האחרון שהוגש.")
+    assert "valuation" not in keys(out["check"])        # the page shows an updated multiple for the new quarter
     for key in ("growth", "efficiency", "net_income"):
         assert "הדוח האחרון" not in by_key(out, key)["text"]
     regular = block(comparison(), analysis_=analysis(latest, previous), valuation_=valuation())

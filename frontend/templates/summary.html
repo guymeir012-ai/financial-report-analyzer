@@ -39,7 +39,7 @@
         <span class="comp-name">{{ c.name_he }}</span>
         <span class="comp-value"><bdi dir="ltr" class="num">{{ c.value }}</bdi></span>
       </div>
-      <div class="comp-meta">{% if c.status_he %}{{ c.status_he }} · {% endif %}מחושב בקוד מנתוני SEC. המקור המלא בכרטיס הרווח למניה.</div>
+      <div class="comp-meta">{% if c.status_he %}{{ c.status_he }} · {% endif %}מחושב מנתוני SEC. המקור המלא בכרטיס הרווח למניה.</div>
       {% else %}
       <div class="comp-line">
         <span class="comp-name">{{ c.name_he }} <bdi dir="ltr" class="tag">{{ c.tag }}</bdi></span>
@@ -145,7 +145,7 @@
     {% if it.to in ("reading", "ratios", "valuation") %}<a class="say-row" href="#{{ it.to }}">{% else %}<div class="say-row">{% endif %}
       <span class="say-mark" aria-hidden="true">{{ mark }}</span>
       <span class="say-body"><strong class="say-title">{{ it.title }}</strong> <span class="say-text">{{ it.text }}</span></span>
-      {% if it.value %}<bdi dir="ltr" class="num say-value {{ tone }}">{% if it.arrow in ("▲", "▼") %}<span class="arrow" aria-hidden="true">{{ it.arrow }}</span> {% endif %}{{ it.value }}</bdi>{% endif %}
+      {% if it.value %}<bdi dir="ltr" class="num say-value {{ tone }}">{% if it.arrow in ("▲", "▼") %}<span class="arrow" aria-hidden="true">{{ it.arrow }}</span> {% endif %}{{ it.value }}</bdi>{% if tone != "neutral" %}<span class="sr-only">{{ "לטובה" if tone == "good" else "לרעה" }}</span>{% endif %}{% endif %}
     {% if it.to in ("reading", "ratios", "valuation") %}</a>{% else %}</div>{% endif %}
   </li>
   {% endfor %}
@@ -161,11 +161,11 @@
   <p>ניתוח שמור{% if saved.at %}, מ-<bdi dir="ltr" class="num">{{ saved.at }}</bdi> {{ saved.clock }}{% endif %}. המספרים, המחיר והחדשות מוצגים כפי שהיו באותו מועד.{% if saved.ticker %} <a href="{{ url_for('summary', ticker=saved.ticker) }}">לניתוח עדכני</a>{% endif %}</p>
 </div>
 {% elif save_state == 'saved' %}
-<p class="save-note" id="save-note" data-state="saved">הניתוח נשמר ברשימת הניתוחים שלך.</p>
+<p class="save-note" id="save-note" data-state="saved">הניתוח נשמר ברשימת הניתוחים שלכם.</p>
 {% elif save_state == 'failed' %}
 <p class="save-note save-failed" id="save-note" data-state="failed">הניתוח לא נשמר כרגע.</p>
 {% elif save_state == 'skipped' %}
-<p class="save-note" id="save-note" data-state="skipped">הניתוח לא נשמר ברשימת הניתוחים שלך. <a href="{{ url_for('summary', ticker=s.ticker) }}">שמירה</a></p>
+<p class="save-note" id="save-note" data-state="skipped">הניתוח לא נשמר ברשימת הניתוחים שלכם. <a href="{{ url_for('summary', ticker=s.ticker) }}">שמירה</a></p>
 {% endif %}
 <section class="panel summary-head">
   <div class="summary-title">
@@ -189,7 +189,7 @@
 {% if a %}
 <section class="panel fresh" id="fresh" data-numbers="{{ 'yes' if a.numbers else 'no' }}">
   <h2>פורסמו תוצאות חדשות ב-<bdi dir="ltr" class="num">{{ a.date }}</bdi></h2>
-  <p class="fresh-text">הדוח המלא של הרבעון הזה עוד לא הוגש ל-SEC. שאר העמוד מבוסס על הדוח האחרון שהוגש, לתקופה שהסתיימה ב-<bdi dir="ltr" class="num">{{ a.based_on_date }}</bdi>.{% if a.analysed %} יוצא מן הכלל הוא הקטע "צמיחה, התייעלות ורווח", שמציג גם את הרבעון החדש.{% endif %}</p>
+  <p class="fresh-text">הדוח המלא של הרבעון הזה עוד לא הוגש ל-SEC. {% if a.analysed %}היחסים והתמחור מבוססים{% else %}שאר העמוד מבוסס{% endif %} על הדוח האחרון שהוגש, לתקופה שהסתיימה ב-<bdi dir="ltr" class="num">{{ a.based_on_date }}</bdi>.</p>
   {% if a.numbers %}
   {% set q = a.numbers %}
   <dl class="facts fresh-facts">
@@ -213,7 +213,7 @@
 {% if k %}
 <section class="panel conclusions" id="conclusions">
   <h2 class="say-label">המסקנות</h2>
-  <p class="say-lead">{{ k.lead }}{% if k.traits %}: <mark>{{ k.traits }}</mark>{% endif %}.{% if k.count %} {{ k.count }}{% endif %}</p>
+  <p class="say-lead">{{ k.lead|replace("שלב ", "שלב ") }}{% if k.traits %}: <mark>{{ k.traits }}</mark>{% endif %}.{% if k.count %} {{ k.count }}{% endif %}</p>
   <div class="say-sides">
     <div class="say-side say-strong" data-side="strong">
       <h3>מה חזק</h3>
@@ -246,7 +246,7 @@
   <div class="comparison{% if c.announced %} comparison-announced{% endif %}" data-basis="{{ c.basis }}">
     <h3>{{ c.title }}</h3>
     {% if c.announced %}
-    <p class="basis-note basis-announced">נתוני הרבעון החדש, מתוך הודעת התוצאות שהוגשה ל-SEC ב-<bdi dir="ltr" class="num">{{ c.announced.date }}</bdi>. הדוח המלא טרם הוגש.{% if c.announced.url %} <a href="{{ c.announced.url }}" target="_blank" rel="noopener noreferrer">הודעת התוצאות ב-SEC ↗</a>{% endif %}</p>
+    <p class="basis-note basis-announced">נתוני הרבעון החדש, מתוך הודעת התוצאות שהוגשה ל-SEC ב-<bdi dir="ltr" class="num">{{ c.announced.date }}</bdi>. הדוח המלא עוד לא הוגש.{% if c.announced.url %} <a href="{{ c.announced.url }}" target="_blank" rel="noopener noreferrer">הודעת התוצאות ב-SEC ↗</a>{% endif %}</p>
     {% elif n.announced %}
     <p class="basis-note">לפי הדוח האחרון שהוגש.</p>
     {% endif %}
@@ -317,14 +317,14 @@
     {% endif %}
   </div>
   {% endfor %}
-  <p class="table-foot">צמיחה = הכנסות התקופה חלקי הכנסות התקופה המקבילה, פחות 1. התייעלות = עלות מכר ועוד הוצאות תפעול, חלקי ההכנסות: ירידה היא שינוי לטובה. רווח נקי מוצג בסכומים בלבד. כל החישובים בקוד, מתוך נתוני <bdi dir="ltr">XBRL</bdi> של SEC.{% if n.announced %} מספרי הרבעון החדש נקראו בקוד מתוך הודעת התוצאות, ועמודת הרבעון המקביל אומתה מול הנתונים הרשמיים.{% endif %}</p>
+  <p class="table-foot">צמיחה = הכנסות התקופה חלקי הכנסות התקופה המקבילה, פחות 1. התייעלות = עלות מכר ועוד הוצאות תפעול, חלקי ההכנסות: ירידה היא שינוי לטובה. רווח נקי מוצג בסכומים בלבד. כל המספרים מחושבים מנתוני <bdi dir="ltr">XBRL</bdi> של SEC.{% if n.announced %} מספרי הרבעון החדש נקראו בקוד מתוך הודעת התוצאות, ועמודת הרבעון המקביל אומתה מול הנתונים הרשמיים.{% endif %}</p>
   {% endif %}
 </section>
 
 <section class="panel valuation" id="valuation" data-status="{{ v.status }}">
   <div class="panel-head">
     <h2>תמחור</h2>
-    <p class="legend">מכפיל רווח (P/E TTM) = מחיר המניה חלקי הרווח למניה ב-12 החודשים האחרונים. לחיצה על מספר מציגה את המקור שלו.</p>
+    <p class="legend">מכפיל רווח (P/E TTM) = מחיר המניה חלקי הרווח למניה ב-12 החודשים האחרונים.</p>
   </div>
   <div class="val-body">
     <dl class="facts val-kpis">
@@ -389,7 +389,7 @@
           <tbody>
             {% for p in v.history.points %}
             <tr>
-              <th scope="row" class="name"><bdi dir="ltr" class="num">{{ p.report_date }}</bdi> <bdi dir="ltr" class="name-en">{{ p.form }}</bdi>{% if p.url %} <a href="{{ p.url }}" target="_blank" rel="noopener noreferrer">↗</a>{% endif %}</th>
+              <th scope="row" class="name"><bdi dir="ltr" class="num">{{ p.report_date }}</bdi> <bdi dir="ltr" class="name-en">{{ p.form }}</bdi>{% if p.url %} <a href="{{ p.url }}" target="_blank" rel="noopener noreferrer" aria-label="הדוח באתר SEC">↗</a>{% endif %}</th>
               <td class="cell" data-label="מכפיל רווח">{{ value_cell(p.pe) }}</td>
               <td class="cell" data-label="מחיר סגירה"><bdi dir="ltr" class="num">{{ p.price }}</bdi>{% if p.price_date %} <span class="muted"><bdi dir="ltr" class="num">{{ p.price_date }}</bdi></span>{% endif %}</td>
               <td class="cell" data-label="רווח למניה">{{ value_cell(p.eps) }}</td>
@@ -404,14 +404,15 @@
     <div class="val-block" data-block="peers">
       <h3>מתחרות</h3>
       {% if v.peers.status == 'ok' %}
-      <p class="val-sub">המכפילים של המתחרות מחושבים אצל Finnhub. פער = מכפיל החברה מול המתחרה, פלוס = החברה יקרה יותר.</p>
+      {% set stamps = v.peers.rows|map(attribute="as_of")|select|unique|list %}
+      <p class="val-sub">המכפילים של המתחרות מחושבים אצל Finnhub{% if stamps|length == 1 %}, נכון ל-<bdi dir="ltr" class="num">{{ stamps[0] }}</bdi>{% if v.peers.rows[0].as_of_label %} {{ v.peers.rows[0].as_of_label }}{% endif %}{% endif %}. פער חיובי: החברה יקרה מהמתחרה.</p>
       <ul class="peers">
         {% for r in v.peers.rows %}
         <li class="peer{% if r.leader %} peer-leader{% endif %}" data-peer="{{ r.ticker }}">
           <span class="peer-ticker"><bdi dir="ltr" class="tag">{{ r.ticker }}</bdi>{% if r.leader %}<span class="badge">מובילה</span>{% endif %}</span>
           <span class="peer-pe">{% if r.status == 'ok' %}<bdi dir="ltr" class="num">{{ r.pe }}</bdi>{% else %}<span class="status">{{ r.status_he }}</span>{% endif %}</span>
           {% if r.gap not in ("—", "אין נתון") %}<span class="peer-gap">פער <bdi dir="ltr" class="num">{{ r.gap }}</bdi></span>{% endif %}
-          <span class="peer-meta">{% if r.market_cap not in ("—", "אין נתון") %}שווי שוק <bdi dir="ltr" class="num">{{ r.market_cap }}</bdi> מיליארד דולר · {% endif %}Finnhub <bdi dir="ltr" class="num">{{ r.as_of }}</bdi>{% if r.as_of_label %} {{ r.as_of_label }}{% endif %}</span>
+          <span class="peer-meta">{% if r.market_cap not in ("—", "אין נתון") %}שווי שוק <bdi dir="ltr" class="num">{{ r.market_cap }}</bdi> מיליארד דולר{% endif %}{% if stamps|length != 1 %}{% if r.market_cap not in ("—", "אין נתון") %} · {% endif %}Finnhub <bdi dir="ltr" class="num">{{ r.as_of }}</bdi>{% if r.as_of_label %} {{ r.as_of_label }}{% endif %}{% endif %}</span>
         </li>
         {% endfor %}
       </ul>
@@ -419,16 +420,13 @@
       {% else %}<p class="status">{{ v.peers.status_he or "לא זמין כרגע" }}</p>{% endif %}
     </div>
 
-    <div class="alert alert-notice val-warning" role="note"><p><strong>זולה לא אומר ראויה להשקעה.</strong> המכפיל מתאר מה השוק משלם על כל דולר רווח, לא את איכות החברה ולא את הסיכון שלה.</p></div>
   </div>
 </section>
 
 <section class="panel ratios" id="ratios">
   <div class="panel-head">
     <h2>יחסים פיננסיים</h2>
-    <p class="legend">לחיצה על מספר מציגה את המקור שלו.
-      <span class="good">▲ ירוק: שינוי לטובה</span> ·
-      <span class="bad">▼ אדום: שינוי לרעה</span></p>
+    <p class="legend"><span class="good">ירוק: שינוי לטובה</span> · <span class="bad">אדום: שינוי לרעה</span></p>
   </div>
   <table class="ratio-table">
     <thead>
@@ -444,7 +442,7 @@
       <tr data-key="{{ r.key }}">
         <th scope="row" class="name">
           <span class="name-he">{{ r.name }}</span>
-          {% if r.period_he %}<span class="badge">{{ r.period_he }}</span>{% endif %}
+          {% if r.period_he and r.period_he not in (r.name or "") %}<span class="badge">{{ r.period_he }}</span>{% endif %}
           {% if r.name_en %}<bdi dir="ltr" class="name-en">{{ r.name_en }}</bdi>{% endif %}
           {% if r.note_he %}<span class="row-note">{{ r.note_he }}</span>{% endif %}
         </th>
@@ -462,7 +460,7 @@
       {% endfor %}
     </tbody>
   </table>
-  <p class="table-foot">הסימן (+/-) מראה את כיוון המספר והצבע מראה אם השינוי לטובה. בחוב להון ירידה נחשבת לשינוי לטובה. כל החישובים בקוד, מתוך נתוני <bdi dir="ltr">XBRL</bdi> של SEC.</p>
+  <p class="table-foot">בחוב להון ירידה נחשבת לשינוי לטובה. כל המספרים מחושבים מנתוני <bdi dir="ltr">XBRL</bdi> של SEC.</p>
 </section>
 
 <section class="panel news" id="news" data-status="{{ w.status }}">
