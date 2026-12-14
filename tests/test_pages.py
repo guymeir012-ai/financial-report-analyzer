@@ -594,7 +594,8 @@ def test_reading_same_stage_is_shown_as_staying(nvda_submissions, nvda_facts):
     q = comparison(html, "quarter")
     assert 'data-from="4" data-to="4"' in q
     assert re.search(r'נשארה בשלב <bdi dir="ltr" class="num">4</bdi>', q) and "משלב" not in q
-    assert "ירידה או עמידה באותו שלב: לא מעניינת ללונג" in q
+    # the rule is the method's, and the page says so: the system itself never tells anyone what to trade
+    assert '<p class="stage-verdict">לפי השיטה, ירידה או עמידה באותו שלב: לא מעניינת ללונג, אפשר לבחון לשורט.</p>' in q
     assert "מעבר מהפסד נקי של 26.4 מיליארד דולר להפסד נקי של 8 מיליארד דולר." in reading(html)
     assert '<ul class="highlights">' not in reading(html)
 
@@ -1591,3 +1592,22 @@ def test_a_report_that_cannot_be_read_still_gets_the_lines_of_the_ratios(nvda_cl
     assert "אין מספיק נתונים כדי למקם את החברה במודל שבעת השלבים." in block and "<mark>" not in block
     assert re.findall(r'data-point="(\w+)"', block) == ["margin_down", "debt"]
     assert "לא נמצאה נקודת חוזק במספרים של הדוח." in side(block, "strong")
+
+
+def test_the_product_is_called_by_its_name_on_every_screen(nvda_client):
+    """The bar and the browser tab carry the product's name; the analyzer is one part of it."""
+    http = create_app(nvda_client).test_client()
+    for path, title in (("/", "Tradix99"), ("/summary/NVDA", "סיכום · NVDA"), ("/no-such-page", None)):
+        html = text_of(http.get(path))
+        assert '<a class="brand" href="/"><bdi dir="ltr">Tradix99</bdi></a>' in html and "מנתח דוחות כספיים" not in html
+        if title:
+            assert f"<title>{title}</title>" in html
+    templates = Path(__file__).resolve().parent.parent / "frontend" / "templates"
+    assert "· Tradix99{% endblock %}" in (templates / "account.html").read_text(encoding="utf-8")
+    assert all("מנתח דוחות כספיים" not in t.read_text(encoding="utf-8") for t in templates.glob("*.html"))
+
+
+def test_a_verdict_that_is_not_about_a_trade_stands_as_it_is(nvda_client):
+    quarter = comparison(text_of(create_app(nvda_client).test_client().get("/summary/NVDA")), "quarter")
+    assert '<p class="stage-verdict">' in quarter and "לפי השיטה" not in quarter
+
