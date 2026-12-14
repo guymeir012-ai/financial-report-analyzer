@@ -264,7 +264,7 @@
           {% else %}
           <p class="stage-move">נשארה בשלב <bdi dir="ltr" class="num">{{ c.stage.to }}</bdi></p>
           {% endif %}
-          {% if c.stage.verdict_he %}<p class="stage-verdict">{{ c.stage.verdict_he }}</p>{% endif %}
+          {% if c.stage.verdict_he %}<p class="stage-verdict">{% if c.stage.verdict_he is string and "לשורט" in c.stage.verdict_he %}לפי השיטה, {% endif %}{{ c.stage.verdict_he }}</p>{% endif %}
           {% if c.stage.to_he %}<p class="stage-desc">שלב <bdi dir="ltr" class="num">{{ c.stage.to }}</bdi>: {{ c.stage.to_he }}</p>{% endif %}
           {% for note in c.stage.notes_he %}<p class="row-note">{{ note }}</p>{% endfor %}
         </div>
