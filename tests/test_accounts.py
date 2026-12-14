@@ -758,7 +758,7 @@ def test_home_lists_the_users_analyses_with_links_back(site):
     html = text_of(http.get("/"))
     row = stub.rows[0]
     block = re.search(r'<section class="panel recent".*?</section>', html, re.S).group(0)
-    assert "הניתוחים האחרונים שלכם" in block and f'href="/saved/{row["id"]}"' in block
+    assert "<h2>מדייקים את המהלך הבא</h2>" in block and f'href="/saved/{row["id"]}"' in block
     assert '<bdi dir="ltr" class="tag">NVDA</bdi>' in block and "NVIDIA CORP" in block
     assert '<bdi dir="ltr" class="num">10-Q</bdi>' in block and ">26.07.2026</bdi>" in block
     assert re.search(r'נשמר ב-<bdi dir="ltr" class="num">\d\d\.\d\d\.\d{4} \d\d:\d\d</bdi>', block)
