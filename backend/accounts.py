@@ -33,6 +33,7 @@ from flask import Flask, g, redirect, render_template, request, session, url_for
 from backend.config import (
     ConfigError, get_session_secret, get_site_url, get_supabase_anon_key, get_supabase_url,
 )
+from backend.conclusions import clean_conclusions
 from backend.filings import PERIODIC_FORMS
 from backend.news import safe_news_url
 from backend.supabase_client import (
@@ -54,7 +55,7 @@ ATTEMPTS, ATTEMPT_WINDOW = 20, 300   # failed sign-ins per address, per five min
 SIGNUPS, SIGNUP_WINDOW = 5, 3600     # sign-ups per address, per hour (an address is never proven by email)
 
 SNAPSHOT_VERSION = 1
-SNAPSHOT_PARTS = ("s", "v", "n", "w", "a")
+SNAPSHOT_PARTS = ("s", "v", "n", "w", "a", "k")   # "k", the conclusions, came later and may be missing
 MAX_SNAPSHOT_BYTES = 256_000        # a real page is 50 to 130 KB; the table refuses more than 300 KB
 MAX_SNAPSHOT_DEPTH = 40
 MAX_SNAPSHOT_NODES = 60_000         # values of any kind in a stored snapshot; a real page has a few thousand
@@ -177,7 +178,7 @@ def unpack_snapshot(row: dict[str, Any]) -> dict[str, Any] | None:
     snapshot = row.get("snapshot")
     if row.get("snapshot_version") != SNAPSHOT_VERSION or not isinstance(snapshot, dict):
         return None
-    s, v, n, w, a = (snapshot.get(part) for part in SNAPSHOT_PARTS)
+    s, v, n, w, a = (snapshot.get(part) for part in ("s", "v", "n", "w", "a"))
     if not all(isinstance(part, dict) for part in (s, v, n, w)) or not (a is None or isinstance(a, dict)):
         return None
     if not isinstance(s.get("latest"), dict) or not isinstance(s.get("rows"), list):
@@ -188,7 +189,7 @@ def unpack_snapshot(row: dict[str, Any]) -> dict[str, Any] | None:
             _recheck_links(snapshot.get(name), name == "w", budget)
     except (ValueError, RecursionError):
         return None
-    return {"s": s, "v": v, "n": n, "w": w, "a": a}
+    return {"s": s, "v": v, "n": n, "w": w, "a": a, "k": clean_conclusions(snapshot.get("k"))}
 
 
 def own_navigation() -> bool:

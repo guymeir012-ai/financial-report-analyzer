@@ -1469,3 +1469,119 @@ def test_page_has_no_long_dash_anywhere(http, nvda_submissions, nvda_facts):
     facts["facts"]["us-gaap"].pop("GrossProfit", None)
     for html in (text_of(http.get("/summary/NVDA")), text_of(page(make_client(nvda_submissions, facts), "/summary/NVDA"))):
         assert "\u2014" not in html and "\u2013" not in html
+
+
+# ---------- the conclusions: what is strong and what to check, above the proofs ----------
+
+from backend.ratios import analyze as _real_analyze  # noqa: E402
+
+def conclusions(html: str) -> str:
+    found = re.search(r'<section class="panel conclusions" id="conclusions">.*?</section>', html, re.S)
+    return found.group(0) if found else ""
+
+
+def point(block: str, key: str) -> str:
+    return re.search(rf'<li class="say-item" data-point="{key}">.*?</li>', block, re.S).group(0)
+
+
+def side(block: str, name: str) -> str:
+    return re.search(rf'<div class="say-side say-{name}" data-side="{name}">.*?</div>\s*(?=<div class="say-side|</div>\s*</section>)',
+                     block, re.S).group(0)
+
+
+def test_conclusions_open_the_analysis_with_what_the_sections_below_show(nvda_client):
+    resp = valuation_app(nvda_client).get("/summary/NVDA")
+    html = text_of(resp)
+    block = conclusions(html)
+    assert resp.status_code == 200 and html.count('class="panel conclusions"') == 1
+    assert html.index('class="panel summary-head"') < html.index('id="conclusions"') < html.index('id="reading"')
+    assert '<h2 class="say-label">המסקנות</h2>' in block
+    assert ("החברה עלתה משלב 6 לשלב 7, הגבוה במודל: <mark>צומחת, מתייעלת ומרוויחה יותר</mark>. "
+            "שלוש נקודות שווה לבדוק.") in block
+    strong, check = side(block, "strong"), side(block, "check")
+    assert "<h3>מה חזק</h3>" in strong and "<h3>מה לבדוק</h3>" in check
+    assert re.findall(r'data-point="(\w+)"', strong) == ["growth", "efficiency", "net_income"]
+    assert re.findall(r'data-point="(\w+)"', check) == ["margin_down", "debt", "valuation"]
+    growth = point(block, "growth")
+    assert 'href="#reading"' in growth and "ההכנסות יותר מהוכפלו מול הרבעון המקביל אשתקד." in growth
+    assert '<bdi dir="ltr" class="num say-value good"><span class="arrow" aria-hidden="true">▲</span> 105.9%</bdi>' in growth
+    assert "ההוצאות ירדו מ-39.2 ל-33.8 דולר על כל 100 דולר הכנסות." in point(block, "efficiency")
+    net = point(block, "net_income")
+    assert "הרווח הנקי גדל מ-26.4 מיליארד דולר ל-59.7 מיליארד דולר." in net and "say-value" not in net
+    margin = point(block, "margin_down")
+    assert 'href="#ratios"' in margin and "שיעור הרווח הנקי ירד" in margin and "מ-71.5% בדוח הקודם ל-62.0%." in margin
+    assert 'say-value bad"><span class="arrow" aria-hidden="true">▼</span> 9.4</bdi>' in margin
+    assert "חוב להון עלה מ-0.04 בדוח הקודם ל-0.15." in point(block, "debt")
+    value = point(block, "valuation")
+    assert 'href="#valuation"' in value and "יקרה מול עצמה, זולה מול המתחרות" in value
+    assert "מכפיל הרווח 25.6. החציון שלה ב-3 הרבעונים האחרונים 15.3, וחציון המתחרות 35.8." in value
+    assert '<bdi dir="ltr" class="num say-value neutral">25.6x</bdi>' in value
+    assert_clean(resp)
+    assert " style=" not in html and "—" not in block and "–" not in block
+
+
+def test_every_conclusion_leads_to_a_section_that_is_on_the_page(nvda_client):
+    html = text_of(valuation_app(nvda_client).get("/summary/NVDA"))
+    targets = set(re.findall(r'<a class="say-row" href="#(\w+)"', conclusions(html)))
+    assert targets == {"reading", "ratios", "valuation"}
+    for target in targets:
+        assert html.count(f' id="{target}"') == 1
+
+
+def test_conclusions_repeat_the_numbers_of_the_tables_below(nvda_client):
+    """The block may never show a number that the page below does not show."""
+    html = text_of(valuation_app(nvda_client).get("/summary/NVDA"))
+    assert "+105.9%" in line(reading(html), "revenue") and "-5.4 pp" in line(reading(html), "efficiency")
+    assert "62.0%" in row(html, "net_margin") and "0.15" in row(html, "debt_to_equity")
+    assert "5.4" in point(conclusions(html), "efficiency")
+
+
+def test_without_prices_the_conclusions_keep_what_the_report_alone_shows(http):
+    block = conclusions(text_of(http.get("/summary/NVDA")))
+    assert re.findall(r'data-point="(\w+)"', block) == ["growth", "efficiency", "net_income", "margin_down", "debt"]
+    assert "שתי נקודות שווה לבדוק." in block
+
+
+def test_conclusions_of_the_new_quarter_say_which_lines_come_from_the_filed_report(nvda_submissions, nvda_facts, nvda_announced):
+    html = text_of(announced_app(nvda_submissions, nvda_facts, nvda_announced)[0].get("/summary/NVDA"))
+    block = conclusions(html)
+    assert "ברבעון החדש החברה עלתה משלב 6 לשלב 7, הגבוה במודל" in block
+    assert "ההכנסות יותר מהוכפלו מול הרבעון המקביל אשתקד." in point(block, "growth")      # 103.2%, the new quarter
+    assert "103.2%" in point(block, "growth") and "מ-36.8 ל-33.1 דולר" in point(block, "efficiency")
+    assert "מ-31.9 מיליארד דולר ל-65.3 מיליארד דולר" in point(block, "net_income")
+    assert "לפי הדוח האחרון שהוגש." in point(block, "margin_down") and "לפי הדוח האחרון שהוגש." in point(block, "debt")
+    assert "הדוח האחרון" not in point(block, "growth")
+
+
+def test_a_crash_in_the_conclusions_leaves_the_rest_of_the_page(nvda_client, monkeypatch, caplog):
+    import backend.app as app_module
+
+    def boom(*args, **kwargs):
+        raise ZeroDivisionError("secret-internal-detail")
+
+    monkeypatch.setattr(app_module, "build_conclusions", boom)
+    resp = valuation_app(nvda_client).get("/summary/NVDA")
+    html = text_of(resp)
+    assert resp.status_code == 200 and conclusions(html) == "" and 'data-basis="quarter"' in html
+    assert 'data-key="gross_margin"' in html and "secret-internal-detail" not in html and "Conclusions failed" in caplog.text
+    assert_clean(resp)
+
+
+def test_no_readable_report_and_no_ratio_to_speak_of_means_no_conclusions(nvda_client, monkeypatch):
+    import backend.app as app_module
+
+    monkeypatch.setattr(app_module, "report_analysis", lambda *a, **k: (_ for _ in ()).throw(KeyError("x")))
+    monkeypatch.setattr(app_module, "analyze", lambda *a, **k: {**_real_analyze(*a, **k), "previous": None})
+    html = text_of(create_app(nvda_client).test_client().get("/summary/NVDA"))
+    assert conclusions(html) == "" and 'data-key="gross_margin"' in html
+
+
+
+def test_a_report_that_cannot_be_read_still_gets_the_lines_of_the_ratios(nvda_client, monkeypatch):
+    import backend.app as app_module
+
+    monkeypatch.setattr(app_module, "report_analysis", lambda *a, **k: (_ for _ in ()).throw(KeyError("x")))
+    block = conclusions(text_of(create_app(nvda_client).test_client().get("/summary/NVDA")))
+    assert "אין מספיק נתונים כדי למקם את החברה במודל שבעת השלבים." in block and "<mark>" not in block
+    assert re.findall(r'data-point="(\w+)"', block) == ["margin_down", "debt"]
+    assert "לא נמצאה נקודת חוזק במספרים של הדוח." in side(block, "strong")

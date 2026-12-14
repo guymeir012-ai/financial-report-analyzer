@@ -11,6 +11,7 @@ from backend import filings as f
 from backend.accounts import UNSET, setup_accounts
 from backend.announced_quarter import build_announced_quarter
 from backend.announcement import build_announcement, pending_announcement
+from backend.conclusions import build_conclusions
 from backend.config import (
     ConfigError, get_finnhub_key, get_price_cache_dir, get_sec_cache_dir, get_sec_user_agent,
     get_tiingo_key,
@@ -136,8 +137,12 @@ def create_app(client: SecClient | None = None, finnhub: Any = _UNSET, tiingo: A
             log.exception("Reading the results announcement failed")
             return None
 
-    def report_reading_for(loaded: dict[str, Any], filing: dict[str, Any]) -> dict[str, Any]:
-        """View model of the report-reading section; a problem here never takes the ratios page down."""
+    def report_reading_for(loaded: dict[str, Any], filing: dict[str, Any]) -> tuple[dict[str, Any], Any, Any]:
+        """View model of the report-reading section, with the results it was built from.
+
+        A problem here never takes the ratios page down. The second and third values are the report
+        analysis and the announced quarter that the view shows, or None for a part it does not show.
+        """
         announced = announced_quarter_for(loaded)
         try:
             result = report_analysis(filing_periods(loaded["facts_json"], f.Filing(**filing)))
@@ -146,14 +151,23 @@ def create_app(client: SecClient | None = None, finnhub: Any = _UNSET, tiingo: A
             result = None
         if announced is not None:
             try:
-                return build_niv_view(result, announced)
+                return build_niv_view(result, announced), result, announced
             except Exception:  # noqa: BLE001 - logged, the section is shown without the new quarter
                 log.exception("Showing the announced quarter failed")
         try:
-            return build_niv_view(result)
+            return build_niv_view(result), result, None
         except Exception:  # noqa: BLE001 - logged, the section shows "unavailable"
             log.exception("Report reading failed")
-            return build_niv_view(None)
+            return build_niv_view(None), None, None
+
+    def conclusions_for(reading: tuple[dict[str, Any], Any, Any], analysis: dict[str, Any],
+                        valuation: dict[str, Any] | None) -> dict[str, Any] | None:
+        """The conclusions block; a problem here never takes the page down, the block is simply not shown."""
+        try:
+            return build_conclusions(*reading, analysis, valuation)
+        except Exception:  # noqa: BLE001 - logged
+            log.exception("Conclusions failed")
+            return None
 
     def news_for(loaded: dict[str, Any], filing: dict[str, Any]) -> dict[str, Any]:
         """The news of the report's period; a problem here never takes the ratios page down."""
@@ -223,10 +237,11 @@ def create_app(client: SecClient | None = None, finnhub: Any = _UNSET, tiingo: A
         filing = analysis["latest"]["filing"]
         valuation = valuation_for(loaded)
         v = build_valuation_view(valuation, filing.get("report_date", ""))
-        n = report_reading_for(loaded, filing)
+        reading = report_reading_for(loaded, filing)
+        n = reading[0]
         w = build_news_view(news_for(loaded, filing))
         a = build_announcement_view(announcement_for(loaded, filing, valuation), analysed=n["announced"])
-        views = {"s": s, "v": v, "n": n, "w": w, "a": a}
+        views = {"s": s, "v": v, "n": n, "w": w, "a": a, "k": conclusions_for(reading, analysis, valuation)}
         save_state = accounts.save(s["ticker"], s["company"], filing, views) if accounts else None
         return render_template("summary.html", **views, save_state=save_state)
 

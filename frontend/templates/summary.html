@@ -136,6 +136,25 @@
 {% endif %}
 {% endmacro %}
 
+{% macro say_items(items, mark, empty) %}
+{% if items %}
+<ul class="say-list">
+  {% for it in items %}
+  {% set tone = it.tone if it.tone in ("good", "bad") else "neutral" %}
+  <li class="say-item" data-point="{{ it.key }}">
+    {% if it.to in ("reading", "ratios", "valuation") %}<a class="say-row" href="#{{ it.to }}">{% else %}<div class="say-row">{% endif %}
+      <span class="say-mark" aria-hidden="true">{{ mark }}</span>
+      <span class="say-body"><strong class="say-title">{{ it.title }}</strong> <span class="say-text">{{ it.text }}</span></span>
+      {% if it.value %}<bdi dir="ltr" class="num say-value {{ tone }}">{% if it.arrow in ("▲", "▼") %}<span class="arrow" aria-hidden="true">{{ it.arrow }}</span> {% endif %}{{ it.value }}</bdi>{% endif %}
+    {% if it.to in ("reading", "ratios", "valuation") %}</a>{% else %}</div>{% endif %}
+  </li>
+  {% endfor %}
+</ul>
+{% else %}
+<p class="status say-empty">{{ empty }}</p>
+{% endif %}
+{% endmacro %}
+
 {% block content %}
 {% if saved %}
 <div class="alert alert-notice saved-banner" id="saved">
@@ -189,6 +208,23 @@
 
 {% if s.notice_he %}
 <div class="alert alert-notice" role="note"><p>{{ s.notice_he }}</p></div>
+{% endif %}
+
+{% if k %}
+<section class="panel conclusions" id="conclusions">
+  <h2 class="say-label">המסקנות</h2>
+  <p class="say-lead">{{ k.lead }}{% if k.traits %}: <mark>{{ k.traits }}</mark>{% endif %}.{% if k.count %} {{ k.count }}{% endif %}</p>
+  <div class="say-sides">
+    <div class="say-side say-strong" data-side="strong">
+      <h3>מה חזק</h3>
+      {{ say_items(k.strong, "✓", "לא נמצאה נקודת חוזק במספרים של הדוח.") }}
+    </div>
+    <div class="say-side say-check" data-side="check">
+      <h3>מה לבדוק</h3>
+      {{ say_items(k.check, "?", "לא נמצאה נקודה לבדיקה במספרים של הדוח.") }}
+    </div>
+  </div>
+</section>
 {% endif %}
 
 <section class="panel reading" id="reading" data-status="{{ n.status }}">
@@ -387,7 +423,7 @@
   </div>
 </section>
 
-<section class="panel ratios">
+<section class="panel ratios" id="ratios">
   <div class="panel-head">
     <h2>יחסים פיננסיים</h2>
     <p class="legend">לחיצה על מספר מציגה את המקור שלו.

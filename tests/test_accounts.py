@@ -726,7 +726,8 @@ def test_build_row_refuses_what_the_table_would_refuse(nvda_client):
     filing = {"form": "10-Q", "accession": LATEST_ACCN, "report_date": "2026-07-26", "filing_date": "2026-08-26"}
     views = {"s": {"rows": []}, "v": {}, "n": {}, "w": {}, "a": None}
     good = build_row("NVDA", "NVIDIA CORP", filing, views)
-    assert good["snapshot"] == views and good["report_date"] == "2026-07-26"
+    # the conclusions are a part of their own, stored empty when a page has none
+    assert good["snapshot"] == {**views, "k": None} and good["report_date"] == "2026-07-26"
     assert build_row("BRK-B", "  ", filing, views)["company"] == "BRK-B"
     assert len(build_row("NVDA", "x" * 500, filing, views)["company"]) == 200
     assert build_row("NVDA", "N", {**filing, "report_date": "26.07.2026", "filing_date": None}, views)["report_date"] is None
@@ -743,7 +744,7 @@ def test_build_row_refuses_what_the_table_would_refuse(nvda_client):
 def test_pack_snapshot_is_plain_data_and_a_copy():
     views = {"s": {"rows": [1]}, "v": {}, "n": {}, "w": {}, "a": None, "extra": "dropped"}
     packed = pack_snapshot(views)
-    assert packed == {"s": {"rows": [1]}, "v": {}, "n": {}, "w": {}, "a": None}
+    assert packed == {"s": {"rows": [1]}, "v": {}, "n": {}, "w": {}, "a": None, "k": None}
     packed["s"]["rows"].append(2)
     assert views["s"]["rows"] == [1]
 
@@ -957,7 +958,9 @@ def test_links_in_a_snapshot_are_checked_again(site):
     assert 'הקישור מוביל אל <bdi dir="ltr" class="tag">news.example.org</bdi>' in html       # the real host
     assert "No link here" in html and "Nor here" in html
     hrefs = re.findall(r'href="([^"]+)"', main_of(html))
-    assert all(h.startswith(("https://www.sec.gov/", "https://news.example.org/", "/summary/NVDA")) for h in hrefs)
+    inside = {"#reading", "#ratios", "#valuation"}      # a conclusion leads to its proof on the same page
+    assert all(h in inside or h.startswith(("https://www.sec.gov/", "https://news.example.org/", "/summary/NVDA"))
+               for h in hrefs)
     assert_page_rules(resp)
 
 
@@ -1197,3 +1200,61 @@ def test_a_snapshot_with_odd_drawing_sizes_still_opens(site, art):
     assert "onmouseover" not in html and "lvl-101" not in html and "loss" not in reading_block(html)
     assert all(0 <= int(n) <= 100 for n in re.findall(r"lvl-(\d+)", html))
     assert not re.search(r'stroke-dasharray="(?!\d+(\.\d+)? 100")', html)
+
+
+# ---------- the conclusions inside a saved analysis ----------
+
+def conclusions_block(html: str) -> str:
+    found = re.search(r'<section class="panel conclusions" id="conclusions">.*?</section>', html, re.S)
+    return found.group(0) if found else ""
+
+
+def test_a_saved_analysis_keeps_its_conclusions(site):
+    http, stub = site
+    sign_up(http)
+    live = conclusions_block(text_of(http.get("/summary/NVDA")))
+    stored = stub.rows[0]["snapshot"]["k"]
+    assert live and stored["lead"].startswith("החברה עלתה משלב 6 לשלב 7") and len(stored["strong"]) == 3
+    assert conclusions_block(text_of(saved_page(http, stub))) == live
+
+
+def test_an_analysis_saved_before_the_conclusions_still_opens(site):
+    resp = tampered(site, lambda row: row["snapshot"].pop("k"))
+    html = text_of(resp)
+    assert resp.status_code == 200 and conclusions_block(html) == "" and "96,221" in html and 'id="reading"' in html
+    assert_page_rules(resp)
+
+
+@pytest.mark.parametrize("stored", [
+    None, "x", 7, [], {}, {"lead": "", "strong": [], "check": []}, {"lead": "משפט", "strong": "x", "check": []},
+    {"lead": {"a": 1}, "strong": [], "check": []}, {"lead": "משפט", "check": []},
+])
+def test_stored_conclusions_that_are_not_ours_are_left_out(site, stored):
+    resp = tampered(site, lambda row: row["snapshot"].update(k=stored))
+    html = text_of(resp)
+    assert resp.status_code == 200 and conclusions_block(html) == "" and "96,221" in html
+
+
+def test_stored_conclusions_are_shown_as_text_and_nothing_more(site):
+    xss = '"><script>alert(1)</script><img src=x onerror=alert(2)>'
+
+    def change(row):
+        row["snapshot"]["k"] = {
+            "lead": xss, "traits": xss, "count": xss,
+            "strong": [{"key": xss, "title": xss, "text": xss, "value": xss, "tone": 'good" onclick="x',
+                        "arrow": "<b>", "to": "javascript:alert(1)"},
+                       {"key": "ok", "title": "כותרת", "text": "טקסט", "value": "1.0", "tone": "bad", "arrow": "▼",
+                        "to": "https://evil.example/"}],
+            "check": [None, 5, {"title": "רק כותרת"}],
+        }
+
+    resp = tampered(site, change)
+    html = text_of(resp)
+    block = conclusions_block(html)
+    assert resp.status_code == 200 and block
+    assert "<script" not in html and "<img" not in block and "onclick" not in block and "onerror=alert(2)>" not in block
+    assert "javascript:" not in html and "evil.example" not in html and 'href="' not in block
+    assert block.count('<div class="say-row">') == 2 and '<a class="say-row"' not in block
+    assert 'say-value neutral"' in block and 'say-value bad"><span class="arrow" aria-hidden="true">▼</span> 1.0</bdi>' in block
+    assert "לא נמצאה נקודה לבדיקה במספרים של הדוח." in block
+    assert_page_rules(resp)

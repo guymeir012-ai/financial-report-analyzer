@@ -457,6 +457,39 @@ p { margin: 0; }
 .explanation p:first-of-type { margin-bottom: 6px; color: var(--text); font-size: 24px; font-weight: 700; letter-spacing: -0.015em; line-height: 1.3; max-width: 30em; text-wrap: balance; }
 .val-warning { grid-column: 1 / -1; margin: 0; }
 
+/* ---- the conclusions: one quiet sheet above the proofs, a sentence and two short lists ---- */
+.conclusions { padding: 30px 34px 26px; }
+.say-label { color: var(--muted); font-size: 13.5px; font-weight: 500; letter-spacing: 0; }
+.say-lead { margin-top: 12px; max-width: 27em; font-size: 28px; font-weight: 700; line-height: 1.32; letter-spacing: -0.015em; text-wrap: balance; }
+.say-lead mark { color: inherit; background: linear-gradient(transparent 64%, rgba(245, 181, 68, 0.34) 0); }
+.say-sides { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 44px; margin-top: 28px; }
+.say-side h3 { margin: 0; padding: 0 0 10px; border-bottom: 1px solid var(--border-soft); color: var(--muted); font-size: 13.5px; font-weight: 500; }
+.say-list { list-style: none; margin: 0; padding: 0; }
+.say-item + .say-item { border-top: 1px solid var(--border-soft); }
+.say-row {
+  display: grid; grid-template-columns: 22px minmax(0, 1fr) auto; align-items: start; gap: 4px 13px;
+  margin-inline: -12px; padding: 14px 12px; border-radius: var(--r-s); color: inherit;
+}
+a.say-row:hover { text-decoration: none; }
+@media (hover: hover) and (pointer: fine) {
+  a.say-row:hover { background: rgba(255, 255, 255, 0.045); }
+}
+.say-mark {
+  display: grid; place-items: center; width: 22px; height: 22px; margin-top: 1px; border-radius: 50%;
+  font-size: 12px; font-weight: 700; line-height: 1;
+}
+.say-strong .say-mark { color: var(--good); background: var(--good-bg); box-shadow: inset 0 0 0 1px rgba(61, 220, 151, 0.4); }
+.say-check .say-mark { color: var(--primary); background: rgba(245, 181, 68, 0.1); box-shadow: inset 0 0 0 1px rgba(245, 181, 68, 0.4); }
+.say-title { display: block; font-size: 16px; font-weight: 700; }
+.say-text { display: block; margin-top: 2px; color: var(--text-dim); font-size: 14.5px; line-height: 1.55; }
+.say-value { padding-top: 1px; font-size: 15.5px; font-weight: 700; white-space: nowrap; }
+.say-value.neutral { color: var(--text-dim); }
+.say-value .arrow { font-size: 10px; }
+.say-empty { padding: 14px 0; }
+@media (prefers-reduced-motion: no-preference) {
+  a.say-row { transition: background-color 140ms ease-out; }
+}
+
 /* ---- results announced after the last filed report ---- */
 .fresh { padding: 22px 28px 24px; margin-bottom: 20px; box-shadow: 0 0 0 1px var(--warn-line); }
 .fresh h2 { font-size: 20px; color: var(--warn); }
@@ -559,6 +592,9 @@ span.news-title.status { color: var(--muted); font-weight: 400; }
   .panel-head { padding-inline: 20px; }
   .news-wrap { padding: 4px 20px 20px; }
   .fresh { padding: 18px 20px 20px; }
+  .conclusions { padding: 22px 20px 16px; }
+  .say-lead { font-size: 22px; }
+  .say-sides { grid-template-columns: minmax(0, 1fr); gap: 18px; margin-top: 22px; }
   .news-item { grid-template-columns: 1fr; }
   .points-table, .points-table tbody, .points-table tr, .points-table th, .points-table td { display: block; width: auto; }
   .points-table thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
