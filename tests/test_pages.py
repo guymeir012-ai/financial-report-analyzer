@@ -339,7 +339,7 @@ def test_security_headers_everywhere(http, path):
         "default-src 'self'; style-src 'self' fonts.googleapis.com; font-src fonts.gstatic.com; "
         "script-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'")
     assert headers["X-Content-Type-Options"] == "nosniff"
-    assert headers["Referrer-Policy"] == "no-referrer"
+    assert headers["Referrer-Policy"] == "same-origin"
     assert headers["X-Frame-Options"] == "DENY"
 
 
@@ -966,7 +966,7 @@ def test_news_page_keeps_csp_and_has_no_scripts_or_inline_styles(nvda_client):
     resp = news_app(nvda_client)[0].get("/summary/NVDA")
     html = text_of(resp)
     assert resp.headers["Content-Security-Policy"] == CSP and "script-src 'none'" in CSP
-    assert resp.headers["Referrer-Policy"] == "no-referrer"
+    assert resp.headers["Referrer-Policy"] == "same-origin"
     assert " style=" not in html and "<style" not in html and "<script" not in html.lower()
     assert "<img" not in html and "<iframe" not in html and " on" not in re.sub(r">[^<]*<", "><", news_section(html))
 

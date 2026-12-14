@@ -89,7 +89,8 @@ MISMATCH_HE = "שתי הסיסמאות לא זהות."
 SIGNUP_FAILED_HE = "ההרשמה לא הושלמה. אם כבר נרשמתם עם הכתובת הזו, אפשר להיכנס."
 SIGNUP_CLOSED_HE = "ההרשמה סגורה כרגע."
 CONFIRM_SENT_HE = "שלחנו מייל אישור לכתובת שהזנתם. אחרי האישור אפשר להיכנס."
-CONFIRMED_HE = "כתובת המייל אושרה. אפשר להיכנס."
+# says nothing about what happened: the address of this page can be typed by anyone
+CONFIRMED_HE = "אם אישרת את כתובת המייל, אפשר להיכנס."
 CONFIRM_FAILED_HE = ("הקישור כבר לא בתוקף. אם הכתובת כבר אושרה, אפשר להיכנס. "
                      "אם לא, הירשמו שוב עם אותה כתובת ונשלח קישור חדש.")
 SAVED_MISSING_HE = "הניתוח השמור לא נמצא."
@@ -211,7 +212,9 @@ def own_navigation() -> bool:
     Browsers send the session cookie on a link or a redirect from any site (SameSite=Lax), and
     opening a summary saves it. Without this check another site could fill a signed-in user's list,
     and push their real analyses out of it. Modern browsers say where a request came from in
-    Sec-Fetch-Site; for older ones the Referer is compared with this site.
+    Sec-Fetch-Site; for older ones the Referer is compared with this site (the pages ask the
+    browser to send it inside the site, see Referrer-Policy). A request that says neither is not
+    taken as the user's own: the page opens, nothing is saved, and the page offers to save it.
     """
     if request.method != "GET":
         return False
@@ -220,7 +223,7 @@ def own_navigation() -> bool:
         return site.strip().lower() in ("same-origin", "none")
     referer = request.headers.get("Referer")
     if not referer:
-        return True
+        return False
     try:
         theirs, ours = urlsplit(referer), urlsplit(request.host_url)
     except ValueError:

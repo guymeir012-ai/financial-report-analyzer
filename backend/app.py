@@ -7,6 +7,7 @@ from typing import Any
 from flask import Flask, jsonify, render_template, request
 from flask.templating import Environment as FlaskEnvironment
 from werkzeug.exceptions import HTTPException
+from werkzeug.middleware.proxy_fix import ProxyFix
 
 from backend import filings as f
 from backend.accounts import UNSET, setup_accounts
@@ -14,8 +15,7 @@ from backend.announced_quarter import build_announced_quarter
 from backend.announcement import build_announcement, pending_announcement
 from backend.conclusions import build_conclusions
 from backend.config import (
-    ConfigError, get_finnhub_key, get_price_cache_dir, get_sec_cache_dir, get_sec_user_agent,
-    get_tiingo_key,
+    ConfigError, get_finnhub_key, get_price_cache_dir, get_sec_cache_dir, get_sec_user_agent, get_tiingo_key, get_trusted_proxies,
 )
 from backend.news import build_news, unavailable_news
 from backend.prices import FinnhubClient, TiingoClient
@@ -57,10 +57,14 @@ CSP = (
     "default-src 'self'; style-src 'self' fonts.googleapis.com; font-src fonts.gstatic.com; "
     "script-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'"
 )
+# sent only on a page that arrived over https: from then on the browser refuses plain http here
+HSTS = "max-age=31536000"
 SECURITY_HEADERS = {
     "Content-Security-Policy": CSP,
     "X-Content-Type-Options": "nosniff",
-    "Referrer-Policy": "no-referrer",
+    # inside the site the browser says which page a click came from (an older browser has no other
+    # way to show that a summary was opened from this site); other sites are told nothing
+    "Referrer-Policy": "same-origin",
     "X-Frame-Options": "DENY",
 }
 
@@ -86,17 +90,32 @@ class DataEnvironment(FlaskEnvironment):
         return super().getattr(obj, attribute)
 
 
+def _trusted_proxies() -> int:
+    try:
+        return get_trusted_proxies()
+    except ConfigError as exc:
+        log.error("TRUSTED_PROXIES is ignored: %s", exc)
+        return 0
+
+
 def create_app(client: SecClient | None = None, finnhub: Any = _UNSET, tiingo: Any = _UNSET,
-               supabase: Any = UNSET, session_secret: Any = UNSET, site_url: Any = UNSET) -> Flask:
+               supabase: Any = UNSET, session_secret: Any = UNSET, site_url: Any = UNSET,
+               trusted_proxies: int | None = None) -> Flask:
     """`finnhub` / `tiingo`: a client, None (not configured), or unset = built from .env on first use.
 
     `supabase` / `session_secret`: the same for login and saved analyses; without both there is no login.
+    `trusted_proxies`: how many reverse proxies stand in front of the server; None = TRUSTED_PROXIES in .env.
     """
     app = Flask(
         __name__,
         template_folder=str(FRONTEND_DIR / "templates"),
         static_folder=str(FRONTEND_DIR / "static"),
     )
+    proxies = _trusted_proxies() if trusted_proxies is None else trusted_proxies
+    if proxies:
+        # the visitor's address (for the sign-in limit) and the https of the connection (for the
+        # security headers) come from the proxy, for exactly this many hops and no header more
+        app.wsgi_app = ProxyFix(app.wsgi_app, x_for=proxies, x_proto=proxies, x_host=0, x_port=0, x_prefix=0)
     app.json.ensure_ascii = False
     app.json.sort_keys = False
     app.jinja_environment = DataEnvironment
@@ -230,6 +249,8 @@ def create_app(client: SecClient | None = None, finnhub: Any = _UNSET, tiingo: A
     def _security_headers(resp):
         for name, value in SECURITY_HEADERS.items():
             resp.headers[name] = value
+        if request.is_secure:
+            resp.headers["Strict-Transport-Security"] = HSTS
         return resp
 
     # ---- pages ----
