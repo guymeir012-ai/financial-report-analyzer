@@ -25,7 +25,8 @@ def block_network(request, monkeypatch):
     monkeypatch.delenv("FINNHUB_API_KEY", raising=False)
     monkeypatch.delenv("TIINGO_API_KEY", raising=False)
     # ... and never a real Supabase client: without these there is no login at all
-    for name in ("SUPABASE_URL", "SUPABASE_ANON_KEY", "SUPABASE_SERVICE_ROLE_KEY", "SESSION_SECRET_KEY"):
+    for name in ("SUPABASE_URL", "SUPABASE_ANON_KEY", "SUPABASE_SERVICE_ROLE_KEY", "SESSION_SECRET_KEY",
+                 "SITE_URL"):
         monkeypatch.delenv(name, raising=False)
 
     def refuse(*args, **kwargs):
@@ -296,6 +297,7 @@ class StubSupabase:
         self.tokens: dict[str, str] = {}                # access token -> user id
         self.refresh_tokens: dict[str, str] = {}        # refresh token -> user id
         self.rows: list[dict[str, Any]] = []
+        self.pending: dict[str, dict[str, Any]] = {}    # email -> {challenge, redirect_to}, until confirmed
         self.calls: list[tuple] = []
         self.fail: dict[str, Exception] = {}            # method name -> error to raise
 
@@ -322,24 +324,40 @@ class StubSupabase:
         self.users[email] = {"id": str(self._uuid.uuid4()), "password": password}
         return self.users[email]["id"]
 
-    def sign_up(self, email, password):
+    def sign_up(self, email, password, code_challenge=None, redirect_to=None):
         from backend.supabase_client import UserExists
 
         self.calls.append(("sign_up", email))
         self._maybe_fail("sign_up")
-        if email in self.users:
-            raise UserExists(422, "user_already_exists")
-        user_id = self.add_user(email, password)
-        return None if self.confirm_email else self._session(user_id, email)
+        if not self.confirm_email:
+            if email in self.users:
+                raise UserExists(422, "user_already_exists")
+            return self._session(self.add_user(email, password), email)   # a challenge is ignored here
+        # As at Supabase when it wants confirmed emails: a repeated sign-up is answered like a new one
+        # (so nobody learns whether the address is registered), and it never replaces the password.
+        if email not in self.users:
+            self.add_user(email, password)
+            self.pending[email] = {}
+        if email in self.pending:                      # not confirmed yet: the email goes out (again)
+            self.pending[email] = {"challenge": code_challenge, "redirect_to": redirect_to}
+        return None
+
+    def click_email_link(self, email):
+        """What Supabase does when the link in the confirmation email is opened: the address is
+        confirmed there and then, and the visitor is sent back with a one-time code. Returns the code."""
+        del self.pending[email]
+        return str(self._uuid.uuid4())
 
     def sign_in(self, email, password):
-        from backend.supabase_client import InvalidCredentials
+        from backend.supabase_client import EmailNotConfirmed, InvalidCredentials
 
         self.calls.append(("sign_in", email))
         self._maybe_fail("sign_in")
         user = self.users.get(email)
         if user is None or user["password"] != password:
             raise InvalidCredentials(400, "invalid_credentials")
+        if email in self.pending:
+            raise EmailNotConfirmed(400, "email_not_confirmed")
         return self._session(user["id"], email)
 
     def refresh(self, refresh_token):

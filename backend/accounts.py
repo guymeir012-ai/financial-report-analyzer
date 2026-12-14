@@ -14,6 +14,8 @@ How the pieces are kept safe:
 When SUPABASE_URL, SUPABASE_ANON_KEY and SESSION_SECRET_KEY are not all set, none of this is
 registered: the analyzer works as before, with no login.
 """
+import base64
+import hashlib
 import hmac
 import json
 import logging
@@ -28,7 +30,9 @@ from urllib.parse import urlsplit
 
 from flask import Flask, g, redirect, render_template, request, session, url_for
 
-from backend.config import ConfigError, get_session_secret, get_supabase_anon_key, get_supabase_url
+from backend.config import (
+    ConfigError, get_session_secret, get_site_url, get_supabase_anon_key, get_supabase_url,
+)
 from backend.filings import PERIODIC_FORMS
 from backend.news import safe_news_url
 from backend.supabase_client import (
@@ -61,6 +65,8 @@ COOKIE_NAME = "__Host-session"
 _EMAIL_RE = re.compile(r"[^\s@]+@[^\s@]+\.[^\s@]+")
 _TICKER_RE = re.compile(r"[A-Z0-9.-]{1,10}")
 _ACCESSION_RE = re.compile(r"[0-9]{10}-[0-9]{2}-[0-9]{6}")
+_CODE_RE = re.compile(r"[A-Za-z0-9_-]{8,200}")      # the one-time code of a confirmation link
+CONFIRM_PATH = "/confirmed"
 
 BAD_FORM_HE = "פג תוקף הטופס. רעננו את העמוד ונסו שוב."
 MISSING_HE = "יש להזין כתובת מייל תקינה וסיסמה."
@@ -75,6 +81,9 @@ MISMATCH_HE = "שתי הסיסמאות אינן זהות."
 SIGNUP_FAILED_HE = "ההרשמה לא הושלמה. אם כבר נרשמתם עם הכתובת הזו, אפשר להיכנס."
 SIGNUP_CLOSED_HE = "ההרשמה סגורה כרגע."
 CONFIRM_SENT_HE = "נשלח מייל אישור לכתובת שהוזנה. אחרי האישור אפשר להיכנס."
+CONFIRMED_HE = "כתובת המייל אושרה. אפשר להיכנס."
+CONFIRM_FAILED_HE = ("הקישור כבר אינו תקף. אם הכתובת כבר אושרה, אפשר להיכנס. "
+                     "אם לא, הרשמה נוספת עם אותה כתובת שולחת קישור חדש.")
 SAVED_MISSING_HE = "הניתוח השמור לא נמצא."
 SAVED_UNREADABLE_HE = "הניתוח נשמר בגרסה קודמת של המערכת ואי אפשר להציג אותו. אפשר לפתוח ניתוח עדכני מדף הבית."
 SAVED_UNAVAILABLE_HE = "הניתוחים השמורים אינם זמינים כרגע. נסו שוב בעוד מספר דקות."
@@ -383,11 +392,36 @@ class Accounts:
         return self._as_user(lambda token: self._supabase.get_analysis(token, analysis_id))
 
 
+def _confirm_address(site_url: Any) -> str | None:
+    """Where the link of a confirmation email comes back to, or None to leave it to the project's own
+    setting. Taken only from SITE_URL, never from the request, so a forged Host header cannot move it."""
+    if site_url is UNSET:
+        try:
+            site_url = get_site_url()
+        except ConfigError as exc:
+            log.error("SITE_URL is ignored: %s", exc)
+            site_url = None
+    return site_url.rstrip("/") + CONFIRM_PATH if site_url else None
+
+
+def unanswerable_challenge() -> str:
+    """A PKCE challenge (SHA-256) whose answer is thrown away on the spot.
+
+    With a challenge, the link of the confirmation email comes back carrying a one-time code and not
+    login tokens. Nobody keeps the answer, so that code can never become a login: it may sit in
+    the address bar, the browser history or a request log and is worth nothing. Confirming an
+    address therefore never signs anyone in; the password does.
+    """
+    digest = hashlib.sha256(secrets.token_bytes(48)).digest()
+    return base64.urlsafe_b64encode(digest).rstrip(b"=").decode("ascii")
+
+
 def setup_accounts(app: Flask, supabase: Any = UNSET, session_secret: Any = UNSET,
                    limiter: AttemptLimiter | None = None,
-                   signup_limiter: AttemptLimiter | None = None) -> Accounts | None:
+                   signup_limiter: AttemptLimiter | None = None, site_url: Any = UNSET) -> Accounts | None:
     """Register login and saved analyses on the app. Returns None (and registers nothing) when login is off."""
     supabase, secret = _resolve(supabase, session_secret)
+    confirm_address = _confirm_address(site_url) if supabase is not None else None
 
     @app.context_processor
     def _account_context():
@@ -447,7 +481,9 @@ def setup_accounts(app: Flask, supabase: Any = UNSET, session_secret: Any = UNSE
         if accounts.user():
             return home()
         if request.method == "GET":
-            return form_page("login")
+            notice = {"confirmed": CONFIRMED_HE}.get(request.args.get("from", ""))
+            message = {"link": CONFIRM_FAILED_HE}.get(request.args.get("from", ""))
+            return form_page("login", message=message, notice=notice)
         email, password = credentials()
         if not email or not password or len(password) > 1000:
             return form_page("login", 400, MISSING_HE, email)
@@ -487,7 +523,8 @@ def setup_accounts(app: Flask, supabase: Any = UNSET, session_secret: Any = UNSE
         if not signup_limiter.allow(request.remote_addr or "?"):
             return form_page("signup", 429, TOO_MANY_HE, email)
         try:
-            auth = supabase.sign_up(email, password)
+            auth = supabase.sign_up(email, password, code_challenge=unanswerable_challenge(),
+                                    redirect_to=confirm_address)
         except WeakPassword:
             return form_page("signup", 400, WEAK_PASSWORD_HE, email)
         except (UserExists, InvalidInput):
@@ -503,6 +540,31 @@ def setup_accounts(app: Flask, supabase: Any = UNSET, session_secret: Any = UNSE
             return form_page("login", 200, notice=CONFIRM_SENT_HE)
         accounts.start(auth)
         return home()
+
+    def confirmation_landing():
+        if accounts.user():
+            return home()
+        came_with_a_code = _CODE_RE.fullmatch(request.args.get("code", "")) is not None
+        return redirect(url_for("login", **{"from": "confirmed" if came_with_a_code else "link"}), 303)
+
+    @app.get(CONFIRM_PATH)
+    def confirmed():
+        """Where the link of a confirmation email lands, after Supabase has checked it.
+
+        A one-time code in the address means Supabase accepted the link; anything else means it did
+        not. The code is not used for anything (see `unanswerable_challenge`), the session is not
+        touched, and nothing from the address is shown: the answer is one of two fixed redirects to
+        the sign-in page.
+        """
+        return confirmation_landing()
+
+    @app.before_request
+    def _confirmation_link_on_the_home_page():
+        # Supabase falls back to the project's own Site URL when SITE_URL is not set here or is not
+        # on its list of allowed addresses, and the link then lands on the home page
+        if request.method == "GET" and request.path == "/" and ("code" in request.args or "error_code" in request.args):
+            return confirmation_landing()
+        return None
 
     @app.post("/logout")
     def logout():

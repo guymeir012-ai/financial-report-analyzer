@@ -272,3 +272,41 @@ def test_sign_in_save_list_come_back_sign_out(settings, users, nvda_client):
     session = SupabaseClient(settings[0], settings[1]).sign_in(email, password)
     SupabaseClient(settings[0], settings[1])._send("DELETE", TABLE, token=session.access_token,
                                                    params={"ticker": "eq.NVDA"})
+
+
+def test_a_cookie_copied_before_sign_out_cannot_be_renewed(settings, users, nvda_client):
+    """Known limit, measured on the real project: a cookie copied before sign-out still opens the
+    account while its access token lives (an hour at most), and can never be renewed after that."""
+    email, password, _ = users[0]
+    app = create_app(nvda_client, finnhub=None, tiingo=None,
+                     supabase=SupabaseClient(settings[0], settings[1]), session_secret=settings[2])
+    http = app.test_client()
+    http.post("/login", data={"csrf_token": csrf_of(text_of(http.get("/login"))), "email": email,
+                              "password": password})
+    assert 'data-state="saved"' in text_of(http.get("/summary/NVDA"))
+    copied = http.get_cookie(acc.COOKIE_NAME).value
+    assert http.post("/logout", data={"csrf_token": csrf_of(text_of(http.get("/")))}).status_code == 303
+
+    thief = app.test_client()
+    thief.set_cookie(acc.COOKIE_NAME, copied)
+    during = text_of(thief.get("/"))
+    still_open = email in during and "NVIDIA CORP" in during
+    print(f"\ncopied cookie inside the token's lifetime: {'still open' if still_open else 'refused'}")
+
+    accounts = app.extensions["accounts"]
+    real_clock = accounts._clock
+    accounts._clock = lambda: real_clock() + 2 * 3600        # the app now sees the token as expired
+    after = text_of(thief.get("/"))
+    assert email not in after and "NVIDIA CORP" not in after and 'href="/login"' in after
+
+    session = SupabaseClient(settings[0], settings[1]).sign_in(email, password)
+    SupabaseClient(settings[0], settings[1])._send("DELETE", TABLE, token=session.access_token,
+                                                   params={"ticker": "eq.NVDA"})
+
+
+def test_nobody_can_call_the_projects_helper_function(client, a):
+    """Supabase's own helper that switches row level security on for new tables (rls_auto_enable)
+    must not be callable through the API, signed in or not."""
+    for token in (None, a.access_token):
+        resp = client._send("POST", "/rest/v1/rpc/rls_auto_enable", token=token, json={})
+        assert resp.status_code in (401, 403, 404), resp.status_code

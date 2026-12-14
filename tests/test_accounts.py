@@ -1,4 +1,5 @@
 """Login and saved analyses through Flask's test client, with the in-memory Supabase stub (no network)."""
+import base64
 import copy
 import json
 import logging
@@ -11,7 +12,8 @@ from backend import accounts as acc
 from backend.accounts import AttemptLimiter, build_row, pack_snapshot, unpack_snapshot
 from backend.app import CSP, create_app
 from backend.supabase_client import (
-    MAX_TOKEN_CHARS, EmailNotConfirmed, RateLimited, SessionExpired, SignupClosed, SupabaseError, WeakPassword,
+    MAX_TOKEN_CHARS, EmailNotConfirmed, RateLimited, SessionExpired, SignupClosed, SupabaseClient, SupabaseError,
+    WeakPassword,
 )
 from tests.conftest import (
     CLOSES, LATEST_ACCN, PEER_METRICS, QUOTE, TEST_SECRET, StubFinnhub, StubSupabase, StubTiingo,
@@ -237,6 +239,147 @@ def test_sign_up_when_the_project_wants_a_confirmed_email(nvda_client):
     html = text_of(resp)
     assert resp.status_code == 200 and acc.CONFIRM_SENT_HE in html and "<h1>כניסה</h1>" in html
     assert 'action="/logout"' not in text_of(http.get("/"))
+    blocked = sign_in(http)
+    assert blocked.status_code == 403 and acc.NOT_CONFIRMED_HE in text_of(blocked)
+
+
+# ---------- the link of the confirmation email ----------
+
+@pytest.fixture
+def waiting(nvda_client):
+    """A site whose project wants confirmed emails, and a browser that has just signed up."""
+    app, stub = make_app(nvda_client, StubSupabase(confirm_email=True), site_url="https://analyzer.example")
+    http = app.test_client()
+    sign_up(http)
+    return app, stub, http
+
+
+def test_a_challenge_and_the_return_address_go_out_with_the_sign_up(waiting):
+    app, stub, _ = waiting
+    first = stub.pending[EMAIL]
+    assert re.fullmatch(r"[A-Za-z0-9_-]{43}", first["challenge"])
+    assert first["redirect_to"] == "https://analyzer.example/confirmed"
+    sign_up(app.test_client())
+    assert stub.pending[EMAIL]["challenge"] != first["challenge"]       # a fresh one every time
+
+
+def test_the_answer_to_the_challenge_is_kept_nowhere(waiting):
+    """Nothing the browser holds, and nothing the server does later, can turn the link into a login."""
+    _, stub, http = waiting
+    cookie = http.get_cookie(acc.COOKIE_NAME).value
+    payload = cookie.split(".")[0]
+    held = json.loads(base64.urlsafe_b64decode(payload + "=" * (-len(payload) % 4)))
+    assert set(held) == {"csrf"}
+    assert not hasattr(SupabaseClient, "exchange_code") and not hasattr(stub, "exchange_code")
+
+
+@pytest.mark.parametrize("site_url,expected", [(None, None), ("https://analyzer.example", "https://analyzer.example/confirmed")])
+def test_the_return_address_never_comes_from_the_request(nvda_client, site_url, expected):
+    app, stub = make_app(nvda_client, StubSupabase(confirm_email=True), site_url=site_url)
+    http = app.test_client()
+    forged = "https://attacker.example"
+    token = csrf_of(text_of(http.get("/signup", base_url=forged)))
+    resp = http.post("/signup", base_url=forged, headers={"X-Forwarded-Host": "attacker.example"},
+                     data={"csrf_token": token, "email": EMAIL, "password": PASSWORD, "password2": PASSWORD})
+    assert resp.status_code == 200 and acc.CONFIRM_SENT_HE in text_of(resp)
+    assert stub.pending[EMAIL]["redirect_to"] == expected
+
+
+def test_a_bad_site_url_is_ignored_and_the_site_still_works(nvda_client, monkeypatch, caplog):
+    monkeypatch.setenv("SITE_URL", "http://analyzer.example/some/path")
+    app, stub = make_app(nvda_client, StubSupabase(confirm_email=True))
+    sign_up(app.test_client())
+    assert stub.pending[EMAIL]["redirect_to"] is None
+    assert "SITE_URL is ignored" in caplog.text and "some/path" not in caplog.text
+
+
+def test_site_url_from_the_environment(nvda_client, monkeypatch):
+    monkeypatch.setenv("SITE_URL", "http://localhost:5057/")
+    app, stub = make_app(nvda_client, StubSupabase(confirm_email=True))
+    sign_up(app.test_client())
+    assert stub.pending[EMAIL]["redirect_to"] == "http://localhost:5057/confirmed"
+
+
+@pytest.mark.parametrize("same_browser", [True, False])
+def test_the_link_confirms_and_never_signs_in(waiting, same_browser):
+    app, stub, http = waiting
+    visitor = http if same_browser else app.test_client()
+    calls_before = list(stub.calls)
+    resp = visitor.get("/confirmed?code=" + stub.click_email_link(EMAIL))
+    assert resp.status_code == 303 and resp.headers["Location"] == "/login?from=confirmed"
+    assert not resp.headers.getlist("Set-Cookie") and stub.calls == calls_before     # Supabase is not called
+    page = visitor.get(resp.headers["Location"])
+    assert acc.CONFIRMED_HE in text_of(page) and 'action="/logout"' not in text_of(visitor.get("/"))
+    assert_page_rules(page)
+    assert sign_in(visitor).status_code == 303 and EMAIL in text_of(visitor.get("/"))
+
+
+def test_the_link_can_be_opened_any_number_of_times_and_costs_nothing(waiting):
+    _, stub, http = waiting
+    code = stub.click_email_link(EMAIL)
+    calls_before = list(stub.calls)
+    for _ in range(30):
+        assert http.get("/confirmed?code=" + code).headers["Location"] == "/login?from=confirmed"
+    assert stub.calls == calls_before and 'action="/logout"' not in text_of(http.get("/"))
+
+
+@pytest.mark.parametrize("query", [
+    "", "?code=", "?code=short", "?code=" + "a" * 201, "?code=<script>alert(1)</script>", "?code=a%20b%0d%0ac" + "d" * 20,
+    "?error=access_denied&error_code=otp_expired&error_description=<b>Email+link+is+invalid</b>",
+])
+def test_a_link_that_did_not_work_says_so_and_shows_nothing_from_the_address(waiting, query):
+    app, stub, _ = waiting
+    visitor = app.test_client()
+    calls_before = list(stub.calls)
+    resp = visitor.get("/confirmed" + query)
+    assert resp.status_code == 303 and resp.headers["Location"] == "/login?from=link"
+    assert not resp.headers.getlist("Set-Cookie") and stub.calls == calls_before
+    html = text_of(visitor.get(resp.headers["Location"]))
+    assert acc.CONFIRM_FAILED_HE in html and "script" not in main_of(html) and "invalid" not in html
+
+
+@pytest.mark.parametrize("query,where", [
+    ("?code=5f0c2d0e-8a53-4d0c-9a39-0c1f6f0e7a11", "/login?from=confirmed"),
+    ("?error=access_denied&error_code=otp_expired", "/login?from=link"),
+])
+def test_a_link_that_lands_on_the_home_page_is_handled_the_same(waiting, query, where):
+    app, _, _ = waiting
+    resp = app.test_client().get("/" + query)
+    assert resp.status_code == 303 and resp.headers["Location"] == where
+
+
+def test_the_home_page_is_untouched_by_other_addresses(site):
+    http, _ = site
+    assert http.get("/?ticker=NVDA").status_code == 200 and http.get("/").status_code == 200
+
+
+def test_an_unknown_note_on_the_login_page_is_ignored(site):
+    http, _ = site
+    html = text_of(http.get("/login?from=<script>x</script>"))
+    assert acc.CONFIRMED_HE not in html and acc.CONFIRM_FAILED_HE not in html and "<script>x" not in html
+
+
+def test_a_signed_in_user_opening_the_link_goes_home(site):
+    http, stub = site
+    sign_up(http)
+    assert http.get("/confirmed?code=" + "a" * 32).headers["Location"] == "/"
+
+
+def test_the_link_page_is_get_only(waiting):
+    _, _, http = waiting
+    assert http.post("/confirmed", data={"csrf_token": form_token(http)}).status_code == 405
+
+
+def test_signing_up_again_with_a_waiting_address_never_replaces_the_password(waiting):
+    """Known limit, as at Supabase: whoever signs up first with an address sets its password. The
+    link only confirms; it never signs in, so the owner of the mailbox finds out at the first sign-in."""
+    app, stub, _ = waiting                                  # someone signed up first, with PASSWORD
+    owner = app.test_client()
+    resp = sign_up(owner, password="the owner's own 1")
+    assert resp.status_code == 200 and acc.CONFIRM_SENT_HE in text_of(resp)
+    owner.get("/confirmed?code=" + stub.click_email_link(EMAIL))
+    refused = sign_in(owner, password="the owner's own 1")
+    assert refused.status_code == 401 and 'action="/logout"' not in text_of(owner.get("/"))
 
 
 @pytest.mark.parametrize("error,status,message", [

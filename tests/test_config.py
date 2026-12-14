@@ -111,6 +111,32 @@ def test_supabase_url_refused_without_echoing_it(monkeypatch, value):
     assert value not in str(exc.value) and "pw" not in str(exc.value)
 
 
+@pytest.mark.parametrize("value,expected", [
+    ("https://analyzer.example", "https://analyzer.example"), ("https://analyzer.example/", "https://analyzer.example"),
+    ("http://localhost:5000", "http://localhost:5000"), ("http://127.0.0.1:5057/", "http://127.0.0.1:5057"),
+    ("  ", None),
+])
+def test_site_url_accepted(monkeypatch, value, expected):
+    from backend.config import get_site_url
+
+    monkeypatch.setenv("SITE_URL", value)
+    assert get_site_url() == expected
+
+
+@pytest.mark.parametrize("value", [
+    "http://analyzer.example", "analyzer.example", "https://analyzer.example/confirmed", "https://analyzer.example?x=1",
+    "https://user:pw@analyzer.example", "https://analyzer.example:notaport", "javascript:alert(1)",
+    "http://localhost.evil.example", "https://",
+])
+def test_site_url_refused_without_echoing_it(monkeypatch, value):
+    from backend.config import get_site_url
+
+    monkeypatch.setenv("SITE_URL", value)
+    with pytest.raises(ConfigError) as exc:
+        get_site_url()
+    assert value not in str(exc.value) and "pw" not in str(exc.value)
+
+
 def test_anon_key_accepted(monkeypatch):
     from backend.config import get_supabase_anon_key
 

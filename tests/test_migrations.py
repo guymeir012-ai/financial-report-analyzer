@@ -42,6 +42,10 @@ def test_visitors_get_no_access_at_all():
     assert "security definer" not in text and "bypassrls" not in text and "service_role" not in text
 
 
+def test_the_projects_helper_function_is_closed_to_api_callers():
+    assert "revoke execute on function public.rls_auto_enable() from public, anon, authenticated" in sql()
+
+
 def test_the_database_decides_the_owner_and_the_limits():
     text = sql()
     assert "user_id uuid not null default auth.uid() references auth.users (id) on delete cascade" in text
