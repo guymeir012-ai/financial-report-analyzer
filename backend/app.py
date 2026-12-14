@@ -5,6 +5,7 @@ from pathlib import Path
 from typing import Any
 
 from flask import Flask, jsonify, render_template, request
+from flask.templating import Environment as FlaskEnvironment
 from werkzeug.exceptions import HTTPException
 
 from backend import filings as f
@@ -67,6 +68,24 @@ SECURITY_HEADERS = {
 _UNSET: Any = object()
 
 
+class DataEnvironment(FlaskEnvironment):
+    """Templates read plain data, and some of it comes back from a saved row its user may have written.
+
+    `x.name` on a dictionary is its key and nothing else; on a text, a number or a list it is nothing.
+    It is never a method of the Python value, so a page cannot print one, memory address included.
+    """
+
+    def getattr(self, obj: Any, attribute: str) -> Any:
+        if isinstance(obj, dict):
+            try:
+                return obj[attribute]
+            except (KeyError, TypeError):
+                return self.undefined(obj=obj, name=attribute)
+        if isinstance(obj, (str, bytes, int, float, list, tuple)):
+            return self.undefined(obj=obj, name=attribute)
+        return super().getattr(obj, attribute)
+
+
 def create_app(client: SecClient | None = None, finnhub: Any = _UNSET, tiingo: Any = _UNSET,
                supabase: Any = UNSET, session_secret: Any = UNSET, site_url: Any = UNSET) -> Flask:
     """`finnhub` / `tiingo`: a client, None (not configured), or unset = built from .env on first use.
@@ -80,6 +99,7 @@ def create_app(client: SecClient | None = None, finnhub: Any = _UNSET, tiingo: A
     )
     app.json.ensure_ascii = False
     app.json.sort_keys = False
+    app.jinja_environment = DataEnvironment
     app.jinja_env.trim_blocks = True
     app.jinja_env.lstrip_blocks = True
     holder: dict[str, Any] = {}

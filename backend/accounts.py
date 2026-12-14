@@ -58,7 +58,14 @@ SNAPSHOT_VERSION = 1
 SNAPSHOT_PARTS = ("s", "v", "n", "w", "a", "k")   # "k", the conclusions, came later and may be missing
 MAX_SNAPSHOT_BYTES = 256_000        # a real page is 50 to 130 KB; the table refuses more than 300 KB
 MAX_SNAPSHOT_DEPTH = 40
-MAX_SNAPSHOT_NODES = 60_000         # values of any kind in a stored snapshot; a real page has a few thousand
+MAX_SNAPSHOT_NODES = 15_000         # values of any kind in a stored snapshot; a real page has 2,000 to 6,000
+MAX_SNAPSHOT_LIST = 250             # items in any one list; the longest real one is the news, at most 250
+MAX_SAVED_PAGE_BYTES = 1_500_000    # a real saved page is about 130 KB
+# What the template walks over, and how long each may be. A text or a dictionary under one of these names
+# is refused: a template would walk a text letter by letter and draw a block for each one.
+_LOOPED = {"comparisons": 6, "rows": 40, "highlights": 12, "notes_he": 12, "components": 24, "missing": 24,
+           "extra_he": 12, "explanation": 12, "bars": 12, "columns": 40, "points": 40, "strong": 24, "check": 24}
+_LOOPED_NEWS = {"top": MAX_SNAPSHOT_LIST, "more": MAX_SNAPSHOT_LIST}
 MAX_COMPANY = 200
 RECENT_LIMIT = 10
 COOKIE_NAME = "__Host-session"
@@ -150,12 +157,15 @@ def _recheck_links(node: Any, news: bool, budget: list[int], depth: int = 0) -> 
 
     The news section may link to any site that passes the news rule, and the host shown next to the
     link is always the link's real host. Everywhere else only links to www.sec.gov are kept.
-    Raises ValueError for a snapshot that is deeper or larger than a page can be.
+    Raises ValueError for a snapshot that is deeper or larger than a page can be, or that holds
+    something other than a list where the template expects one.
     """
     budget[0] -= 1
     if depth > MAX_SNAPSHOT_DEPTH or budget[0] < 0:
         raise ValueError("snapshot is nested too deeply or is too large")
     if isinstance(node, list):
+        if len(node) > MAX_SNAPSHOT_LIST:
+            raise ValueError("a list in the snapshot is longer than any list of a page")
         for item in node:
             _recheck_links(item, news, budget, depth + 1)
         return
@@ -169,7 +179,10 @@ def _recheck_links(node: Any, news: bool, budget: list[int], depth: int = 0) -> 
             node["url"] = safe_sec_url(node["url"])
         if "host" in node:
             node["host"] = checked[1] if checked else None
-    for value in node.values():
+    looped = _LOOPED_NEWS if news else _LOOPED
+    for key, value in node.items():
+        if key in looped and (isinstance(value, (str, dict)) or (isinstance(value, list) and len(value) > looped[key])):
+            raise ValueError("the snapshot holds something the page cannot walk over")
         _recheck_links(value, news, budget, depth + 1)
 
 
@@ -600,9 +613,13 @@ def setup_accounts(app: Flask, supabase: Any = UNSET, session_secret: Any = UNSE
             banner = {"at": format_israel_time(saved_at)[:16], "clock": ISRAEL_CLOCK_HE,
                       "ticker": ticker if isinstance(ticker, str) and _TICKER_RE.fullmatch(ticker) else None}
             try:
-                return render_template("summary.html", **views, saved=banner)
+                page = render_template("summary.html", **views, saved=banner)
             except Exception:  # noqa: BLE001 - a stored page that no longer fits the template
                 log.exception("A saved analysis could not be shown")
+            else:
+                if len(page) <= MAX_SAVED_PAGE_BYTES:
+                    return page
+                log.warning("A saved analysis was not shown: its page is far larger than a real one")
         return failure(404, "הניתוח השמור לא זמין", SAVED_UNREADABLE_HE)
 
     return accounts

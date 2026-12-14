@@ -1226,7 +1226,7 @@ def test_an_analysis_saved_before_the_conclusions_still_opens(site):
 
 
 @pytest.mark.parametrize("stored", [
-    None, "x", 7, [], {}, {"lead": "", "strong": [], "check": []}, {"lead": "משפט", "strong": "x", "check": []},
+    None, "x", 7, [], {}, {"lead": "", "strong": [], "check": []}, {"lead": "משפט", "strong": 5, "check": []},
     {"lead": {"a": 1}, "strong": [], "check": []}, {"lead": "משפט", "check": []},
 ])
 def test_stored_conclusions_that_are_not_ours_are_left_out(site, stored):
@@ -1258,3 +1258,89 @@ def test_stored_conclusions_are_shown_as_text_and_nothing_more(site):
     assert 'say-value neutral"' in block and 'say-value bad"><span class="arrow" aria-hidden="true">▼</span> 1.0</bdi>' in block
     assert "לא נמצאה נקודה לבדיקה במספרים של הדוח." in block
     assert_page_rules(resp)
+
+
+# ---------- a stored snapshot can never make the page do far more work than a real one ----------
+
+@pytest.mark.parametrize("change", [
+    lambda snap: snap["w"].update(top="x" * 299_000),                         # a text where the news list belongs
+    lambda snap: snap["w"].update(more={"a": 1}),
+    lambda snap: snap["w"].update(top=[{} for _ in range(acc.MAX_SNAPSHOT_LIST + 1)]),
+    lambda snap: snap["n"].update(comparisons=[{"stage": {}, "rows": []} for _ in range(7)]),
+    lambda snap: snap["n"].update(comparisons="x" * 5000),
+    lambda snap: snap["n"]["comparisons"][0].update(rows="x" * 5000),
+    lambda snap: snap["n"].update(highlights="up" * 4000),
+    lambda snap: snap["s"].update(rows=[{} for _ in range(41)]),
+    lambda snap: snap["v"].update(explanation="x" * 20_000),
+    lambda snap: snap["v"].update(bars="x" * 20_000),
+    lambda snap: snap["v"]["history"].update(points="x" * 20_000),
+    lambda snap: snap["v"].update(peers={"status": "ok", "rows": "x" * 20_000}),
+    lambda snap: snap["s"]["rows"][0]["current"].update(source={"components": "x" * 20_000}),
+    lambda snap: snap["k"].update(strong="x" * 20_000),
+    lambda snap: snap["v"].update(anything=[[0] * 200 for _ in range(200)]),   # under no name, over the node budget
+])
+def test_a_snapshot_the_page_would_walk_over_for_too_long_is_not_drawn(site, change):
+    resp = tampered(site, lambda row: change(row["snapshot"]))
+    assert resp.status_code == 404 and acc.SAVED_UNREADABLE_HE in text_of(resp)
+    assert len(resp.get_data()) < 100_000
+
+
+def test_a_saved_page_far_larger_than_a_real_one_is_not_sent(site, monkeypatch, caplog):
+    http, stub = site
+    sign_up(http)
+    http.get("/summary/NVDA")
+    real = len(saved_page(http, stub).get_data())
+    assert real < acc.MAX_SAVED_PAGE_BYTES / 5                    # a real page is far below the limit
+    monkeypatch.setattr(acc, "MAX_SAVED_PAGE_BYTES", real // 2)
+    resp = saved_page(http, stub)
+    assert resp.status_code == 404 and acc.SAVED_UNREADABLE_HE in text_of(resp) and len(resp.get_data()) < 100_000
+    assert "far larger than a real one" in caplog.text
+
+
+def test_the_limits_leave_room_for_the_longest_real_page():
+    assert acc.MAX_SNAPSHOT_LIST >= 250 and acc._LOOPED_NEWS == {"top": 250, "more": 250}
+    assert acc.MAX_SNAPSHOT_NODES >= 15_000
+
+
+def test_stored_values_never_become_class_names(site):
+    def change(row):
+        snap = row["snapshot"]
+        snap["n"]["highlights"] = [{"direction": "up sr-only", "basis": "quarter", "text_he": "שורה"}]
+        snap["v"]["bars"] = [{"kind": "leader sr-only", "label": "X", "width": 10, "text": "1"}]
+        for r in snap["s"]["rows"]:
+            r["change"] = {"tone": "good sr-only", "text": "+1", "arrow": "▲", "tone_he": ""}
+        for c in snap["n"]["comparisons"]:
+            for r in c["rows"]:
+                r["change"] = {"tone": "bad sr-only", "text": "+1", "arrow": "▲", "tone_he": ""}
+
+    resp = tampered(site, change)
+    html = text_of(resp)
+    assert resp.status_code == 200 and "שורה" in html
+    assert 'class="highlight"' in html and 'class="bar"' in html
+    assert "sr-only\"" not in "".join(re.findall(r'class="(?:highlight|bar|cell change)[^"]*"', html))
+    assert not re.search(r'class="[^"]*(?:up|leader|good|bad) sr-only', html)
+
+
+@pytest.mark.parametrize("change", [
+    lambda snap: snap["v"]["history"].update(status="ok", summary=["x"]),
+    lambda snap: snap["v"].update(peers=["x"]),
+    lambda snap: snap["v"].update(pe="text"),
+    lambda snap: snap["s"].update(latest={"form": ["10-Q"], "items": 1, "values": 2}),
+    lambda snap: snap["n"]["comparisons"][0].update(stage="text"),
+    lambda snap: snap["a"] and snap["a"].update(numbers="text") or snap.update(a={"date": "x", "numbers": "text"}),
+])
+def test_a_stored_value_of_the_wrong_kind_never_prints_a_python_object(site, change):
+    resp = tampered(site, lambda row: change(row["snapshot"]))
+    html = text_of(resp)
+    assert resp.status_code in (200, 404)
+    assert "built-in" not in html and "bound method" not in html and " at 0x" not in html and "object at" not in html
+    assert_page_rules(resp)
+
+
+def test_templates_read_keys_and_never_methods(nvda_client):
+    app = create_app(nvda_client)
+    template = app.jinja_env.from_string(
+        "[{{ t.title }}][{{ t.count }}][{{ l.count }}][{{ l.index }}][{{ n.real }}][{{ d.items }}][{{ d.get }}]"
+        "[{{ d.a }}][{{ d.absent }}][{{ d.title }}]")
+    out = template.render(t="text", l=[1, 2], n=5, d={"a": 1, "title": "כותרת"})
+    assert out == "[][][][][][][][1][][כותרת]"

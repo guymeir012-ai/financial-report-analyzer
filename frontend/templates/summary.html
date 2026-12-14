@@ -171,7 +171,7 @@
   <div class="summary-title">
     <span class="tag tag-primary"><bdi dir="ltr">{{ s.ticker }}</bdi></span>
     <h1 class="company"><bdi dir="ltr">{{ s.company }}</bdi></h1>
-    <p class="report-line">{{ {"10-Q": "דוח רבעוני", "10-K": "דוח שנתי"}.get(s.latest.form, "דוח") }}
+    <p class="report-line">{% if s.latest.form == "10-Q" %}דוח רבעוני{% elif s.latest.form == "10-K" %}דוח שנתי{% else %}דוח{% endif %}
       (<bdi dir="ltr" class="num">{{ s.latest.form }}</bdi>){% if s.latest.report_date %} לתקופה שהסתיימה ב-<bdi dir="ltr" class="num">{{ s.latest.report_date }}</bdi>{% endif %}{% if s.latest.filing_date %}, הוגש ב-<bdi dir="ltr" class="num">{{ s.latest.filing_date }}</bdi>{% endif %}.
       {% if s.latest.url %}<a href="{{ s.latest.url }}" target="_blank" rel="noopener noreferrer">הדוח באתר SEC ↗</a>{% endif %}
     </p>
@@ -238,7 +238,7 @@
   {% if n.highlights %}
   <ul class="highlights">
     {% for h in n.highlights %}
-    <li class="highlight highlight-{{ h.direction }}" data-basis="{{ h.basis }}">{{ h.text_he }}</li>
+    <li class="highlight{% if h.direction in ("up", "down") %} highlight-{{ h.direction }}{% endif %}" data-basis="{{ h.basis }}">{{ h.text_he }}</li>
     {% endfor %}
   </ul>
   {% endif %}
@@ -286,7 +286,7 @@
           <th scope="row" class="name"><span class="name-he">{{ r.name }}</span><span class="name-en name-unit">{{ r.unit_he }}</span></th>
           <td class="cell" data-label="תקופה מקבילה">{{ value_cell(r.prior) }}</td>
           <td class="cell" data-label="תקופה נוכחית">{{ value_cell(r.current) }}</td>
-          <td class="cell change {{ r.change.tone or 'none' }}" data-label="שינוי">
+          <td class="cell change {{ r.change.tone if r.change.tone in ("good", "bad", "neutral") else 'none' }}" data-label="שינוי">
             {% if r.change.tone %}
             <bdi dir="ltr" class="num"><span class="arrow" aria-hidden="true">{{ r.change.arrow }}</span> {{ r.change.text }}</bdi>
             <span class="sr-only">{{ r.change.tone_he }}</span>
@@ -305,7 +305,7 @@
     <div class="prev-quarter" data-line="previous_quarter">
       <span class="prev-label">הכנסות מול הרבעון הקודם{% if pq.end %}<span class="prev-sub">הרבעון הקודם הסתיים ב-<bdi dir="ltr" class="num">{{ pq.end }}</bdi></span>{% endif %}</span>
       <span class="prev-value">{{ value_cell(pq.revenue) }} <span class="unit">מיליוני דולר</span></span>
-      <span class="cell change {{ pq.change.tone or 'none' }}">
+      <span class="cell change {{ pq.change.tone if pq.change.tone in ("good", "bad", "neutral") else 'none' }}">
         {% if pq.change.tone %}
         <bdi dir="ltr" class="num"><span class="arrow" aria-hidden="true">{{ pq.change.arrow }}</span> {{ pq.change.text }}</bdi>
         <span class="sr-only">{{ pq.change.tone_he }}</span>
@@ -354,7 +354,7 @@
       {% if v.bars %}
       <ul class="bars">
         {% for b in v.bars %}
-        <li class="bar bar-{{ b.kind }}">
+        <li class="bar{% if b.kind in ("company", "history", "peers", "leader") %} bar-{{ b.kind }}{% endif %}">
           <span class="bar-label">{% if b.kind == 'leader' %}<bdi dir="ltr" class="tag">{{ b.label }}</bdi>{% else %}{{ b.label }}{% endif %}</span>
           <svg class="bar-track" viewBox="0 0 100 8" preserveAspectRatio="none" aria-hidden="true"><rect class="bar-fill" x="0" y="0" width="{{ b.width }}" height="8" rx="1"></rect></svg>
           <span class="bar-value">{% if b.width %}<bdi dir="ltr" class="num">{{ b.text }}</bdi>{% else %}<span class="status">{{ b.text }}</span>{% endif %}</span>
@@ -450,7 +450,7 @@
         </th>
         <td class="cell" data-label="תקופה נוכחית">{{ value_cell(r.current) }}</td>
         <td class="cell" data-label="תקופה קודמת">{{ value_cell(r.previous) }}</td>
-        <td class="cell change {{ r.change.tone or 'none' }}" data-label="שינוי">
+        <td class="cell change {{ r.change.tone if r.change.tone in ("good", "bad", "neutral") else 'none' }}" data-label="שינוי">
           {% if r.change.tone %}
           <bdi dir="ltr" class="num"><span class="arrow" aria-hidden="true">{{ r.change.arrow }}</span> {{ r.change.text }}</bdi>
           <span class="sr-only">{{ r.change.tone_he }}</span>

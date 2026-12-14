@@ -145,7 +145,7 @@ class SupabaseClient:
     def _json(resp: Any) -> Any:
         try:
             return resp.json()
-        except ValueError:
+        except (ValueError, RecursionError):
             raise SupabaseError(resp.status_code, "not_json") from None
 
     # ---- Auth ----
