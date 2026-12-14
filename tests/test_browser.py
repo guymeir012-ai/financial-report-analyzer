@@ -326,7 +326,7 @@ def test_new_quarter_from_the_announcement_sits_above_the_last_filed_report(brow
         assert new.bounding_box()["y"] < filed.bounding_box()["y"]
         assert page.locator("#fresh").bounding_box()["y"] < new.bounding_box()["y"]
         text = new.inner_text()
-        assert "נתוני הרבעון החדש, מתוך הודעת התוצאות שהוגשה ל-SEC ב-17.11.2026. הדוח המלא עוד לא הוגש." in " ".join(text.split())
+        assert "נתוני הרבעון החדש, מתוך הודעת התוצאות שהוגשה ל-SEC ב-17.11.2026. הדוח המלא טרם הוגש." in " ".join(text.split())
         assert all(number in text for number in ("115,844", "57,006", "77,520", "65,287", "103.2%", "36.8%", "33.1%"))
         assert "משלב 6 לשלב 7" in " ".join(new.locator(".stage-move").inner_text().split())
         assert "לפי הדוח האחרון שהוגש." in filed.inner_text() and "96,221" in filed.inner_text()
@@ -408,7 +408,7 @@ def test_sign_up_analyse_come_back_and_sign_out(browser, account_url):
         assert page.evaluate("document.cookie") == ""             # the page's own scripts could not read it
 
         page.goto(account_url + "/summary/NVDA")
-        assert page.inner_text("#save-note") == "הניתוח נשמר ברשימת הניתוחים שלכם."
+        assert page.inner_text("#save-note") == "הניתוח נשמר ברשימת הניתוחים שלך."
         gross = source_summary(page, "gross_margin").inner_text().strip()
 
         page.goto(account_url + "/")

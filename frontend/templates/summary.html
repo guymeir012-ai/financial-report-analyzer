@@ -161,11 +161,11 @@
   <p>ניתוח שמור{% if saved.at %}, מ-<bdi dir="ltr" class="num">{{ saved.at }}</bdi> {{ saved.clock }}{% endif %}. המספרים, המחיר והחדשות מוצגים כפי שהיו באותו מועד.{% if saved.ticker %} <a href="{{ url_for('summary', ticker=saved.ticker) }}">לניתוח עדכני</a>{% endif %}</p>
 </div>
 {% elif save_state == 'saved' %}
-<p class="save-note" id="save-note" data-state="saved">הניתוח נשמר ברשימת הניתוחים שלכם.</p>
+<p class="save-note" id="save-note" data-state="saved">הניתוח נשמר ברשימת הניתוחים שלך.</p>
 {% elif save_state == 'failed' %}
 <p class="save-note save-failed" id="save-note" data-state="failed">הניתוח לא נשמר כרגע.</p>
 {% elif save_state == 'skipped' %}
-<p class="save-note" id="save-note" data-state="skipped">הניתוח לא נשמר ברשימת הניתוחים שלכם. <a href="{{ url_for('summary', ticker=s.ticker) }}">שמירה</a></p>
+<p class="save-note" id="save-note" data-state="skipped">הניתוח לא נשמר ברשימת הניתוחים שלך. <a href="{{ url_for('summary', ticker=s.ticker) }}">שמירה</a></p>
 {% endif %}
 <section class="panel summary-head">
   <div class="summary-title">
@@ -246,7 +246,7 @@
   <div class="comparison{% if c.announced %} comparison-announced{% endif %}" data-basis="{{ c.basis }}">
     <h3>{{ c.title }}</h3>
     {% if c.announced %}
-    <p class="basis-note basis-announced">נתוני הרבעון החדש, מתוך הודעת התוצאות שהוגשה ל-SEC ב-<bdi dir="ltr" class="num">{{ c.announced.date }}</bdi>. הדוח המלא עוד לא הוגש.{% if c.announced.url %} <a href="{{ c.announced.url }}" target="_blank" rel="noopener noreferrer">הודעת התוצאות ב-SEC ↗</a>{% endif %}</p>
+    <p class="basis-note basis-announced">נתוני הרבעון החדש, מתוך הודעת התוצאות שהוגשה ל-SEC ב-<bdi dir="ltr" class="num">{{ c.announced.date }}</bdi>. הדוח המלא טרם הוגש.{% if c.announced.url %} <a href="{{ c.announced.url }}" target="_blank" rel="noopener noreferrer">הודעת התוצאות ב-SEC ↗</a>{% endif %}</p>
     {% elif n.announced %}
     <p class="basis-note">לפי הדוח האחרון שהוגש.</p>
     {% endif %}

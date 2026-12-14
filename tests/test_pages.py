@@ -1177,7 +1177,7 @@ def test_the_new_quarter_is_shown_first_read_from_the_announcement(nvda_submissi
     assert section.index('data-basis="announced"') < section.index('data-basis="quarter"')      # above the last filed report
     new = new_quarter(html)
     assert 'class="comparison comparison-announced"' in new and "הרבעון החדש מול הרבעון המקביל אשתקד" in new
-    assert NEW_QUARTER_NOTE + shown("17.11.2026") + ". הדוח המלא עוד לא הוגש." in new
+    assert NEW_QUARTER_NOTE + shown("17.11.2026") + ". הדוח המלא טרם הוגש." in new
     assert f'<a href="{ANNOUNCED_EXHIBIT_URL}" target="_blank" rel="noopener noreferrer">הודעת התוצאות ב-SEC ↗</a>' in new
     assert 'data-from="6" data-to="7"' in new and f"משלב {shown('6')} לשלב {shown('7')}" in new
     revenue, efficiency = line(new, "revenue"), line(new, "efficiency")
