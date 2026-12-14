@@ -7,10 +7,12 @@ import re
 import secrets
 
 import pytest
+from flask.testing import FlaskClient
+from werkzeug.datastructures import Headers
 
 from backend import accounts as acc
 from backend.accounts import AttemptLimiter, build_row, pack_snapshot, unpack_snapshot
-from backend.app import CSP, create_app
+from backend.app import CSP, HSTS, create_app
 from backend.supabase_client import (
     MAX_TOKEN_CHARS, EmailNotConfirmed, RateLimited, SessionExpired, SignupClosed, SupabaseClient, SupabaseError,
     WeakPassword,
@@ -33,11 +35,26 @@ def text_of(resp) -> str:
     return resp.get_data(as_text=True)
 
 
+class BrowserClient(FlaskClient):
+    """A current browser moving inside the site: like a real one, it says where each request came from.
+
+    A test that sends Sec-Fetch-Site or Referer itself is left alone, and `silent=True` is a client
+    that says nothing at all (an old browser on a typed address, or a script).
+    """
+
+    def open(self, *args, silent=False, **kwargs):
+        headers = Headers(kwargs.pop("headers", None) or {})
+        if not silent and "Sec-Fetch-Site" not in headers and "Referer" not in headers:
+            headers["Sec-Fetch-Site"] = "same-origin"
+        return super().open(*args, headers=headers, **kwargs)
+
+
 def make_app(nvda_client, stub=None, **kwargs):
     stub = stub if stub is not None else StubSupabase()
     finnhub = StubFinnhub(quote=QUOTE, peers=["AVGO", "AMD", "INTC", "MU", "TXN"], metrics=PEER_METRICS, news=NEWS)
     app = create_app(nvda_client, finnhub=finnhub, tiingo=StubTiingo(CLOSES), supabase=stub,
                      session_secret=TEST_SECRET, **kwargs)
+    app.test_client_class = BrowserClient
     return app, stub
 
 
@@ -81,7 +98,7 @@ def main_of(html: str) -> str:
 def assert_page_rules(resp):
     html = text_of(resp)
     assert resp.headers["Content-Security-Policy"] == CSP
-    assert resp.headers["X-Frame-Options"] == "DENY" and resp.headers["Referrer-Policy"] == "no-referrer"
+    assert resp.headers["X-Frame-Options"] == "DENY" and resp.headers["Referrer-Policy"] == "same-origin"
     assert "<script" not in html and " style=" not in html and "<style" not in html and "javascript:" not in html
 
 
@@ -620,6 +637,100 @@ def test_sign_ups_from_one_address_are_few(nvda_client):
     assert sign_in(app.test_client()).status_code == 303        # signing in is counted separately
 
 
+# ---------- behind a host's proxy ----------
+
+PROXY = "10.0.0.1"
+
+
+def wrong_password(app, forwarded=None, remote=PROXY, proto=None):
+    http = app.test_client()
+    headers = {name: value for name, value in (("X-Forwarded-For", forwarded), ("X-Forwarded-Proto", proto)) if value}
+    return http.post("/login", data={"csrf_token": form_token(http), "email": EMAIL, "password": "wrong horse 9"},
+                     headers=headers, environ_base={"REMOTE_ADDR": remote})
+
+
+def test_a_forwarded_address_is_not_believed_unless_a_proxy_was_declared(nvda_client):
+    """Reached directly, the address is the connection's own: a visitor cannot buy more attempts by
+    sending a new X-Forwarded-For with each one."""
+    app, stub = make_app(nvda_client)
+    stub.add_user(EMAIL, PASSWORD)
+    for n in range(acc.ATTEMPTS):
+        assert wrong_password(app, forwarded=f"203.0.113.{n}").status_code != 429
+    resp = wrong_password(app, forwarded="198.51.100.200")
+    assert resp.status_code == 429 and acc.TOO_MANY_HE in text_of(resp)
+
+
+def test_behind_one_proxy_the_limit_counts_each_visitor_by_their_own_address(nvda_client):
+    """Without this every visitor would share the proxy's address, and twenty wrong passwords from
+    anyone would lock the sign-in for everyone."""
+    app, stub = make_app(nvda_client, trusted_proxies=1)
+    stub.add_user(EMAIL, PASSWORD)
+    for _ in range(acc.ATTEMPTS):
+        assert wrong_password(app, forwarded="203.0.113.7").status_code != 429
+    assert wrong_password(app, forwarded="203.0.113.7").status_code == 429
+    assert wrong_password(app, forwarded="198.51.100.9").status_code != 429          # somebody else still gets in
+    # the proxy writes the real address last; what the visitor typed before it is not looked at
+    assert wrong_password(app, forwarded="198.51.100.77, 203.0.113.7").status_code == 429
+    assert wrong_password(app, forwarded="203.0.113.7, 198.51.100.9").status_code != 429
+
+
+def test_hsts_is_sent_only_over_https(nvda_client):
+    app, _ = make_app(nvda_client)
+    plain = app.test_client().get("/login")
+    assert "Strict-Transport-Security" not in plain.headers
+    secure = app.test_client().get("/login", base_url="https://localhost")
+    assert secure.headers["Strict-Transport-Security"] == HSTS == "max-age=31536000"
+    assert_page_rules(secure)
+    # a visitor's own word that the connection is https is not taken
+    claimed = app.test_client().get("/login", headers={"X-Forwarded-Proto": "https"})
+    assert "Strict-Transport-Security" not in claimed.headers
+
+
+def test_behind_a_proxy_https_is_what_the_proxy_says(nvda_client):
+    app, stub = make_app(nvda_client, trusted_proxies=1)
+    http = app.test_client()
+    over_https = {"X-Forwarded-Proto": "https", "X-Forwarded-For": "203.0.113.7"}
+    assert http.get("/login", headers=over_https).headers["Strict-Transport-Security"] == HSTS
+    assert "Strict-Transport-Security" not in http.get("/login", headers={"X-Forwarded-Proto": "http"}).headers
+    # an older browser on the https site: its Referer is this site's own address
+    sign_up(http)
+    page = http.get("/summary/NVDA", silent=True, headers={**over_https, "Referer": "https://localhost/"})
+    assert 'data-state="saved"' in text_of(page) and len(stub.rows) == 1
+    other = http.get("/summary/NVDA", silent=True, headers={**over_https, "Referer": "http://localhost/"})
+    assert 'data-state="skipped"' in text_of(other) and len(stub.rows) == 1
+
+
+def test_a_forwarded_host_is_never_believed(nvda_client):
+    app, _ = make_app(nvda_client, trusted_proxies=1)
+    resp = app.test_client().get("/login", headers={"X-Forwarded-Host": "attacker.example", "X-Forwarded-Prefix": "/x"})
+    assert resp.status_code == 200 and "attacker.example" not in text_of(resp)
+    assert "attacker.example" not in resp.headers.get("Location", "")
+
+
+def test_a_bad_proxy_setting_is_ignored_and_logged(nvda_client, monkeypatch, caplog):
+    from werkzeug.middleware.proxy_fix import ProxyFix
+    monkeypatch.setenv("TRUSTED_PROXIES", "9")
+    with caplog.at_level(logging.ERROR):
+        app, _ = make_app(nvda_client)
+    assert not isinstance(app.wsgi_app, ProxyFix) and "TRUSTED_PROXIES is ignored" in caplog.text
+    monkeypatch.setenv("TRUSTED_PROXIES", "1")
+    app, _ = make_app(nvda_client)
+    assert isinstance(app.wsgi_app, ProxyFix)
+    monkeypatch.delenv("TRUSTED_PROXIES")
+    app, _ = make_app(nvda_client)
+    assert not isinstance(app.wsgi_app, ProxyFix)
+
+
+def test_the_note_after_a_confirmation_link_claims_nothing(site):
+    """Anyone can type the address that shows this note, so it does not say that an address was confirmed."""
+    http, _ = site
+    for path in ("/login?from=confirmed", "/confirmed?code=12345678-aaaa-bbbb-cccc-1234567890ab"):
+        html = text_of(http.get(path, follow_redirects=True))
+        assert "אושרה" not in html and "אושר." not in html
+    assert acc.CONFIRMED_HE == "היכנסו לחשבון כדי להמשיך."
+    assert acc.CONFIRMED_HE in text_of(http.get("/login?from=confirmed"))
+
+
 # ---------- saving an analysis ----------
 
 def test_a_summary_is_saved_for_a_signed_in_user(site):
@@ -642,7 +753,7 @@ def test_a_summary_is_saved_for_a_signed_in_user(site):
     {"Sec-Fetch-Site": "none"},                                     # typed, bookmarked
     {"Sec-Fetch-Site": "None "},
     {"Referer": "http://localhost/confirm?ticker=NVDA"},            # an older browser: no Sec-Fetch-Site
-    {},
+    {"Referer": "http://localhost/"},
 ])
 def test_the_users_own_navigation_saves(site, headers):
     http, stub = site
@@ -674,6 +785,21 @@ def test_a_page_opened_by_another_site_is_shown_but_not_saved(site, headers):
     assert_page_rules(resp)
     assert 'data-state="saved"' in text_of(http.get("/summary/NVDA", headers={"Sec-Fetch-Site": "same-origin"}))
     assert len(stub.rows) == 1                                               # the link on the page saves it
+
+
+def test_a_request_that_says_nothing_about_where_it_came_from_is_not_saved(site):
+    """An old browser sent here by another site that hides its address sends neither header. So does
+    the same browser on a typed address: the page opens, and its own link saves the analysis."""
+    http, stub = site
+    sign_up(http)
+    resp = http.get("/summary/NVDA", silent=True)
+    html = text_of(resp)
+    assert resp.status_code == 200 and 'data-state="skipped"' in html and '<a href="/summary/NVDA">שמירה</a>' in html
+    assert stub.rows == [] and not [c for c in stub.calls if c[0] == "save_analysis"]
+    # the link is followed inside the site, and every page asks the browser to say so
+    assert resp.headers["Referrer-Policy"] == "same-origin"
+    again = http.get("/summary/NVDA", silent=True, headers={"Referer": "http://localhost/summary/NVDA"})
+    assert 'data-state="saved"' in text_of(again) and len(stub.rows) == 1
 
 
 def test_a_head_request_saves_nothing(site):

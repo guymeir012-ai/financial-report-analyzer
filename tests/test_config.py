@@ -175,3 +175,19 @@ def test_env_example_has_no_slot_for_a_key_that_bypasses_row_level_security():
     assert not any("SERVICE_ROLE" in s or "SECRET_KEY" in s and s != "SESSION_SECRET_KEY" for s in slots)
     assert all(line.split("=", 1)[1].strip() in ("", '"Your Name your-email@example.com"')
                for line in example.splitlines() if "=" in line and not line.startswith("#"))
+
+
+
+def test_trusted_proxies(monkeypatch):
+    from backend.config import MAX_TRUSTED_PROXIES, get_trusted_proxies
+
+    monkeypatch.delenv("TRUSTED_PROXIES", raising=False)
+    assert get_trusted_proxies() == 0
+    for raw, value in (("0", 0), ("1", 1), (' "2" ', 2), ("", 0), ("   ", 0)):
+        monkeypatch.setenv("TRUSTED_PROXIES", raw)
+        assert get_trusted_proxies() == value
+    assert MAX_TRUSTED_PROXIES == 2
+    for raw in ("3", "-1", "1.5", "one", "1 1", "١", "0x1", "10"):
+        monkeypatch.setenv("TRUSTED_PROXIES", raw)
+        with pytest.raises(ConfigError, match="TRUSTED_PROXIES"):
+            get_trusted_proxies()

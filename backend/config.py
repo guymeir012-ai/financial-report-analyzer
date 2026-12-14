@@ -113,6 +113,26 @@ def get_site_url() -> str | None:
     return value
 
 
+MAX_TRUSTED_PROXIES = 2
+
+
+def get_trusted_proxies() -> int:
+    """TRUSTED_PROXIES: how many reverse proxies stand between the visitor and this server.
+
+    0 (the default) when the server is reached directly. Behind a host's proxy (usually 1) the
+    visitor's address and the https of the connection arrive in X-Forwarded-For / X-Forwarded-Proto;
+    they are believed only for this many hops, counted from the server outwards, so a visitor who
+    sends the headers himself changes nothing. Too high a number would let a visitor choose his own
+    address and slip past the sign-in limit, hence the low ceiling.
+    """
+    value = _optional("TRUSTED_PROXIES")
+    if value is None:
+        return 0
+    if not (value.isascii() and value.isdigit()) or int(value) > MAX_TRUSTED_PROXIES:
+        raise ConfigError(f"TRUSTED_PROXIES must be a whole number from 0 to {MAX_TRUSTED_PROXIES}")
+    return int(value)
+
+
 def _jwt_role(token: str) -> str | None:
     """The `role` claim of a JWT-shaped key, read without verifying it (used only to refuse a wrong key)."""
     import base64

@@ -237,6 +237,10 @@ def csrf_of(html: str) -> str:
     return re.search(r'name="csrf_token" value="([^"]+)"', html).group(1)
 
 
+# what a current browser sends when the user moves inside the site; a request that says nothing is not saved
+OWN = {"Sec-Fetch-Site": "same-origin"}
+
+
 def test_sign_in_save_list_come_back_sign_out(settings, users, nvda_client):
     email, password, _ = users[0]
     app = create_app(nvda_client, finnhub=None, tiingo=None,
@@ -251,7 +255,7 @@ def test_sign_in_save_list_come_back_sign_out(settings, users, nvda_client):
     cookie = next(h for h in signed.headers.getlist("Set-Cookie") if h.startswith(acc.COOKIE_NAME + "="))
     assert len(cookie) < 4093 and "HttpOnly" in cookie and "Secure" in cookie and "SameSite=Lax" in cookie
 
-    summary = http.get("/summary/NVDA")
+    summary = http.get("/summary/NVDA", headers=OWN)
     assert summary.status_code == 200 and 'data-state="saved"' in text_of(summary)
     home = text_of(http.get("/"))
     assert email in home and "NVIDIA CORP" in home
@@ -285,7 +289,7 @@ def test_a_cookie_copied_before_sign_out_cannot_be_renewed(settings, users, nvda
     http = app.test_client()
     http.post("/login", data={"csrf_token": csrf_of(text_of(http.get("/login"))), "email": email,
                               "password": password})
-    assert 'data-state="saved"' in text_of(http.get("/summary/NVDA"))
+    assert 'data-state="saved"' in text_of(http.get("/summary/NVDA", headers=OWN))
     copied = http.get_cookie(acc.COOKIE_NAME).value
     assert http.post("/logout", data={"csrf_token": csrf_of(text_of(http.get("/")))}).status_code == 303
 
