@@ -71,11 +71,30 @@ def test_static_css_served_and_no_tailwind(http):
     assert "cdn.tailwindcss" not in text_of(http.get("/"))
 
 
+def test_templates_carry_no_inline_styles_or_scripts():
+    """style-src has no 'unsafe-inline' and script-src is 'none': a style attribute would be dropped silently by the browser."""
+    templates = sorted((Path(__file__).resolve().parents[1] / "frontend" / "templates").glob("*.html"))
+    assert len(templates) >= 6
+    for template in templates:
+        source = template.read_text(encoding="utf-8")
+        assert not re.search(r"\bstyle\s*=|<style|<script|\bon[a-z]+\s*=\s*[\"']", source), template.name
+
+
+def test_stylesheet_is_the_night_desk_palette_with_one_font(http):
+    css = text_of(http.get("/static/css/app.css"))
+    for token in ("--bg: #0a0c10", "--surface: #14171d", "--primary: #f5b544", "--on-primary: #1a1304", "--good: #3ddc97", "--bad: #ff7f8a"):
+        assert token in css, token
+    assert "url(" not in css and "@import" not in css and "expression(" not in css          # nothing is fetched from the stylesheet
+    home = text_of(http.get("/"))
+    assert "family=Rubik:wght@400;500;600;700;800&display=swap" in home and "JetBrains" not in home
+    assert home.count('rel="stylesheet"') == 2
+
+
 @pytest.mark.parametrize("path", ["/confirm?ticker=", "/confirm?ticker=%20%20", "/confirm"])
 def test_empty_ticker_returns_home_with_message(http, path):
     resp = http.get(path)
     assert resp.status_code == 400
-    assert "יש להזין סימול" in text_of(resp) and 'name="ticker"' in text_of(resp)
+    assert "הקלידו סימול." in text_of(resp) and 'name="ticker"' in text_of(resp)
 
 
 @pytest.mark.parametrize("path", [
@@ -86,7 +105,7 @@ def test_invalid_ticker_400_and_never_reflected(http, path):
     resp = http.get(path)
     html = text_of(resp)
     assert resp.status_code == 400
-    assert "סימול המניה אינו תקין" in html and 'name="ticker"' in html
+    assert "הסימול לא תקין." in html and 'name="ticker"' in html
     assert XSS not in html and "alert(1)" not in html and "&lt;script" not in html
     assert_clean(resp)
 
@@ -100,7 +119,7 @@ def test_unknown_ticker_404_with_suggestions(http):
     resp = http.get("/confirm?ticker=nvdx")
     html = text_of(resp)
     assert resp.status_code == 404
-    assert "לא נמצאה חברה" in html and "האם התכוונת ל:" in html
+    assert "לא נמצאה חברה" in html and "אולי התכוונתם ל:" in html
     assert 'href="/confirm?ticker=NVDA"' in html and "NVIDIA CORP" in html
     assert 'value="NVDX"' in html
     assert_clean(resp)
@@ -108,7 +127,7 @@ def test_unknown_ticker_404_with_suggestions(http):
 
 def test_unknown_ticker_on_summary_route(http):
     resp = http.get("/summary/NVDX")
-    assert resp.status_code == 404 and "האם התכוונת ל:" in text_of(resp)
+    assert resp.status_code == 404 and "אולי התכוונתם ל:" in text_of(resp)
 
 
 # ---------- confirm ----------
@@ -119,7 +138,7 @@ def test_confirm_shows_company_and_latest_filing(http):
     assert resp.status_code == 200
     for expected in ("NVIDIA CORP", "NVDA", "0001045810", "10-Q", "26.07.2026", "26.08.2026"):
         assert expected in html
-    assert 'href="/summary/NVDA"' in html and "אישור, נתח" in html
+    assert 'href="/summary/NVDA"' in html and "כן, לנתח" in html
     assert 'href="/"' in html and "לא החברה הנכונה" in html
     assert 'rel="noopener noreferrer"' in html
     assert_clean(resp)
@@ -149,16 +168,16 @@ def test_summary_values_changes_and_headers(http):
     assert html.count('<tr data-key=') == 9
 
     margin = row(html, "gross_margin")
-    assert ">75.0%<" in margin and ">74.9%<" in margin and "0.0 pp" in margin
-    assert "change neutral" in margin and "▲" not in margin and "▼" not in margin
+    assert ">75.0%<" in margin and ">74.9%<" in margin and "+0.1 pp" in margin
+    assert "change good" in margin and "▲" in margin      # 75.0 less 74.9, the two numbers as shown
 
     net = row(html, "net_margin")
-    assert ">62.0%<" in net and "-9.4 pp" in net and "change bad" in net and "▼" in net
+    assert ">62.0%<" in net and "-9.5 pp" in net and "change bad" in net and "▼" in net
 
     assert "+1.15x" in row(html, "current_ratio") and "change good" in row(html, "current_ratio")
     # debt to equity went up: shown as +, colored as unfavorable
     de = row(html, "debt_to_equity")
-    assert ">0.15x<" in de and "+0.10x" in de and "change bad" in de and "▲" in de
+    assert ">0.15x<" in de and "+0.11x" in de and "change bad" in de and "▲" in de
     assert "+0.6 pp" in row(html, "operating_margin") and "change good" in row(html, "operating_margin")
     assert "12 חודשים אחרונים" in row(html, "roe")
     assert_clean(resp)
@@ -166,8 +185,8 @@ def test_summary_values_changes_and_headers(http):
 
 def test_summary_previous_column_status_not_a_guess(http):
     qoq = row(text_of(http.get("/summary/NVDA")), "revenue_growth_qoq")
-    assert "17.9%" in qoq and "לא ניתן לחישוב" in qoq
-    assert 'change none' in qoq and "—" in qoq
+    assert "17.9%" in qoq and "אי אפשר לחשב" in qoq
+    assert 'change none' in qoq and "אין נתון" in qoq
 
 
 def test_summary_source_panel(http):
@@ -203,7 +222,7 @@ def test_summary_missing_value_shows_not_reported(nvda_submissions, nvda_facts):
     html = text_of(resp)
     gross = row(html, "gross_margin")
     assert resp.status_code == 200 and gross.count("לא דווח") >= 2
-    assert "change none" in gross and "—" in gross
+    assert "change none" in gross and "אין נתון" in gross
     assert "חסר בדוח" in gross and "רווח גולמי" in gross
     assert re.search(r"\d+\.\d%", gross) is None
     assert_clean(resp)
@@ -273,7 +292,7 @@ def test_sec_unavailable_502(fake_time):
     client = SecClient(TEST_UA, session=session, max_retries=1)
     for path in ("/confirm?ticker=NVDA", "/summary/NVDA"):
         resp = page(client, path)
-        assert resp.status_code == 502 and "לא ניתן לקבל נתונים מ-SEC" in text_of(resp)
+        assert resp.status_code == 502 and "לא הצלחנו לקבל נתונים מ-SEC" in text_of(resp)
         assert "לא זמין כרגע" in text_of(resp)
         assert_clean(resp)
 
@@ -285,7 +304,7 @@ def test_unexpected_error_500_no_leak(nvda_client, monkeypatch):
     monkeypatch.setattr("backend.app.analyze", boom)
     resp = create_app(nvda_client).test_client().get("/summary/NVDA")
     html = text_of(resp)
-    assert resp.status_code == 500 and "אירעה שגיאה בשרת" in html
+    assert resp.status_code == 500 and "משהו השתבש אצלנו" in html
     assert "secret internal detail" not in html and "RuntimeError" not in html
     assert_clean(resp)
 
@@ -1197,7 +1216,8 @@ def test_the_last_filed_report_stays_below_and_says_what_it_is(nvda_submissions,
     assert '<p class="basis-note">לפי הדוח האחרון שהוגש.</p>' in filed and "comparison-announced" not in filed
     assert shown("96,221") in line(filed, "revenue") and shown("46,743") in line(filed, "revenue")
     block = fresh_block(html)
-    assert 'יוצא מן הכלל הוא הקטע "צמיחה, התייעלות ורווח", שמציג גם את הרבעון החדש.' in block.replace("&#34;", '"')
+    assert ("הדוח המלא של הרבעון הזה עוד לא הוגש ל-SEC. היחסים והתמחור מבוססים על הדוח האחרון שהוגש, "
+            'לתקופה שהסתיימה ב-<bdi dir="ltr" class="num">26.07.2026</bdi>.') in block and "יוצא מן הכלל" not in block
     assert "מספרי הרבעון החדש נקראו בקוד מתוך הודעת התוצאות" in reading(html)
     plain = text_of(create_app(nvda_client).test_client().get("/summary/NVDA"))
     assert "basis-note" not in plain and "הודעת התוצאות" not in plain and 'data-basis="announced"' not in plain
@@ -1383,3 +1403,191 @@ def test_slow_growth_with_a_growing_profit_is_stage_6_on_the_page(nvda_submissio
     assert 'data-from="6" data-to="6"' in q and "+4.6%" in line(q, "revenue")
     assert "נשארה בשלב" in q and "ירידה או עמידה באותו שלב" in q
     assert "הרווח הנקי גדל, אבל הצמיחה בהכנסות אינה דו-ספרתית: שלב 6 ולא שלב 7." in q
+
+
+def test_headline_speaks_for_the_whole_product_and_copy_has_no_long_dashes():
+    """Guy, 13.12.2026: the product is not only report analysis, so the big headline does not say so."""
+    templates = Path(__file__).resolve().parent.parent / "frontend" / "templates"
+    home, account = ((templates / name).read_text(encoding="utf-8") for name in ("home.html", "account.html"))
+    assert "<h1>מהסריקה ועד העסקה</h1>" in home and "<h2>מהסריקה ועד העסקה</h2>" in account
+    assert "בעברית" not in home and "בעברית" not in account                                  # the product is a trading strategy, not a translation
+    assert home.count('class="lead"') == 1 and 'class="hint"' not in home          # one short line under the headline
+    for name in ("base.html", "home.html", "account.html", "error.html"):
+        text = (templates / name).read_text(encoding="utf-8")
+        assert "ניתוח דוחות כספיים לחברות אמריקאיות" not in text and "מהווה" not in text, name
+        assert "\u2014" not in text and "\u2013" not in text, name
+
+
+# ---- the analysis page as a designed page: the stage ladder and the drawings beside the numbers ----
+
+def test_stage_panel_draws_the_seven_rungs_and_marks_now_and_last_year(http):
+    html = text_of(http.get("/summary/NVDA"))
+    block = comparison(html, "quarter")
+    ladder = re.search(r'<ol class="ladder" aria-hidden="true">.*?</ol>', block, re.S).group(0)
+    assert ladder.count('<li class="rung rung-') == 7
+    assert re.findall(r'<li class="rung rung-(\d)', ladder) == ["7", "6", "5", "4", "3", "2", "1"]
+    assert 'class="rung rung-7 now"' in ladder and "<em>עכשיו</em>" in ladder
+    assert 'class="rung rung-6 was"' in ladder and "<em>אשתקד</em>" in ladder
+    assert ladder.count("<em>") == 2
+    assert '<span class="stage-n" aria-hidden="true"><bdi dir="ltr" class="num">7</bdi></span>' in block
+    assert html.count('<ol class="ladder"') == html.count('<div class="comparison')
+
+
+def test_every_line_of_the_reading_has_a_drawing_sized_by_a_class(http):
+    html = text_of(http.get("/summary/NVDA"))
+    block = comparison(html, "quarter")
+    for key in ("revenue", "operating_income", "net_income"):
+        art = re.search(r'<td class="art" aria-hidden="true">(.*?)</td>', line(block, key), re.S).group(1)
+        levels = [int(n) for n in re.findall(r"lvl-(\d+)", art)]
+        assert len(levels) == 2 and max(levels) == 100 and all(0 <= n <= 100 for n in levels)
+        assert levels[1] == 100 and "loss" not in art          # every one of the three grew, so today is the tall bar
+    ring = re.search(r'<td class="art" aria-hidden="true">(.*?)</td>', line(block, "efficiency"), re.S).group(1)
+    assert '<svg class="ring"' in ring
+    assert 'class="ring-now"' in ring and 'stroke-dasharray="33.8 100"' in ring
+    assert 'class="ring-was"' in ring and 'stroke-dasharray="39.2 100"' in ring
+    assert "style=" not in reading(html) and "<script" not in reading(html)
+
+
+def test_stylesheet_carries_every_drawing_level(http):
+    css = http.get("/static/css/app.css").get_data(as_text=True)
+    for n in range(101):
+        assert f".lvl-{n} {{ --lvl: {n}%; }}" in css
+    assert ".lvl-101" not in css
+
+
+def test_a_loss_is_drawn_as_a_loss(nvda_submissions, nvda_facts):
+    facts = copy.deepcopy(nvda_facts)
+    for fact in facts["facts"]["us-gaap"]["NetIncomeLoss"]["units"]["USD"]:
+        if fact["end"] == "2026-07-26":
+            fact["val"] = -abs(fact["val"])
+    html = text_of(page(make_client(nvda_submissions, facts), "/summary/NVDA"))
+    art = re.search(r'<td class="art" aria-hidden="true">(.*?)</td>', line(comparison(html, "quarter"), "net_income"), re.S).group(1)
+    assert re.search(r'<i class="on lvl-\d+ loss">', art)
+
+
+def test_page_has_no_long_dash_anywhere(http, nvda_submissions, nvda_facts):
+    facts = copy.deepcopy(nvda_facts)
+    facts["facts"]["us-gaap"].pop("GrossProfit", None)
+    for html in (text_of(http.get("/summary/NVDA")), text_of(page(make_client(nvda_submissions, facts), "/summary/NVDA"))):
+        assert "\u2014" not in html and "\u2013" not in html
+
+
+# ---------- the conclusions: what is strong and what to check, above the proofs ----------
+
+from backend.ratios import analyze as _real_analyze  # noqa: E402
+
+def conclusions(html: str) -> str:
+    found = re.search(r'<section class="panel conclusions" id="conclusions">.*?</section>', html, re.S)
+    return found.group(0).replace("\u00a0", " ") if found else ""      # "stage 7" never breaks across lines
+
+
+def point(block: str, key: str) -> str:
+    return re.search(rf'<li class="say-item" data-point="{key}">.*?</li>', block, re.S).group(0)
+
+
+def side(block: str, name: str) -> str:
+    return re.search(rf'<div class="say-side say-{name}" data-side="{name}">.*?</div>\s*(?=<div class="say-side|</div>\s*</section>)',
+                     block, re.S).group(0)
+
+
+def test_conclusions_open_the_analysis_with_what_the_sections_below_show(nvda_client):
+    resp = valuation_app(nvda_client).get("/summary/NVDA")
+    html = text_of(resp)
+    block = conclusions(html)
+    assert resp.status_code == 200 and html.count('class="panel conclusions"') == 1
+    assert html.index('class="panel summary-head"') < html.index('id="conclusions"') < html.index('id="reading"')
+    assert '<h2 class="say-label">המסקנות</h2>' in block
+    assert ("החברה עלתה משלב 6 לשלב 7, הגבוה במודל: <mark>צומחת, מתייעלת ומרוויחה יותר</mark>. "
+            "שלוש נקודות שווה לבדוק.") in block
+    strong, check = side(block, "strong"), side(block, "check")
+    assert "<h3>מה חזק</h3>" in strong and "<h3>מה לבדוק</h3>" in check
+    assert re.findall(r'data-point="(\w+)"', strong) == ["growth", "efficiency", "net_income"]
+    assert re.findall(r'data-point="(\w+)"', check) == ["margin_down", "debt", "valuation"]
+    growth = point(block, "growth")
+    assert 'href="#reading"' in growth and "ההכנסות יותר מהוכפלו מול הרבעון המקביל אשתקד." in growth
+    assert '<bdi dir="ltr" class="num say-value good"><span class="arrow" aria-hidden="true">▲</span> +105.9%</bdi><span class="sr-only">לטובה</span>' in growth
+    assert "ההוצאות ירדו מ-39.2 ל-33.8 דולר על כל 100 דולר הכנסות." in point(block, "efficiency")
+    net = point(block, "net_income")
+    assert "הרווח הנקי גדל מ-26.4 מיליארד דולר ל-59.7 מיליארד דולר." in net and "say-value" not in net
+    margin = point(block, "margin_down")
+    assert 'href="#ratios"' in margin and "שיעור הרווח הנקי ירד" in margin and "מ-71.5% בדוח הקודם ל-62.0%." in margin
+    assert 'say-value bad"><span class="arrow" aria-hidden="true">▼</span> -9.5 pp</bdi><span class="sr-only">לרעה</span>' in margin
+    assert "חוב להון עלה מ-0.04 בדוח הקודם ל-0.15." in point(block, "debt")
+    value = point(block, "valuation")
+    assert 'href="#valuation"' in value and "יקרה מול עצמה, זולה מול המתחרות" in value
+    assert "מכפיל הרווח 25.6. החציון שלה ב-3 הרבעונים האחרונים 15.3, וחציון המתחרות 35.8." in value
+    assert '<bdi dir="ltr" class="num say-value neutral">25.6x</bdi>' in value
+    assert_clean(resp)
+    assert " style=" not in html and "—" not in block and "–" not in block
+
+
+def test_every_conclusion_leads_to_a_section_that_is_on_the_page(nvda_client):
+    html = text_of(valuation_app(nvda_client).get("/summary/NVDA"))
+    targets = set(re.findall(r'<a class="say-row" href="#(\w+)"', conclusions(html)))
+    assert targets == {"reading", "ratios", "valuation"}
+    for target in targets:
+        assert html.count(f' id="{target}"') == 1
+
+
+def test_conclusions_repeat_the_numbers_of_the_tables_below(nvda_client):
+    """The block may never show a number that the page below does not show."""
+    html = text_of(valuation_app(nvda_client).get("/summary/NVDA"))
+    assert "+105.9%" in line(reading(html), "revenue") and "-5.4 pp" in line(reading(html), "efficiency")
+    block = conclusions(html)
+    for key, table_row in (("margin_down", row(html, "net_margin")), ("debt", row(html, "debt_to_equity"))):
+        chip = re.search(r'</span> ([^<]+)</bdi>', point(block, key)).group(1)
+        assert f"</span> {chip}</bdi>" in table_row                 # the same change, written the same way
+    assert "</span> -5.4 pp</bdi>" in point(block, "efficiency") and "</span> +105.9%</bdi>" in point(block, "growth")
+    assert "\u00a0" in text_of(valuation_app(nvda_client).get("/summary/NVDA")).split('class="say-lead"')[1][:80]
+
+
+def test_without_prices_the_conclusions_keep_what_the_report_alone_shows(http):
+    block = conclusions(text_of(http.get("/summary/NVDA")))
+    assert re.findall(r'data-point="(\w+)"', block) == ["growth", "efficiency", "net_income", "margin_down", "debt"]
+    assert "שתי נקודות שווה לבדוק." in block
+
+
+def test_conclusions_of_the_new_quarter_say_which_lines_come_from_the_filed_report(nvda_submissions, nvda_facts, nvda_announced):
+    html = text_of(announced_app(nvda_submissions, nvda_facts, nvda_announced)[0].get("/summary/NVDA"))
+    block = conclusions(html)
+    assert "ברבעון החדש החברה עלתה משלב 6 לשלב 7, הגבוה במודל" in block
+    assert "ההכנסות יותר מהוכפלו מול הרבעון המקביל אשתקד." in point(block, "growth")      # 103.2%, the new quarter
+    assert "+103.2%" in point(block, "growth") and "מ-36.8 ל-33.1 דולר" in point(block, "efficiency")
+    assert 'data-point="valuation"' not in block            # the fresh panel above shows the updated multiple
+    assert "מ-31.9 מיליארד דולר ל-65.3 מיליארד דולר" in point(block, "net_income")
+    assert "לפי הדוח האחרון שהוגש." in point(block, "margin_down") and "לפי הדוח האחרון שהוגש." in point(block, "debt")
+    assert "הדוח האחרון" not in point(block, "growth")
+
+
+def test_a_crash_in_the_conclusions_leaves_the_rest_of_the_page(nvda_client, monkeypatch, caplog):
+    import backend.app as app_module
+
+    def boom(*args, **kwargs):
+        raise ZeroDivisionError("secret-internal-detail")
+
+    monkeypatch.setattr(app_module, "build_conclusions", boom)
+    resp = valuation_app(nvda_client).get("/summary/NVDA")
+    html = text_of(resp)
+    assert resp.status_code == 200 and conclusions(html) == "" and 'data-basis="quarter"' in html
+    assert 'data-key="gross_margin"' in html and "secret-internal-detail" not in html and "Conclusions failed" in caplog.text
+    assert_clean(resp)
+
+
+def test_no_readable_report_and_no_ratio_to_speak_of_means_no_conclusions(nvda_client, monkeypatch):
+    import backend.app as app_module
+
+    monkeypatch.setattr(app_module, "report_analysis", lambda *a, **k: (_ for _ in ()).throw(KeyError("x")))
+    monkeypatch.setattr(app_module, "analyze", lambda *a, **k: {**_real_analyze(*a, **k), "previous": None})
+    html = text_of(create_app(nvda_client).test_client().get("/summary/NVDA"))
+    assert conclusions(html) == "" and 'data-key="gross_margin"' in html
+
+
+
+def test_a_report_that_cannot_be_read_still_gets_the_lines_of_the_ratios(nvda_client, monkeypatch):
+    import backend.app as app_module
+
+    monkeypatch.setattr(app_module, "report_analysis", lambda *a, **k: (_ for _ in ()).throw(KeyError("x")))
+    block = conclusions(text_of(create_app(nvda_client).test_client().get("/summary/NVDA")))
+    assert "אין מספיק נתונים כדי למקם את החברה במודל שבעת השלבים." in block and "<mark>" not in block
+    assert re.findall(r'data-point="(\w+)"', block) == ["margin_down", "debt"]
+    assert "לא נמצאה נקודת חוזק במספרים של הדוח." in side(block, "strong")

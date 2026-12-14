@@ -56,7 +56,7 @@ def make_result(
     status_he = {
         "ok": "חושב",
         "not_reported": NOT_REPORTED_HE,
-        "not_computable": f"לא ניתן לחישוב: {reason}",
+        "not_computable": f"אי אפשר לחשב: {reason}",
         "not_applicable": NOT_APPLICABLE_HE,
         "unavailable": UNAVAILABLE_HE,
     }[status]

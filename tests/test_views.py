@@ -25,7 +25,7 @@ def test_format_value(key, value, text):
 
 @pytest.mark.parametrize("bad", [None, float("nan"), float("inf"), "x", True])
 def test_format_value_never_invents_a_number(bad):
-    assert format_value("gross_margin", bad) == "—"
+    assert format_value("gross_margin", bad) == "אין נתון"
 
 
 @pytest.mark.parametrize("key,cur,prev,text,direction,tone", [
@@ -48,7 +48,7 @@ def test_compute_change(key, cur, prev, text, direction, tone):
 @pytest.mark.parametrize("cur,prev", [(None, 0.5), (0.5, None), (None, None), (math.nan, 1.0)])
 def test_change_needs_both_values(cur, prev):
     change = compute_change("roe", cur, prev)
-    assert change["text"] == "—" and change["tone"] is None and change["arrow"] == ""
+    assert change["text"] == "אין נתון" and change["tone"] is None and change["arrow"] == ""
 
 
 def test_lower_is_better_only_debt_to_equity():
@@ -109,16 +109,16 @@ def test_build_summary_missing_values_and_no_previous():
     row = summary["rows"][0]
     assert row["current"]["text"] == "לא דווח" and not row["current"]["ok"]
     assert row["current"]["source"]["missing"] == ["רווח גולמי"]
-    assert row["previous"]["text"] == "אין דוח קודם" and row["change"]["text"] == "—"
+    assert row["previous"]["text"] == "אין דוח קודם" and row["change"]["text"] == "אין נתון"
     assert summary["previous"] is None
 
 
 def test_build_summary_no_change_when_one_side_not_ok():
     summary = build_summary(_analysis([_ratio("roe", 0.1)], [_ratio("roe", None, "not_reported")]))
-    assert summary["rows"][0]["change"]["text"] == "—"
+    assert summary["rows"][0]["change"]["text"] == "אין נתון"
     summary = build_summary(_analysis([_ratio("roe", 0.1)], []))  # key absent in previous
     assert summary["rows"][0]["previous"]["kind"] == "none"
-    assert summary["rows"][0]["change"]["text"] == "—"
+    assert summary["rows"][0]["change"]["text"] == "אין נתון"
 
 
 def test_source_unsafe_url_is_dropped():
@@ -148,7 +148,7 @@ from backend.views import (  # noqa: E402
 
 
 @pytest.mark.parametrize("key, value, text", [
-    ("pe_ttm", 25.66, "25.7x"), ("pe_ttm", 123.456, "123.5x"), ("pe_ttm", 0.04, "0.0x"), ("pe_ttm", None, "—"),
+    ("pe_ttm", 25.66, "25.7x"), ("pe_ttm", 123.456, "123.5x"), ("pe_ttm", 0.04, "0.0x"), ("pe_ttm", None, "אין נתון"),
     ("eps_ttm", 7.9424, "$7.94"), ("eps_ttm", -2.056, "-$2.06"), ("eps_ttm", 1234.5, "$1,234.50"), ("eps_ttm", -0.001, "$0.00"),
     ("eps_annual", 4.8979, "$4.90"),
 ])
@@ -157,7 +157,7 @@ def test_format_value_valuation_keys(key, value, text):
 
 
 @pytest.mark.parametrize("value, text", [
-    (0.384, "+38%"), (-0.384, "-38%"), (0.004, "0%"), (0.0, "0%"), (None, "—"), (float("nan"), "—"), (1.37, "+137%"),
+    (0.384, "+38%"), (-0.384, "-38%"), (0.004, "0%"), (0.0, "0%"), (None, "אין נתון"), (float("nan"), "אין נתון"), (1.37, "+137%"),
 ])
 def test_format_signed_percent(value, text):
     assert format_signed_percent(value) == text
@@ -249,11 +249,11 @@ def test_build_valuation_view_bars_chart_peers_and_cross_check():
     assert chart["columns"][1]["h"] == pytest.approx(chart["baseline_y"] - chart["median_y"], abs=0.2)
     assert v["history"]["summary"] == {"count": 2, "median": "50.0x", "mean": "50.0x", "from": "26.04.2026", "to": "26.07.2026"}
     assert v["history"]["points"][0]["price"] == "200.00" and v["history"]["points"][0]["price_date"] == "24.07.2026"
-    assert v["history"]["points"][1]["price"] == "—"
+    assert v["history"]["points"][1]["price"] == "אין נתון"
     rows = {r["ticker"]: r for r in v["peers"]["rows"]}
     assert rows["AVGO"]["gap"] == "-50%" and rows["AVGO"]["leader"] and rows["AVGO"]["market_cap"] == "1,590"
-    assert rows["MU"]["gap"] == "+25%" and not rows["MU"]["leader"] and rows["MU"]["market_cap"] == "—"
-    assert rows["INTC"]["pe"] == "הפסד, אין מכפיל" and rows["INTC"]["gap"] == "—"
+    assert rows["MU"]["gap"] == "+25%" and not rows["MU"]["leader"] and rows["MU"]["market_cap"] == "אין נתון"
+    assert rows["INTC"]["pe"] == "הפסד, אין מכפיל" and rows["INTC"]["gap"] == "אין נתון"
     assert v["peers"]["median_gap"] == "-38%" and v["peers"]["median"] == "40.0x"
     assert v["explanation"][1] == "דוח ⁦10-Q⁩ מוזכר." and v["sic"] == "3674"
 
@@ -270,7 +270,7 @@ def test_build_valuation_view_none_and_partial():
     assert v["price"] is None and v["pe"]["text"] == "לא זמין כרגע"
     assert [b["label"] for b in v["bars"]] == ["החברה היום", "חציון החברה, 2 רבעונים"]
     assert v["bars"][0]["width"] == 0.0 and v["bars"][0]["text"] == "לא זמין כרגע"
-    assert v["peers"]["median_gap"] == "—"
+    assert v["peers"]["median_gap"] == "אין נתון"
 
 
 # ---------- report reading (growth, efficiency, profit, 7-stage model) ----------
@@ -463,3 +463,41 @@ def test_niv_view_names_the_year_to_date_comparison_by_its_length(months, title)
     assert (year_to_date["prior_end"], year_to_date["current_end"]) == ("30.09.2025", "30.09.2026")
     assert [h["basis"] for h in n["highlights"]] == ["year_to_date"]
     assert n["highlights"][0]["text_he"].endswith("בהשוואה המצטברת.")
+
+
+# ---- sizes for the drawings beside the numbers ----
+
+def test_pair_art_scales_both_bars_to_the_larger_one():
+    assert views._pair_art(50.0, 100.0) == {"prior": 50, "current": 100, "prior_loss": False, "current_loss": False}
+    assert views._pair_art(46743e6, 96221e6)["prior"] == 49
+    assert views._pair_art(-200.0, 100.0) == {"prior": 100, "current": 50, "prior_loss": True, "current_loss": False}
+    assert views._pair_art(None, 80.0) == {"prior": None, "current": 100, "prior_loss": False, "current_loss": False}
+    assert views._pair_art(0.0, 5.0)["prior"] == 0
+
+
+@pytest.mark.parametrize("pair", [(None, None), (0.0, 0.0), (float("nan"), None), (float("inf"), float("nan")), ("x", None)])
+def test_pair_art_draws_nothing_without_a_size(pair):
+    assert views._pair_art(*pair) is None
+
+
+def test_pair_art_levels_are_always_whole_numbers_from_0_to_100():
+    for prior, current in ((1e-9, 1e12), (-1e12, 1e-9), (3.0, 3.0), (1.0, 2.999)):
+        art = views._pair_art(prior, current)
+        assert all(isinstance(art[k], int) and 0 <= art[k] <= 100 for k in ("prior", "current"))
+
+
+def test_ring_art_is_the_share_of_costs_capped_at_the_full_ring():
+    assert views._ring_art(0.392, 0.338) == {"prior": 39.2, "current": 33.8}
+    assert views._ring_art(1.7, -0.2) == {"prior": 100.0, "current": 0.0}
+    assert views._ring_art(None, 0.5) == {"prior": None, "current": 50.0}
+    assert views._ring_art(None, float("nan")) is None
+
+
+def test_a_change_is_the_difference_between_the_two_numbers_as_shown():
+    """71.46% and 62.04% are shown as 71.5% and 62.0%, so the change beside them is 9.5 and not 9.4."""
+    from backend.views import compute_change
+    assert compute_change("net_margin", 0.6204, 0.7146)["text"] == "-9.5 pp"
+    assert compute_change("debt_to_equity", 0.1457, 0.0432)["text"] == "+0.11x"
+    assert compute_change("gross_margin", 0.7501, 0.7499) == {
+        "text": "0.0 pp", "direction": "flat", "tone": "neutral", "arrow": "", "tone_he": "ללא שינוי"}
+    assert compute_change("roe", 0.8424, 0.8166)["text"] == "+2.5 pp"

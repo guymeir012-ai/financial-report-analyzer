@@ -5,12 +5,14 @@ from pathlib import Path
 from typing import Any
 
 from flask import Flask, jsonify, render_template, request
+from flask.templating import Environment as FlaskEnvironment
 from werkzeug.exceptions import HTTPException
 
 from backend import filings as f
 from backend.accounts import UNSET, setup_accounts
 from backend.announced_quarter import build_announced_quarter
 from backend.announcement import build_announcement, pending_announcement
+from backend.conclusions import build_conclusions
 from backend.config import (
     ConfigError, get_finnhub_key, get_price_cache_dir, get_sec_cache_dir, get_sec_user_agent,
     get_tiingo_key,
@@ -34,16 +36,16 @@ FRONTEND_DIR = Path(__file__).resolve().parent.parent / "frontend"
 EXAMPLE_TICKERS = ("NVDA", "AAPL", "MSFT")
 
 HTTP_ERRORS_HE = {
-    404: "הכתובת המבוקשת לא קיימת.",
-    405: "השיטה המבוקשת אינה נתמכת בכתובת זו.",
+    404: "הדף הזה לא קיים.",
+    405: "הפעולה המבוקשת אינה נתמכת בכתובת זו.",
 }
-GENERIC_ERROR_HE = "אירעה שגיאה בשרת. נסו שוב מאוחר יותר."
-INVALID_TICKER_HE = "סימול המניה אינו תקין. יש להזין סימול באותיות לועזיות ובספרות בלבד."
-EMPTY_TICKER_HE = "יש להזין סימול."
+GENERIC_ERROR_HE = "משהו השתבש אצלנו. נסו שוב בעוד כמה דקות."
+INVALID_TICKER_HE = "הסימול לא תקין. כותבים אותו באותיות באנגלית ובספרות בלבד."
+EMPTY_TICKER_HE = "הקלידו סימול."
 NOT_FOUND_TICKER_HE = "לא נמצאה חברה עם הסימול הזה."
 NO_FILINGS_HE = "לא נמצאו דוחות תקופתיים (10-Q או 10-K) לחברה הזו."
-UPSTREAM_HE = "לא ניתן לקבל נתונים מ-SEC כרגע. נסו שוב בעוד מספר דקות."
-UPSTREAM_VALUATION_HE = "נתוני התמחור אינם זמינים כרגע."
+UPSTREAM_HE = "לא הצלחנו לקבל נתונים מ-SEC כרגע. נסו שוב בעוד כמה דקות."
+UPSTREAM_VALUATION_HE = "נתוני התמחור לא זמינים כרגע."
 PAGE_TITLES_HE = {
     404: "הדף לא נמצא",
     405: "הפעולה אינה נתמכת",
@@ -66,6 +68,24 @@ SECURITY_HEADERS = {
 _UNSET: Any = object()
 
 
+class DataEnvironment(FlaskEnvironment):
+    """Templates read plain data, and some of it comes back from a saved row its user may have written.
+
+    `x.name` on a dictionary is its key and nothing else; on a text, a number or a list it is nothing.
+    It is never a method of the Python value, so a page cannot print one, memory address included.
+    """
+
+    def getattr(self, obj: Any, attribute: str) -> Any:
+        if isinstance(obj, dict):
+            try:
+                return obj[attribute]
+            except (KeyError, TypeError):
+                return self.undefined(obj=obj, name=attribute)
+        if isinstance(obj, (str, bytes, int, float, list, tuple)):
+            return self.undefined(obj=obj, name=attribute)
+        return super().getattr(obj, attribute)
+
+
 def create_app(client: SecClient | None = None, finnhub: Any = _UNSET, tiingo: Any = _UNSET,
                supabase: Any = UNSET, session_secret: Any = UNSET, site_url: Any = UNSET) -> Flask:
     """`finnhub` / `tiingo`: a client, None (not configured), or unset = built from .env on first use.
@@ -79,6 +99,7 @@ def create_app(client: SecClient | None = None, finnhub: Any = _UNSET, tiingo: A
     )
     app.json.ensure_ascii = False
     app.json.sort_keys = False
+    app.jinja_environment = DataEnvironment
     app.jinja_env.trim_blocks = True
     app.jinja_env.lstrip_blocks = True
     holder: dict[str, Any] = {}
@@ -136,8 +157,12 @@ def create_app(client: SecClient | None = None, finnhub: Any = _UNSET, tiingo: A
             log.exception("Reading the results announcement failed")
             return None
 
-    def report_reading_for(loaded: dict[str, Any], filing: dict[str, Any]) -> dict[str, Any]:
-        """View model of the report-reading section; a problem here never takes the ratios page down."""
+    def report_reading_for(loaded: dict[str, Any], filing: dict[str, Any]) -> tuple[dict[str, Any], Any, Any]:
+        """View model of the report-reading section, with the results it was built from.
+
+        A problem here never takes the ratios page down. The second and third values are the report
+        analysis and the announced quarter that the view shows, or None for a part it does not show.
+        """
         announced = announced_quarter_for(loaded)
         try:
             result = report_analysis(filing_periods(loaded["facts_json"], f.Filing(**filing)))
@@ -146,14 +171,23 @@ def create_app(client: SecClient | None = None, finnhub: Any = _UNSET, tiingo: A
             result = None
         if announced is not None:
             try:
-                return build_niv_view(result, announced)
+                return build_niv_view(result, announced), result, announced
             except Exception:  # noqa: BLE001 - logged, the section is shown without the new quarter
                 log.exception("Showing the announced quarter failed")
         try:
-            return build_niv_view(result)
+            return build_niv_view(result), result, None
         except Exception:  # noqa: BLE001 - logged, the section shows "unavailable"
             log.exception("Report reading failed")
-            return build_niv_view(None)
+            return build_niv_view(None), None, None
+
+    def conclusions_for(reading: tuple[dict[str, Any], Any, Any], analysis: dict[str, Any],
+                        valuation: dict[str, Any] | None) -> dict[str, Any] | None:
+        """The conclusions block; a problem here never takes the page down, the block is simply not shown."""
+        try:
+            return build_conclusions(*reading, analysis, valuation)
+        except Exception:  # noqa: BLE001 - logged
+            log.exception("Conclusions failed")
+            return None
 
     def news_for(loaded: dict[str, Any], filing: dict[str, Any]) -> dict[str, Any]:
         """The news of the report's period; a problem here never takes the ratios page down."""
@@ -189,7 +223,7 @@ def create_app(client: SecClient | None = None, finnhub: Any = _UNSET, tiingo: A
         return html, status
 
     def error_page(status: int, message: str, **extra: Any):
-        title = PAGE_TITLES_HE.get(status, "אירעה שגיאה")
+        title = PAGE_TITLES_HE.get(status, "משהו השתבש")
         return render_template("error.html", status=status, title=title, message=message, **extra), status
 
     @app.after_request
@@ -223,10 +257,11 @@ def create_app(client: SecClient | None = None, finnhub: Any = _UNSET, tiingo: A
         filing = analysis["latest"]["filing"]
         valuation = valuation_for(loaded)
         v = build_valuation_view(valuation, filing.get("report_date", ""))
-        n = report_reading_for(loaded, filing)
+        reading = report_reading_for(loaded, filing)
+        n = reading[0]
         w = build_news_view(news_for(loaded, filing))
         a = build_announcement_view(announcement_for(loaded, filing, valuation), analysed=n["announced"])
-        views = {"s": s, "v": v, "n": n, "w": w, "a": a}
+        views = {"s": s, "v": v, "n": n, "w": w, "a": a, "k": conclusions_for(reading, analysis, valuation)}
         save_state = accounts.save(s["ticker"], s["company"], filing, views) if accounts else None
         return render_template("summary.html", **views, save_state=save_state)
 

@@ -33,6 +33,7 @@ from flask import Flask, g, redirect, render_template, request, session, url_for
 from backend.config import (
     ConfigError, get_session_secret, get_site_url, get_supabase_anon_key, get_supabase_url,
 )
+from backend.conclusions import clean_conclusions
 from backend.filings import PERIODIC_FORMS
 from backend.news import safe_news_url
 from backend.supabase_client import (
@@ -54,10 +55,17 @@ ATTEMPTS, ATTEMPT_WINDOW = 20, 300   # failed sign-ins per address, per five min
 SIGNUPS, SIGNUP_WINDOW = 5, 3600     # sign-ups per address, per hour (an address is never proven by email)
 
 SNAPSHOT_VERSION = 1
-SNAPSHOT_PARTS = ("s", "v", "n", "w", "a")
+SNAPSHOT_PARTS = ("s", "v", "n", "w", "a", "k")   # "k", the conclusions, came later and may be missing
 MAX_SNAPSHOT_BYTES = 256_000        # a real page is 50 to 130 KB; the table refuses more than 300 KB
 MAX_SNAPSHOT_DEPTH = 40
-MAX_SNAPSHOT_NODES = 60_000         # values of any kind in a stored snapshot; a real page has a few thousand
+MAX_SNAPSHOT_NODES = 15_000         # values of any kind in a stored snapshot; a real page has 2,000 to 6,000
+MAX_SNAPSHOT_LIST = 250             # items in any one list; the longest real one is the news, at most 250
+MAX_SAVED_PAGE_BYTES = 1_500_000    # a real saved page is about 130 KB
+# What the template walks over, and how long each may be. A text or a dictionary under one of these names
+# is refused: a template would walk a text letter by letter and draw a block for each one.
+_LOOPED = {"comparisons": 6, "rows": 40, "highlights": 12, "notes_he": 12, "components": 24, "missing": 24,
+           "extra_he": 12, "explanation": 12, "bars": 12, "columns": 40, "points": 40, "strong": 24, "check": 24}
+_LOOPED_NEWS = {"top": MAX_SNAPSHOT_LIST, "more": MAX_SNAPSHOT_LIST}
 MAX_COMPANY = 200
 RECENT_LIMIT = 10
 COOKIE_NAME = "__Host-session"
@@ -69,24 +77,24 @@ _CODE_RE = re.compile(r"[A-Za-z0-9_-]{8,200}")      # the one-time code of a con
 CONFIRM_PATH = "/confirmed"
 
 BAD_FORM_HE = "פג תוקף הטופס. רעננו את העמוד ונסו שוב."
-MISSING_HE = "יש להזין כתובת מייל תקינה וסיסמה."
+MISSING_HE = "הזינו כתובת מייל תקינה וסיסמה."
 BAD_LOGIN_HE = "כתובת המייל או הסיסמה שגויות."
-NOT_CONFIRMED_HE = "כתובת המייל עוד לא אושרה. יש ללחוץ על הקישור שנשלח אליה ולנסות שוב."
+NOT_CONFIRMED_HE = "כתובת המייל עוד לא אושרה. לחצו על הקישור ששלחנו אליה, ונסו שוב."
 TOO_MANY_HE = "יותר מדי ניסיונות. נסו שוב בעוד כמה דקות."
-UNAVAILABLE_HE = "ההתחברות אינה זמינה כרגע. נסו שוב בעוד מספר דקות."
-SHORT_PASSWORD_HE = f"הסיסמה צריכה להיות באורך {MIN_PASSWORD} תווים לפחות."
+UNAVAILABLE_HE = "אי אפשר להתחבר כרגע. נסו שוב בעוד כמה דקות."
+SHORT_PASSWORD_HE = f"הסיסמה צריכה לפחות {MIN_PASSWORD} תווים."
 LONG_PASSWORD_HE = "הסיסמה ארוכה מדי."
 WEAK_PASSWORD_HE = "הסיסמה חלשה מדי. בחרו סיסמה ארוכה ומורכבת יותר."
-MISMATCH_HE = "שתי הסיסמאות אינן זהות."
+MISMATCH_HE = "שתי הסיסמאות לא זהות."
 SIGNUP_FAILED_HE = "ההרשמה לא הושלמה. אם כבר נרשמתם עם הכתובת הזו, אפשר להיכנס."
 SIGNUP_CLOSED_HE = "ההרשמה סגורה כרגע."
-CONFIRM_SENT_HE = "נשלח מייל אישור לכתובת שהוזנה. אחרי האישור אפשר להיכנס."
+CONFIRM_SENT_HE = "שלחנו מייל אישור לכתובת שהזנתם. אחרי האישור אפשר להיכנס."
 CONFIRMED_HE = "כתובת המייל אושרה. אפשר להיכנס."
-CONFIRM_FAILED_HE = ("הקישור כבר אינו תקף. אם הכתובת כבר אושרה, אפשר להיכנס. "
-                     "אם לא, הרשמה נוספת עם אותה כתובת שולחת קישור חדש.")
+CONFIRM_FAILED_HE = ("הקישור כבר לא בתוקף. אם הכתובת כבר אושרה, אפשר להיכנס. "
+                     "אם לא, הירשמו שוב עם אותה כתובת ונשלח קישור חדש.")
 SAVED_MISSING_HE = "הניתוח השמור לא נמצא."
 SAVED_UNREADABLE_HE = "הניתוח נשמר בגרסה קודמת של המערכת ואי אפשר להציג אותו. אפשר לפתוח ניתוח עדכני מדף הבית."
-SAVED_UNAVAILABLE_HE = "הניתוחים השמורים אינם זמינים כרגע. נסו שוב בעוד מספר דקות."
+SAVED_UNAVAILABLE_HE = "לא הצלחנו לטעון את הניתוחים השמורים. נסו שוב בעוד כמה דקות."
 
 
 class AttemptLimiter:
@@ -149,12 +157,15 @@ def _recheck_links(node: Any, news: bool, budget: list[int], depth: int = 0) -> 
 
     The news section may link to any site that passes the news rule, and the host shown next to the
     link is always the link's real host. Everywhere else only links to www.sec.gov are kept.
-    Raises ValueError for a snapshot that is deeper or larger than a page can be.
+    Raises ValueError for a snapshot that is deeper or larger than a page can be, or that holds
+    something other than a list where the template expects one.
     """
     budget[0] -= 1
     if depth > MAX_SNAPSHOT_DEPTH or budget[0] < 0:
         raise ValueError("snapshot is nested too deeply or is too large")
     if isinstance(node, list):
+        if len(node) > MAX_SNAPSHOT_LIST:
+            raise ValueError("a list in the snapshot is longer than any list of a page")
         for item in node:
             _recheck_links(item, news, budget, depth + 1)
         return
@@ -168,7 +179,10 @@ def _recheck_links(node: Any, news: bool, budget: list[int], depth: int = 0) -> 
             node["url"] = safe_sec_url(node["url"])
         if "host" in node:
             node["host"] = checked[1] if checked else None
-    for value in node.values():
+    looped = _LOOPED_NEWS if news else _LOOPED
+    for key, value in node.items():
+        if key in looped and (isinstance(value, (str, dict)) or (isinstance(value, list) and len(value) > looped[key])):
+            raise ValueError("the snapshot holds something the page cannot walk over")
         _recheck_links(value, news, budget, depth + 1)
 
 
@@ -177,7 +191,7 @@ def unpack_snapshot(row: dict[str, Any]) -> dict[str, Any] | None:
     snapshot = row.get("snapshot")
     if row.get("snapshot_version") != SNAPSHOT_VERSION or not isinstance(snapshot, dict):
         return None
-    s, v, n, w, a = (snapshot.get(part) for part in SNAPSHOT_PARTS)
+    s, v, n, w, a = (snapshot.get(part) for part in ("s", "v", "n", "w", "a"))
     if not all(isinstance(part, dict) for part in (s, v, n, w)) or not (a is None or isinstance(a, dict)):
         return None
     if not isinstance(s.get("latest"), dict) or not isinstance(s.get("rows"), list):
@@ -188,7 +202,7 @@ def unpack_snapshot(row: dict[str, Any]) -> dict[str, Any] | None:
             _recheck_links(snapshot.get(name), name == "w", budget)
     except (ValueError, RecursionError):
         return None
-    return {"s": s, "v": v, "n": n, "w": w, "a": a}
+    return {"s": s, "v": v, "n": n, "w": w, "a": a, "k": clean_conclusions(snapshot.get("k"))}
 
 
 def own_navigation() -> bool:
@@ -244,10 +258,12 @@ def _recent_item(row: dict[str, Any]) -> dict[str, Any] | None:
         return None
     text = {k: (row.get(k) if isinstance(row.get(k), str) else "") for k in
             ("ticker", "company", "form", "report_date", "saved_at")}
+    stage = row.get("stage")
     return {
         "id": row["id"].lower(), "ticker": text["ticker"][:10], "company": text["company"][:MAX_COMPANY],
         "form": text["form"][:10], "report_date": format_date(text["report_date"])[:10],
         "saved_at": format_israel_time(text["saved_at"])[:16],
+        "stage": stage if type(stage) is int and 1 <= stage <= 7 else None,     # a whole number of the model, or nothing
     }
 
 
@@ -597,9 +613,13 @@ def setup_accounts(app: Flask, supabase: Any = UNSET, session_secret: Any = UNSE
             banner = {"at": format_israel_time(saved_at)[:16], "clock": ISRAEL_CLOCK_HE,
                       "ticker": ticker if isinstance(ticker, str) and _TICKER_RE.fullmatch(ticker) else None}
             try:
-                return render_template("summary.html", **views, saved=banner)
+                page = render_template("summary.html", **views, saved=banner)
             except Exception:  # noqa: BLE001 - a stored page that no longer fits the template
                 log.exception("A saved analysis could not be shown")
+            else:
+                if len(page) <= MAX_SAVED_PAGE_BYTES:
+                    return page
+                log.warning("A saved analysis was not shown: its page is far larger than a real one")
         return failure(404, "הניתוח השמור לא זמין", SAVED_UNREADABLE_HE)
 
     return accounts

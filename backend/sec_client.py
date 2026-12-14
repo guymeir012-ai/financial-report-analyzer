@@ -149,7 +149,7 @@ class SecClient:
                 return resp.json()
             except ValueError:
                 raise SecError("התקבלה תשובה לא תקינה מ-SEC.", 200) from None
-        raise SecError("שירות SEC אינו זמין כרגע, נסו שוב בעוד רגע.", last_status)
+        raise SecError("שירות SEC לא זמין כרגע. נסו שוב בעוד רגע.", last_status)
 
     def _get_filing_text(self, url: str, max_bytes: int) -> str:
         """One HTML document of a filing, as text. The address is checked against the only allowed shape
@@ -199,7 +199,7 @@ class SecClient:
                 return body.decode("utf-8")
             except UnicodeDecodeError:
                 return body.decode("cp1252", errors="replace")  # older filings are Windows-1252
-        raise SecError("שירות SEC אינו זמין כרגע, נסו שוב בעוד רגע.", last_status)
+        raise SecError("שירות SEC לא זמין כרגע. נסו שוב בעוד רגע.", last_status)
 
     def _read_limited(self, resp: Any, max_bytes: int) -> bytes:
         declared = resp.headers.get("Content-Length") if resp.headers else None
@@ -211,7 +211,7 @@ class SecClient:
             if received > max_bytes:
                 raise SecError("המסמך ב-SEC גדול מדי.", 200)
             if time.monotonic() - started > DOWNLOAD_SECONDS:
-                raise SecError("שירות SEC אינו זמין כרגע, נסו שוב בעוד רגע.", None)
+                raise SecError("שירות SEC לא זמין כרגע. נסו שוב בעוד רגע.", None)
             chunks.append(chunk)
         return b"".join(chunks)
 

@@ -2,7 +2,7 @@
 {% block title %}{{ "הרשמה" if kind == "signup" else "כניסה" }} · מנתח דוחות כספיים{% endblock %}
 {% block page_class %}page-account{% endblock %}
 {% block content %}
-<section class="panel account-box">
+<section class="account-box">
   <h1>{{ "הרשמה" if kind == "signup" else "כניסה" }}</h1>
 
   {% if notice %}
@@ -35,4 +35,23 @@
   <p class="account-switch">עוד אין חשבון? <a href="{{ url_for('signup') }}">הרשמה</a></p>
   {% endif %}
 </section>
+
+<aside class="lit account-show">
+  <h2>מהסריקה ועד העסקה</h2>
+  <p class="lead">אסטרטגיית מסחר למניות אמריקאיות</p>
+  <ul class="gives">
+    <li class="give">
+      <span class="give-name">סריקה שבועית</span>
+      <span class="give-art stairs" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i class="on"></i></span>
+    </li>
+    <li class="give">
+      <span class="give-name">בדיקת החברה</span>
+      <span class="give-art pair" aria-hidden="true"><i></i><i class="on"></i></span>
+    </li>
+    <li class="give">
+      <span class="give-name">תכנית עבודה</span>
+      <span class="give-art plan" aria-hidden="true"><i></i><i class="on"></i><i></i></span>
+    </li>
+  </ul>
+</aside>
 {% endblock %}

@@ -100,7 +100,7 @@ def test_full_flow_type_confirm_and_open_source(page, base_url):
     assert "NVIDIA CORP" in page.inner_text("h1")
     assert "26.07.2026" in page.inner_text("main")
 
-    page.click("text=אישור, נתח")
+    page.click("text=כן, לנתח")
     page.wait_for_url("**/summary/NVDA")
     assert page.locator("tr[data-key]").count() == 9
     assert source_summary(page, "gross_margin").inner_text().strip() == "75.0%"
@@ -165,7 +165,7 @@ def test_unknown_ticker_suggestion_click_leads_to_confirm(page, base_url):
     page.goto(base_url + "/")
     page.fill("#ticker", "NVDX")
     page.click("button[type=submit]")
-    assert "האם התכוונת ל:" in page.inner_text("main")
+    assert "אולי התכוונתם ל:" in page.inner_text("main")
     page.click(".suggestions a")
     page.wait_for_url("**/confirm?ticker=NVDA")
     assert "NVIDIA CORP" in page.inner_text("h1")
@@ -472,6 +472,55 @@ def test_a_link_on_another_site_shows_the_page_but_does_not_save_it(browser, acc
         page.wait_for_function("document.querySelector('#save-note').dataset.state === 'saved'")
         page.goto(account_url + "/")
         assert page.locator("#recent a.recent-link").count() == 1
+    finally:
+        context.close()
+
+
+def test_login_screen_puts_the_form_beside_the_lit_panel(browser, account_url):
+    context, page = account_page(browser, account_url)
+    try:
+        page.goto(account_url + "/login")
+        form, panel = page.locator(".account-box").bounding_box(), page.locator(".account-show").bounding_box()
+        assert form["x"] > panel["x"] + panel["width"]                       # right to left: the form is on the right
+        assert panel["y"] < form["y"] and panel["y"] + panel["height"] > form["y"] + form["height"]
+        heights = page.eval_on_selector_all(".stairs i", "els => els.map(e => e.getBoundingClientRect().height)")
+        assert len(heights) == 7 and heights == sorted(heights) and heights[0] < heights[-1] / 3   # the stylesheet draws the stairs
+        assert page.locator("nav.account a.btn").count() == 2 and not page.locator("nav.account a.btn").first.is_visible()
+        assert page.evaluate("document.activeElement.id") == "email"
+        page.goto(account_url + "/")
+        assert page.locator("nav.account a.btn").first.is_visible()           # the way in stays in the top bar elsewhere
+        assert page.csp_errors == []
+    finally:
+        context.close()
+
+
+def test_home_draws_the_stage_of_a_saved_analysis_and_fits_every_width(browser, account_url):
+    context, page = account_page(browser, account_url)
+    try:
+        page.goto(account_url + "/signup")
+        page.fill("#email", "stairs@example.com")
+        page.fill("#password", "correct horse 1")
+        page.fill("#password2", "correct horse 1")
+        page.click("button.account-submit")
+        page.goto(account_url + "/summary/NVDA")
+        page.goto(account_url + "/")
+        assert page.inner_text(".recent-stage[data-stage='7']").split() == ["שלב", "7"]
+        colours = page.eval_on_selector_all(".recent-stage .stairs-s i", "els => els.map(e => getComputedStyle(e).backgroundColor)")
+        heights = page.eval_on_selector_all(".recent-stage .stairs-s i", "els => els.map(e => e.getBoundingClientRect().height)")
+        assert len(colours) == 7 and colours[6] == "rgb(245, 181, 68)" and len(set(colours[:6])) == 1 and colours[0] != colours[6]
+        assert heights == sorted(heights) and heights[0] < heights[6] / 3
+        art, search = page.locator(".hero-art").bounding_box(), page.locator(".search-row").bounding_box()
+        assert art["x"] + art["width"] < search["x"]                              # the stairs sit beside the search
+        for width in (900, 375):
+            page.set_viewport_size({"width": width, "height": 800})
+            assert not page.locator(".hero-art").is_visible()
+            assert page.evaluate("document.documentElement.scrollWidth") <= width, width
+            stage, link = page.locator(".recent-stage").bounding_box(), page.locator(".recent-link").bounding_box()
+            metas = page.eval_on_selector_all(".recent-meta", "els => els.map(e => e.getBoundingClientRect()).map(r => [r.left, r.right, r.top, r.bottom])")
+            assert stage["x"] + stage["width"] <= link["x"] + 1                   # the stage follows the name on the same line
+            (l1, r1, t1, b1), (l2, r2, t2, b2) = metas
+            assert r2 <= l1 + 1 or t2 >= b1 - 1                                   # the two notes never overlap
+        assert page.csp_errors == []
     finally:
         context.close()
 

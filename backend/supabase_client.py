@@ -22,8 +22,12 @@ TIMEOUT = (5, 15)                 # seconds: connect, read
 MAX_RESPONSE_BYTES = 2_000_000
 MAX_TOKEN_CHARS = 3000            # an access token far larger than this would not fit in the cookie
 ANALYSES = "/rest/v1/analyses"
-LIST_COLUMNS = "id,ticker,company,form,report_date,filing_date,saved_at"
-ROW_COLUMNS = LIST_COLUMNS + ",accession,snapshot_version,snapshot"
+ROW_FIELDS = "id,ticker,company,form,report_date,filing_date,saved_at"
+# The list also carries one value out of each snapshot, picked by the database: the stage in the seven-stage
+# model of the first comparison on the page. The snapshots themselves stay out of the list.
+STAGE_PATH = "snapshot->n->comparisons->0->stage->to"
+LIST_COLUMNS = ROW_FIELDS + ",stage:" + STAGE_PATH
+ROW_COLUMNS = ROW_FIELDS + ",accession,snapshot_version,snapshot"
 
 _EMAIL_RE = re.compile(r"[^\s@]+@[^\s@]+\.[^\s@]+")
 
@@ -141,7 +145,7 @@ class SupabaseClient:
     def _json(resp: Any) -> Any:
         try:
             return resp.json()
-        except ValueError:
+        except (ValueError, RecursionError):
             raise SupabaseError(resp.status_code, "not_json") from None
 
     # ---- Auth ----
@@ -244,7 +248,7 @@ class SupabaseClient:
         return [r for r in rows if isinstance(r, dict) and is_uuid(r.get("id"))]
 
     def list_analyses(self, access_token: str, limit: int) -> list[dict[str, Any]]:
-        """The user's saved analyses, newest first, without the snapshots."""
+        """The user's saved analyses, newest first, without the snapshots (only the stage out of each)."""
         return self._rows(access_token, {"select": LIST_COLUMNS, "order": "saved_at.desc,id.asc",
                                          "limit": str(int(limit))})
 

@@ -13,8 +13,8 @@
     <div class="fact"><dt>סימול</dt><dd><bdi dir="ltr" class="num">{{ ticker }}</bdi></dd></div>
     <div class="fact"><dt>מספר CIK</dt><dd><bdi dir="ltr" class="num">{{ "%010d"|format(cik) }}</bdi></dd></div>
     <div class="fact"><dt>סוג הדוח האחרון</dt><dd><bdi dir="ltr" class="num">{{ filing.form }}</bdi></dd></div>
-    <div class="fact"><dt>סוף התקופה</dt><dd><bdi dir="ltr" class="num">{{ filing.report_date or "—" }}</bdi></dd></div>
-    <div class="fact"><dt>תאריך הגשה</dt><dd><bdi dir="ltr" class="num">{{ filing.filing_date or "—" }}</bdi></dd></div>
+    <div class="fact"><dt>סוף התקופה</dt><dd><bdi dir="ltr" class="num">{{ filing.report_date or "אין נתון" }}</bdi></dd></div>
+    <div class="fact"><dt>תאריך הגשה</dt><dd><bdi dir="ltr" class="num">{{ filing.filing_date or "אין נתון" }}</bdi></dd></div>
   </dl>
 
   {% if filing.url %}
@@ -22,7 +22,7 @@
   {% endif %}
 
   <div class="actions">
-    <a class="btn primary" href="{{ url_for('summary', ticker=ticker) }}">אישור, נתח</a>
+    <a class="btn primary" href="{{ url_for('summary', ticker=ticker) }}">כן, לנתח</a>
     <a class="btn" href="/">לא החברה הנכונה</a>
   </div>
 </section>

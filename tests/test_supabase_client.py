@@ -184,7 +184,10 @@ def test_list_is_asked_as_the_user_and_without_snapshots():
     assert (method, url) == ("GET", f"{URL}/rest/v1/analyses")
     assert kw["headers"]["Authorization"] == "Bearer access-abc" and kw["headers"]["apikey"] == ANON
     assert kw["params"] == {"select": sc.LIST_COLUMNS, "order": "saved_at.desc,id.asc", "limit": "10"}
-    assert "snapshot" not in sc.LIST_COLUMNS and "user_id" not in sc.ROW_COLUMNS
+    assert "user_id" not in sc.ROW_COLUMNS and "user_id" not in sc.LIST_COLUMNS
+    # the list never asks for a snapshot, only for one number the database picks out of it
+    assert sc.LIST_COLUMNS == "id,ticker,company,form,report_date,filing_date,saved_at,stage:snapshot->n->comparisons->0->stage->to"
+    assert "snapshot" not in sc.LIST_COLUMNS.replace(sc.STAGE_PATH, "") and "*" not in sc.LIST_COLUMNS
 
 
 def test_get_one_by_id():

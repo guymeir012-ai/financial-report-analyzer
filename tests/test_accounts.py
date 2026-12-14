@@ -144,6 +144,19 @@ def test_form_pages(site, path, title):
     assert_page_rules(resp)
 
 
+@pytest.mark.parametrize("path", ["/login", "/signup"])
+def test_form_pages_show_what_the_product_gives_without_inline_styles(site, path):
+    """The lit panel beside the form is drawn by the stylesheet alone: the CSP allows no style attributes."""
+    http, _ = site
+    html = text_of(http.get(path))
+    panel = re.search(r'<aside class="lit account-show">.*?</aside>', html, re.S).group(0)
+    assert panel.count('<li class="give">') == 3 and panel.count("<i") == 12
+    for name in ("סריקה שבועית", "בדיקת החברה", "תכנית עבודה"):
+        assert f'<span class="give-name">{name}</span>' in panel
+    assert "style=" not in html and "<style" not in html and "<script" not in html
+    assert html.index('class="account-box"') < html.index('class="lit account-show"')        # the form comes first
+
+
 def test_the_cookie_is_httponly_secure_and_samesite(site):
     http, _ = site
     anonymous = session_cookie(http.get("/login"))
@@ -713,7 +726,8 @@ def test_build_row_refuses_what_the_table_would_refuse(nvda_client):
     filing = {"form": "10-Q", "accession": LATEST_ACCN, "report_date": "2026-07-26", "filing_date": "2026-08-26"}
     views = {"s": {"rows": []}, "v": {}, "n": {}, "w": {}, "a": None}
     good = build_row("NVDA", "NVIDIA CORP", filing, views)
-    assert good["snapshot"] == views and good["report_date"] == "2026-07-26"
+    # the conclusions are a part of their own, stored empty when a page has none
+    assert good["snapshot"] == {**views, "k": None} and good["report_date"] == "2026-07-26"
     assert build_row("BRK-B", "  ", filing, views)["company"] == "BRK-B"
     assert len(build_row("NVDA", "x" * 500, filing, views)["company"]) == 200
     assert build_row("NVDA", "N", {**filing, "report_date": "26.07.2026", "filing_date": None}, views)["report_date"] is None
@@ -730,7 +744,7 @@ def test_build_row_refuses_what_the_table_would_refuse(nvda_client):
 def test_pack_snapshot_is_plain_data_and_a_copy():
     views = {"s": {"rows": [1]}, "v": {}, "n": {}, "w": {}, "a": None, "extra": "dropped"}
     packed = pack_snapshot(views)
-    assert packed == {"s": {"rows": [1]}, "v": {}, "n": {}, "w": {}, "a": None}
+    assert packed == {"s": {"rows": [1]}, "v": {}, "n": {}, "w": {}, "a": None, "k": None}
     packed["s"]["rows"].append(2)
     assert views["s"]["rows"] == [1]
 
@@ -744,11 +758,49 @@ def test_home_lists_the_users_analyses_with_links_back(site):
     html = text_of(http.get("/"))
     row = stub.rows[0]
     block = re.search(r'<section class="panel recent".*?</section>', html, re.S).group(0)
-    assert "הניתוחים האחרונים שלך" in block and f'href="/saved/{row["id"]}"' in block
+    assert "<h2>מדייקים את המהלך הבא</h2>" in block and f'href="/saved/{row["id"]}"' in block
     assert '<bdi dir="ltr" class="tag">NVDA</bdi>' in block and "NVIDIA CORP" in block
     assert '<bdi dir="ltr" class="num">10-Q</bdi>' in block and ">26.07.2026</bdi>" in block
     assert re.search(r'נשמר ב-<bdi dir="ltr" class="num">\d\d\.\d\d\.\d{4} \d\d:\d\d</bdi>', block)
     assert ("list_analyses", acc.RECENT_LIMIT) in stub.calls
+    # the stage of the first comparison on the saved page (NVDA went from 6 to 7), drawn as small stairs
+    assert row["snapshot"]["n"]["comparisons"][0]["stage"]["to"] == 7
+    assert '<span class="recent-stage" data-stage="7"><span class="stairs-s at-7" aria-hidden="true">' in block
+    assert 'שלב <bdi dir="ltr" class="num recent-stage-n">7</bdi>' in block and block.count("<i></i>") == 7
+    assert "style=" not in block
+
+
+@pytest.mark.parametrize("stage", [None, True, 0, 8, -1, 7.0, "7", "at-7", [7], {"to": 7}, '"><script>alert(1)</script>'])
+def test_home_shows_no_stage_when_the_stored_one_is_not_a_stage_of_the_model(site, stage):
+    """The snapshot is written by its user, so the number picked out of it is checked like anything else in a row."""
+    http, stub = site
+    sign_up(http)
+    http.get("/summary/NVDA")
+    stub.rows[0]["snapshot"]["n"]["comparisons"][0]["stage"]["to"] = stage
+    html = text_of(http.get("/"))
+    block = re.search(r'<section class="panel recent".*?</section>', html, re.S).group(0)
+    assert block.count('<li class="recent-item">') == 1 and '<span class="recent-stage"></span>' in block
+    assert "stairs-s" not in block and "data-stage" not in block and "<script>" not in block
+
+
+@pytest.mark.parametrize("stage", [1, 4, 7])
+def test_home_draws_each_stage_with_its_own_class(site, stage):
+    http, stub = site
+    sign_up(http)
+    http.get("/summary/NVDA")
+    stub.rows[0]["snapshot"]["n"]["comparisons"][0]["stage"]["to"] = stage
+    block = re.search(r'<section class="panel recent".*?</section>', text_of(http.get("/")), re.S).group(0)
+    assert f'data-stage="{stage}"><span class="stairs-s at-{stage}"' in block
+
+
+def test_home_shows_no_stage_for_a_snapshot_without_a_reading(site):
+    http, stub = site
+    sign_up(http)
+    http.get("/summary/NVDA")
+    for broken in ({}, {"n": None}, {"n": {"comparisons": []}}, {"n": {"comparisons": "x"}}, {"n": {"comparisons": [{}]}}):
+        stub.rows[0]["snapshot"] = broken
+        html = text_of(http.get("/"))
+        assert html.count('<li class="recent-item">') == 1 and "stairs-s" not in html
 
 
 def test_home_shows_only_the_latest_ten(site):
@@ -768,7 +820,7 @@ def test_home_when_the_list_is_unavailable(site, caplog):
     sign_up(http)
     stub.fail["list_analyses"] = SupabaseError(503)
     resp = http.get("/")
-    assert resp.status_code == 200 and "הניתוחים השמורים אינם זמינים כרגע." in text_of(resp)
+    assert resp.status_code == 200 and "לא הצלחנו לטעון את הניתוחים השמורים." in text_of(resp)
     assert 'name="ticker"' in text_of(resp)
 
 
@@ -906,7 +958,9 @@ def test_links_in_a_snapshot_are_checked_again(site):
     assert 'הקישור מוביל אל <bdi dir="ltr" class="tag">news.example.org</bdi>' in html       # the real host
     assert "No link here" in html and "Nor here" in html
     hrefs = re.findall(r'href="([^"]+)"', main_of(html))
-    assert all(h.startswith(("https://www.sec.gov/", "https://news.example.org/", "/summary/NVDA")) for h in hrefs)
+    inside = {"#reading", "#ratios", "#valuation"}      # a conclusion leads to its proof on the same page
+    assert all(h in inside or h.startswith(("https://www.sec.gov/", "https://news.example.org/", "/summary/NVDA"))
+               for h in hrefs)
     assert_page_rules(resp)
 
 
@@ -1045,7 +1099,7 @@ def test_an_expired_token_that_cannot_be_renewed_right_now_is_not_a_sign_out(nvd
     resp = http.get(path)
     assert resp.status_code == 502 and acc.SAVED_UNAVAILABLE_HE in text_of(resp)
     home = text_of(http.get("/"))
-    assert EMAIL in home and "הניתוחים השמורים אינם זמינים כרגע." in home
+    assert EMAIL in home and "לא הצלחנו לטעון את הניתוחים השמורים." in home
     assert 'data-state="failed"' in text_of(http.get("/summary/NVDA"))
     del stub.fail["refresh"]
     assert http.get(path).status_code == 200                       # and it recovers by itself
@@ -1109,3 +1163,184 @@ def test_error_pages_work_signed_in(site):
     resp = http.get("/nope")
     assert resp.status_code == 404 and EMAIL in text_of(resp)
     assert_page_rules(resp)
+
+
+def reading_block(html: str) -> str:
+    return re.search(r'<section class="panel reading".*?</section>', html, re.S).group(0)
+
+
+def test_a_snapshot_saved_before_the_drawings_still_opens(site):
+    """Analyses saved before the designed page carry no drawing sizes: the numbers and the ladder still show."""
+    http, stub = site
+    sign_up(http)
+    http.get("/summary/NVDA")
+    for c in stub.rows[0]["snapshot"]["n"]["comparisons"]:
+        c.pop("art", None)
+    resp = http.get(f"/saved/{stub.rows[0]['id']}")
+    html = text_of(resp)
+    assert resp.status_code == 200 and "96,221" in html and '<ol class="ladder"' in html
+    assert html.count('<td class="art" aria-hidden="true">') == html.count("<tr data-line=")
+    assert "lvl-" not in html and '<svg class="ring"' not in html and "style=" not in html
+
+
+@pytest.mark.parametrize("art", [
+    None, "x", 7, [], {}, {"revenue": None, "efficiency": None}, {"revenue": {"prior": None, "current": None}},
+    {"revenue": "x", "efficiency": 3}, {"revenue": {"prior": '5" onmouseover="x', "current": 101}, "efficiency": {"prior": -4, "current": "9 9"}},
+    {"revenue": {"prior": True, "current": 2.5, "prior_loss": "yes"}, "efficiency": {"prior": True, "current": 1e9}},
+])
+def test_a_snapshot_with_odd_drawing_sizes_still_opens(site, art):
+    http, stub = site
+    sign_up(http)
+    http.get("/summary/NVDA")
+    for c in stub.rows[0]["snapshot"]["n"]["comparisons"]:
+        c["art"] = art
+    resp = http.get(f"/saved/{stub.rows[0]['id']}")
+    html = text_of(resp)
+    assert resp.status_code == 200 and "96,221" in html
+    assert "onmouseover" not in html and "lvl-101" not in html and "loss" not in reading_block(html)
+    assert all(0 <= int(n) <= 100 for n in re.findall(r"lvl-(\d+)", html))
+    assert not re.search(r'stroke-dasharray="(?!\d+(\.\d+)? 100")', html)
+
+
+# ---------- the conclusions inside a saved analysis ----------
+
+def conclusions_block(html: str) -> str:
+    found = re.search(r'<section class="panel conclusions" id="conclusions">.*?</section>', html, re.S)
+    return found.group(0) if found else ""
+
+
+def test_a_saved_analysis_keeps_its_conclusions(site):
+    http, stub = site
+    sign_up(http)
+    live = conclusions_block(text_of(http.get("/summary/NVDA")))
+    stored = stub.rows[0]["snapshot"]["k"]
+    assert live and stored["lead"].startswith("החברה עלתה משלב 6 לשלב 7") and len(stored["strong"]) == 3
+    assert conclusions_block(text_of(saved_page(http, stub))) == live
+
+
+def test_an_analysis_saved_before_the_conclusions_still_opens(site):
+    resp = tampered(site, lambda row: row["snapshot"].pop("k"))
+    html = text_of(resp)
+    assert resp.status_code == 200 and conclusions_block(html) == "" and "96,221" in html and 'id="reading"' in html
+    assert_page_rules(resp)
+
+
+@pytest.mark.parametrize("stored", [
+    None, "x", 7, [], {}, {"lead": "", "strong": [], "check": []}, {"lead": "משפט", "strong": 5, "check": []},
+    {"lead": {"a": 1}, "strong": [], "check": []}, {"lead": "משפט", "check": []},
+])
+def test_stored_conclusions_that_are_not_ours_are_left_out(site, stored):
+    resp = tampered(site, lambda row: row["snapshot"].update(k=stored))
+    html = text_of(resp)
+    assert resp.status_code == 200 and conclusions_block(html) == "" and "96,221" in html
+
+
+def test_stored_conclusions_are_shown_as_text_and_nothing_more(site):
+    xss = '"><script>alert(1)</script><img src=x onerror=alert(2)>'
+
+    def change(row):
+        row["snapshot"]["k"] = {
+            "lead": xss, "traits": xss, "count": xss,
+            "strong": [{"key": xss, "title": xss, "text": xss, "value": xss, "tone": 'good" onclick="x',
+                        "arrow": "<b>", "to": "javascript:alert(1)"},
+                       {"key": "ok", "title": "כותרת", "text": "טקסט", "value": "1.0", "tone": "bad", "arrow": "▼",
+                        "to": "https://evil.example/"}],
+            "check": [None, 5, {"title": "רק כותרת"}],
+        }
+
+    resp = tampered(site, change)
+    html = text_of(resp)
+    block = conclusions_block(html)
+    assert resp.status_code == 200 and block
+    assert "<script" not in html and "<img" not in block and "onclick" not in block and "onerror=alert(2)>" not in block
+    assert "javascript:" not in html and "evil.example" not in html and 'href="' not in block
+    assert block.count('<div class="say-row">') == 2 and '<a class="say-row"' not in block
+    assert 'say-value neutral"' in block and 'say-value bad"><span class="arrow" aria-hidden="true">▼</span> 1.0</bdi>' in block
+    assert "לא נמצאה נקודה לבדיקה במספרים של הדוח." in block
+    assert_page_rules(resp)
+
+
+# ---------- a stored snapshot can never make the page do far more work than a real one ----------
+
+@pytest.mark.parametrize("change", [
+    lambda snap: snap["w"].update(top="x" * 299_000),                         # a text where the news list belongs
+    lambda snap: snap["w"].update(more={"a": 1}),
+    lambda snap: snap["w"].update(top=[{} for _ in range(acc.MAX_SNAPSHOT_LIST + 1)]),
+    lambda snap: snap["n"].update(comparisons=[{"stage": {}, "rows": []} for _ in range(7)]),
+    lambda snap: snap["n"].update(comparisons="x" * 5000),
+    lambda snap: snap["n"]["comparisons"][0].update(rows="x" * 5000),
+    lambda snap: snap["n"].update(highlights="up" * 4000),
+    lambda snap: snap["s"].update(rows=[{} for _ in range(41)]),
+    lambda snap: snap["v"].update(explanation="x" * 20_000),
+    lambda snap: snap["v"].update(bars="x" * 20_000),
+    lambda snap: snap["v"]["history"].update(points="x" * 20_000),
+    lambda snap: snap["v"].update(peers={"status": "ok", "rows": "x" * 20_000}),
+    lambda snap: snap["s"]["rows"][0]["current"].update(source={"components": "x" * 20_000}),
+    lambda snap: snap["k"].update(strong="x" * 20_000),
+    lambda snap: snap["v"].update(anything=[[0] * 200 for _ in range(200)]),   # under no name, over the node budget
+])
+def test_a_snapshot_the_page_would_walk_over_for_too_long_is_not_drawn(site, change):
+    resp = tampered(site, lambda row: change(row["snapshot"]))
+    assert resp.status_code == 404 and acc.SAVED_UNREADABLE_HE in text_of(resp)
+    assert len(resp.get_data()) < 100_000
+
+
+def test_a_saved_page_far_larger_than_a_real_one_is_not_sent(site, monkeypatch, caplog):
+    http, stub = site
+    sign_up(http)
+    http.get("/summary/NVDA")
+    real = len(saved_page(http, stub).get_data())
+    assert real < acc.MAX_SAVED_PAGE_BYTES / 5                    # a real page is far below the limit
+    monkeypatch.setattr(acc, "MAX_SAVED_PAGE_BYTES", real // 2)
+    resp = saved_page(http, stub)
+    assert resp.status_code == 404 and acc.SAVED_UNREADABLE_HE in text_of(resp) and len(resp.get_data()) < 100_000
+    assert "far larger than a real one" in caplog.text
+
+
+def test_the_limits_leave_room_for_the_longest_real_page():
+    assert acc.MAX_SNAPSHOT_LIST >= 250 and acc._LOOPED_NEWS == {"top": 250, "more": 250}
+    assert acc.MAX_SNAPSHOT_NODES >= 15_000
+
+
+def test_stored_values_never_become_class_names(site):
+    def change(row):
+        snap = row["snapshot"]
+        snap["n"]["highlights"] = [{"direction": "up sr-only", "basis": "quarter", "text_he": "שורה"}]
+        snap["v"]["bars"] = [{"kind": "leader sr-only", "label": "X", "width": 10, "text": "1"}]
+        for r in snap["s"]["rows"]:
+            r["change"] = {"tone": "good sr-only", "text": "+1", "arrow": "▲", "tone_he": ""}
+        for c in snap["n"]["comparisons"]:
+            for r in c["rows"]:
+                r["change"] = {"tone": "bad sr-only", "text": "+1", "arrow": "▲", "tone_he": ""}
+
+    resp = tampered(site, change)
+    html = text_of(resp)
+    assert resp.status_code == 200 and "שורה" in html
+    assert 'class="highlight"' in html and 'class="bar"' in html
+    assert "sr-only\"" not in "".join(re.findall(r'class="(?:highlight|bar|cell change)[^"]*"', html))
+    assert not re.search(r'class="[^"]*(?:up|leader|good|bad) sr-only', html)
+
+
+@pytest.mark.parametrize("change", [
+    lambda snap: snap["v"]["history"].update(status="ok", summary=["x"]),
+    lambda snap: snap["v"].update(peers=["x"]),
+    lambda snap: snap["v"].update(pe="text"),
+    lambda snap: snap["s"].update(latest={"form": ["10-Q"], "items": 1, "values": 2}),
+    lambda snap: snap["n"]["comparisons"][0].update(stage="text"),
+    lambda snap: snap["a"] and snap["a"].update(numbers="text") or snap.update(a={"date": "x", "numbers": "text"}),
+])
+def test_a_stored_value_of_the_wrong_kind_never_prints_a_python_object(site, change):
+    resp = tampered(site, lambda row: change(row["snapshot"]))
+    html = text_of(resp)
+    assert resp.status_code in (200, 404)
+    assert "built-in" not in html and "bound method" not in html and " at 0x" not in html and "object at" not in html
+    assert_page_rules(resp)
+
+
+def test_templates_read_keys_and_never_methods(nvda_client):
+    app = create_app(nvda_client)
+    template = app.jinja_env.from_string(
+        "[{{ t.title }}][{{ t.count }}][{{ l.count }}][{{ l.index }}][{{ n.real }}][{{ d.items }}][{{ d.get }}]"
+        "[{{ d.a }}][{{ d.absent }}][{{ d.title }}]")
+    out = template.render(t="text", l=[1, 2], n=5, d={"a": 1, "title": "כותרת"})
+    assert out == "[][][][][][][][1][][כותרת]"
