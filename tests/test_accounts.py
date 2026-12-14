@@ -727,7 +727,7 @@ def test_the_note_after_a_confirmation_link_claims_nothing(site):
     for path in ("/login?from=confirmed", "/confirmed?code=12345678-aaaa-bbbb-cccc-1234567890ab"):
         html = text_of(http.get(path, follow_redirects=True))
         assert "אושרה" not in html and "אושר." not in html
-    assert acc.CONFIRMED_HE == "אם אישרת את כתובת המייל, אפשר להיכנס."
+    assert acc.CONFIRMED_HE == "היכנסו לחשבון כדי להמשיך."
     assert acc.CONFIRMED_HE in text_of(http.get("/login?from=confirmed"))
 
 

@@ -90,7 +90,7 @@ SIGNUP_FAILED_HE = "ההרשמה לא הושלמה. אם כבר נרשמתם ע�
 SIGNUP_CLOSED_HE = "ההרשמה סגורה כרגע."
 CONFIRM_SENT_HE = "שלחנו מייל אישור לכתובת שהזנתם. אחרי האישור אפשר להיכנס."
 # says nothing about what happened: the address of this page can be typed by anyone
-CONFIRMED_HE = "אם אישרת את כתובת המייל, אפשר להיכנס."
+CONFIRMED_HE = "היכנסו לחשבון כדי להמשיך."
 CONFIRM_FAILED_HE = ("הקישור כבר לא בתוקף. אם הכתובת כבר אושרה, אפשר להיכנס. "
                      "אם לא, הירשמו שוב עם אותה כתובת ונשלח קישור חדש.")
 SAVED_MISSING_HE = "הניתוח השמור לא נמצא."
