@@ -508,6 +508,25 @@ a.say-row .say-title { border-bottom: 1px dashed var(--muted); padding-bottom: 1
 .fresh-source { margin-top: 10px; color: var(--muted); font-size: 12.5px; }
 .fresh .btn { margin-top: 16px; }
 
+/* ---- the market reaction: the chart is read before the report ---- */
+.reaction { padding: 30px 34px 24px; margin-bottom: 20px; }
+.react-prices { margin-top: 10px; color: var(--text-dim); font-size: 15.5px; }
+.react-sides { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 6fr); gap: 0 44px; margin-top: 26px; align-items: start; }
+.react-side h3 { margin: 0; padding: 0 0 10px; border-bottom: 1px solid var(--border-soft); color: var(--muted); font-size: 13.5px; font-weight: 500; }
+.react-list .say-row { grid-template-columns: minmax(0, 1fr) auto; padding-block: 11px; }
+.react-side .chart-wrap { margin-top: 14px; }
+.react-chart { width: 100%; height: auto; display: block; }
+.react-chart .axis { stroke: var(--border); stroke-width: 1; }
+.react-chart .price-line { fill: none; stroke: var(--text-dim); stroke-width: 1.6; stroke-linejoin: round; stroke-linecap: round; }
+.react-chart .mark-line { stroke: var(--primary); stroke-width: 1; stroke-dasharray: 3 4; }
+.react-chart .dot-prev { fill: var(--bg); stroke: var(--text-dim); stroke-width: 1.6; }
+.react-chart .dot-now { fill: var(--primary); }
+.react-chart .col-label { fill: var(--text-dim); font-size: 15px; }
+.react-chart .price-label { fill: var(--muted); }
+.react-state { margin-top: 12px; color: var(--text); font-size: 15px; }
+.react-source { margin-top: 18px; color: var(--muted); font-size: 12.5px; max-width: 96ch; }
+.react-source a { white-space: nowrap; }
+
 /* ---- news ---- */
 .news { margin-top: 48px; }
 .news-wrap { padding: 4px 28px 24px; }
@@ -606,6 +625,8 @@ span.news-title.status { color: var(--muted); font-weight: 400; }
   .history-chart .median-label, .history-chart .col-label { font-size: 17px; }
   .say-lead { font-size: 22px; }
   .say-sides { grid-template-columns: minmax(0, 1fr); gap: 18px; margin-top: 22px; }
+  .reaction { padding: 22px 20px 18px; }
+  .react-sides { grid-template-columns: minmax(0, 1fr); gap: 20px; margin-top: 20px; }
   .say-sides:has(.say-empty) .say-list { grid-template-columns: minmax(0, 1fr); }
   .news-item { grid-template-columns: 1fr; }
   .points-table, .points-table tbody, .points-table tr, .points-table th, .points-table td { display: block; width: auto; }

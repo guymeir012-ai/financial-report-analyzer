@@ -736,3 +736,241 @@ def build_announcement_view(result: dict[str, Any] | None, analysed: bool = Fals
             "as_of": as_of, "as_of_label": label,
         }
     return view
+
+
+# ---- the reaction of the share price to the results ----
+
+REACTION_CHART = {"width": 640, "height": 210, "top": 18, "bottom": 30, "left": 70, "right": 16}
+# "no_time" (SEC states no acceptance time, which its documents always do) is not shown: there is no event to describe
+REACTION_STATUSES = frozenset({"ok", "waiting", "no_prices", "late", "disputed", "unavailable"})
+REACTION_BASES = frozenset({"announcement", "report"})
+REACTION_WINDOWS = ("month", "quarter", "year")
+REACTION_SESSIONS = frozenset({"before", "during", "after", "closed"})
+REACTION_HOURS = frozenset({"bmo", "dmh", "amc"})
+# the names the page prints are the ones this code knows, never a text read back from a stored analysis
+PRICE_PROVIDERS = frozenset({"Tiingo"})
+CALENDAR_PROVIDERS = frozenset({"Finnhub"})
+MAX_OTHER_ANNOUNCEMENTS = 3
+
+
+def format_move(value: Any) -> tuple[str | None, str | None]:
+    """(size, direction) of a price move: ("18.4%", "down"). The sign is carried by the direction only.
+
+    A move too small for one decimal is written with two ("0.04%"), so a close that moved is never
+    called unchanged; "flat" is a move that is zero at two decimals as well.
+    """
+    if not _finite(value):
+        return None, None
+    percent = value * 100
+    digits = 1 if round(abs(percent), 1) > 0 else 2
+    size = round(abs(percent), digits)
+    if size == 0:
+        return "0.0%", "flat"
+    return f"{size:,.{digits}f}%", "up" if percent > 0 else "down"
+
+
+def _move(value: Any) -> dict[str, Any]:
+    size, direction = format_move(value)
+    return {"change": size, "direction": direction, "arrow": _ARROWS.get(direction or "", "")}
+
+
+def _one_of(value: Any, allowed: frozenset[str]) -> str | None:
+    """A word when it is one of the words the page knows (a list or a number is never one)."""
+    return value if isinstance(value, str) and value in allowed else None
+
+
+def _reaction_source(result: dict[str, Any]) -> dict[str, Any]:
+    filing = result.get("filing") or {}
+    others = [format_date(day) for day in (result.get("others") or [])[:MAX_OTHER_ANNOUNCEMENTS] if format_date(day)]
+    source: dict[str, Any] = {"date": None, "time": None, "session": None, "url": safe_sec_url(filing.get("url")),
+                              "provider": _one_of(result.get("provider"), PRICE_PROVIDERS) or "",
+                              "split": bool(result.get("split_adjusted")), "checked": result.get("checked") is True,
+                              "calendar": _one_of((result.get("calendar") or {}).get("provider"), CALENDAR_PROVIDERS) or "",
+                              "others": others}
+    session = _one_of(result.get("session"), REACTION_SESSIONS)
+    try:
+        local = datetime.fromisoformat(result.get("accepted_local") or "")
+    except (TypeError, ValueError):
+        return source
+    if session is not None:
+        source.update({"date": local.strftime("%d.%m.%Y"), "time": local.strftime("%H:%M"), "session": session})
+    return source
+
+
+def _reaction_chart(series: list[tuple[str, float]]) -> dict[str, Any] | None:
+    """Geometry of the price line that ends on the reaction day (oldest on the left), numbers only.
+
+    The line fills the height between its lowest and highest close, and both closes are written beside
+    it: without them a move of two percent and a move of forty would draw the same picture.
+    """
+    points = [(day, close) for day, close in series if _finite(close) and close > 0]
+    if len(points) < 3:
+        return None
+    width, height = REACTION_CHART["width"], REACTION_CHART["height"]
+    top, bottom, left, right = (REACTION_CHART[k] for k in ("top", "bottom", "left", "right"))
+    low, high = min(c for _, c in points), max(c for _, c in points)
+    span = (high - low) or 1.0
+    plot_w, plot_h = width - left - right, height - top - bottom
+    step = plot_w / (len(points) - 1)
+
+    def xy(i: int) -> tuple[float, float]:
+        return round(left + i * step, 1), round(top + (high - points[i][1]) / span * plot_h, 1)
+
+    coords = [xy(i) for i in range(len(points))]
+    return {
+        # "line", not "points": in a saved analysis a text under "points" is refused (the page walks that list)
+        "width": width, "height": height, "line": " ".join(f"{x},{y}" for x, y in coords),
+        "x": coords[-1][0], "y": coords[-1][1], "prev_x": coords[-2][0], "prev_y": coords[-2][1],
+        "left": float(left), "top_y": float(top), "baseline_y": float(top + plot_h), "label_y": float(height - 9),
+        "first": format_date(points[0][0]), "last": format_date(points[-1][0]),
+        "high": format_price(high), "low": format_price(low) if high > low else None,
+    }
+
+
+def build_reaction_view(result: dict[str, Any] | None) -> dict[str, Any] | None:
+    """View model of the "market reaction" block; `result` is `reaction.build_reaction()` output or None."""
+    if not result or _one_of(result.get("status"), REACTION_STATUSES) is None:
+        return None
+    status = result["status"]
+    view: dict[str, Any] = {"status": status, "basis": _one_of(result.get("basis"), REACTION_BASES) or "announcement",
+                            "source": _reaction_source(result)}
+    if status == "waiting":
+        view["wait_day"] = format_date(result.get("first_day")) or None
+    if status == "late":
+        view["dated"] = format_date(result.get("dated")) or None
+        if view["dated"] is None or view["source"]["date"] is None:
+            return None
+    if status == "disputed":
+        calendar = result.get("calendar") or {}
+        view["calendar"] = {"provider": _one_of(calendar.get("provider"), CALENDAR_PROVIDERS),
+                            "date": format_date(calendar.get("date")) or None,
+                            "hour": _one_of(calendar.get("hour"), REACTION_HOURS)}
+        if None in view["calendar"].values():
+            return None
+    if status != "ok":
+        return view
+    accepted_day = (result.get("accepted_local") or "")[:10]
+    high = result["high"]
+    history_from = None if high["full_year"] else format_date(high["since"])
+    view.update(_move(result["change"]))
+    view.update({
+        "same_day": result["day"] == accepted_day,
+        "day": format_date(result["day"]), "close": format_price(result["close"]),
+        "previous_day": format_date(result["previous_day"]), "previous_close": format_price(result["previous_close"]),
+        "before": [{"key": w["key"], **_move(w.get("change")),
+                    "day": format_date(w.get("day")) or None,
+                    "close": format_price(w["close"]) if _finite(w.get("close")) else None}
+                   for w in result["before"] if w.get("key") in REACTION_WINDOWS],
+        "high": {**_move(high["change"]), "day": format_date(high["day"]), "close": format_price(high["close"]),
+                 "since": history_from},
+        "history_from": history_from,
+        "chart": _reaction_chart(result.get("series") or []),
+    })
+    return view
+
+
+_SHOWN_DATE = re.compile(r"[0-9]{2}\.[0-9]{2}\.[0-9]{4}")
+_SHOWN_TIME = re.compile(r"[0-9]{2}:[0-9]{2}")
+_SHOWN_PRICE = re.compile(r"[0-9]{1,3}(,[0-9]{3})*\.[0-9]{2}")
+_SHOWN_MOVE = re.compile(r"[0-9]{1,3}(,[0-9]{3})*\.[0-9]{1,2}%")
+_SHOWN_POINTS = re.compile(r"[0-9]{1,3}(\.[0-9])?,[0-9]{1,3}(\.[0-9])?( [0-9]{1,3}(\.[0-9])?,[0-9]{1,3}(\.[0-9])?){2,400}")
+_DIRECTIONS = frozenset({"up", "down", "flat"})
+
+
+def _shown(value: Any, pattern: re.Pattern[str]) -> str | None:
+    return value if isinstance(value, str) and pattern.fullmatch(value) else None
+
+
+def _coordinate(value: Any, limit: int) -> float | None:
+    """A stored chart coordinate inside the drawing, or None (a whole number of any length is compared as it is)."""
+    if isinstance(value, bool) or not isinstance(value, (int, float)) or not 0 <= value <= limit:
+        return None
+    return round(float(value), 1)
+
+
+def _clean_move(block: Any, dated: bool = True) -> dict[str, Any] | None:
+    """A stored move: all of its parts in the shapes the page prints, or None."""
+    if not isinstance(block, dict):
+        return None
+    change, direction = _shown(block.get("change"), _SHOWN_MOVE), block.get("direction")
+    day, close = _shown(block.get("day"), _SHOWN_DATE), _shown(block.get("close"), _SHOWN_PRICE)
+    if change is None or _one_of(direction, _DIRECTIONS) is None or (dated and (day is None or close is None)):
+        return None
+    return {"change": change, "direction": direction, "arrow": _ARROWS[direction], "day": day, "close": close}
+
+
+def _clean_chart(chart: Any) -> dict[str, Any] | None:
+    if not isinstance(chart, dict) or _shown(chart.get("line"), _SHOWN_POINTS) is None:
+        return None
+    width, height = REACTION_CHART["width"], REACTION_CHART["height"]
+    clean: dict[str, Any] = {"width": width, "height": height, "line": chart["line"]}
+    for key, limit in (("x", width), ("prev_x", width), ("left", width), ("y", height), ("prev_y", height),
+                       ("top_y", height), ("baseline_y", height), ("label_y", height)):
+        clean[key] = _coordinate(chart.get(key), limit)
+        if clean[key] is None:
+            return None
+    for key in ("first", "last"):
+        if _shown(chart.get(key), _SHOWN_DATE) is None:
+            return None
+        clean[key] = chart[key]
+    clean["high"] = _shown(chart.get("high"), _SHOWN_PRICE)
+    clean["low"] = _shown(chart.get("low"), _SHOWN_PRICE)
+    return clean if clean["high"] is not None else None
+
+
+def clean_reaction_view(block: Any) -> dict[str, Any] | None:
+    """A block read back from a saved analysis, in the exact shape the template expects, or None."""
+    if not isinstance(block, dict) or _one_of(block.get("status"), REACTION_STATUSES) is None:
+        return None
+    stored = block.get("source") if isinstance(block.get("source"), dict) else {}
+    others = stored.get("others") if isinstance(stored.get("others"), list) else []
+    source = {
+        "date": _shown(stored.get("date"), _SHOWN_DATE), "time": _shown(stored.get("time"), _SHOWN_TIME),
+        "session": _one_of(stored.get("session"), REACTION_SESSIONS),
+        "url": safe_sec_url(stored.get("url")), "provider": _one_of(stored.get("provider"), PRICE_PROVIDERS) or "",
+        "split": stored.get("split") is True, "checked": stored.get("checked") is True,
+        "calendar": _one_of(stored.get("calendar"), CALENDAR_PROVIDERS) or "",
+        "others": [day for day in others[:MAX_OTHER_ANNOUNCEMENTS] if _shown(day, _SHOWN_DATE)],
+    }
+    if source["date"] is None or source["time"] is None or source["session"] is None:
+        source.update({"date": None, "time": None, "session": None})
+    if source["calendar"] == "":
+        source["checked"] = False
+    status = block["status"]
+    view: dict[str, Any] = {"status": status, "basis": _one_of(block.get("basis"), REACTION_BASES) or "announcement",
+                            "source": source}
+    if status == "waiting":
+        view["wait_day"] = _shown(block.get("wait_day"), _SHOWN_DATE)
+    if status == "late":
+        view["dated"] = _shown(block.get("dated"), _SHOWN_DATE)
+        if view["dated"] is None or source["date"] is None:
+            return None
+    if status == "disputed":
+        calendar = block.get("calendar") if isinstance(block.get("calendar"), dict) else {}
+        view["calendar"] = {"provider": _one_of(calendar.get("provider"), CALENDAR_PROVIDERS),
+                            "date": _shown(calendar.get("date"), _SHOWN_DATE),
+                            "hour": _one_of(calendar.get("hour"), REACTION_HOURS)}
+        if None in view["calendar"].values():
+            return None
+    if status != "ok":
+        return view
+    move = _clean_move({**block, "day": block.get("day"), "close": block.get("close")})
+    previous_day = _shown(block.get("previous_day"), _SHOWN_DATE)
+    previous_close = _shown(block.get("previous_close"), _SHOWN_PRICE)
+    high = _clean_move(block.get("high"))
+    if move is None or previous_day is None or previous_close is None or high is None or source["provider"] == "":
+        return None
+    since = _shown((block.get("high") or {}).get("since"), _SHOWN_DATE)
+    before = []
+    stored_before = block.get("before") if isinstance(block.get("before"), list) else []
+    for key in REACTION_WINDOWS:
+        item = next((w for w in stored_before[:len(REACTION_WINDOWS)] if isinstance(w, dict) and w.get("key") == key), None)
+        clean = _clean_move(item)
+        before.append({"key": key, **(clean or {"change": None, "direction": None, "arrow": "", "day": None, "close": None})})
+    view.update(move)
+    view.update({
+        "same_day": block.get("same_day") is True, "previous_day": previous_day, "previous_close": previous_close,
+        "before": before, "high": {**high, "since": since}, "history_from": since,
+        "chart": _clean_chart(block.get("chart")),
+    })
+    return view

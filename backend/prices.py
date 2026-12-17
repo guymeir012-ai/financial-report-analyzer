@@ -26,6 +26,8 @@ MAX_BODY_BYTES = 5 * 1024 * 1024
 TTL_QUOTE = 15 * 60
 TTL_DAY = 24 * 60 * 60
 UNAVAILABLE_HE = "לא זמין כרגע"
+EARNINGS_HOURS = frozenset({"bmo", "dmh", "amc"})
+MAX_SPLIT_FACTOR = 1000.0
 
 log = logging.getLogger(__name__)
 
@@ -235,6 +237,31 @@ class FinnhubClient(_JsonProvider):
         entries.sort(key=lambda e: e["date"], reverse=True)
         return {"entries": entries, "fetched_at": fetched_at}
 
+    def earnings_times(self, symbol: str, start: str, end: str) -> dict[str, Any]:
+        """When results came out between two ISO dates: per entry the day and the time of day.
+
+        "hour" is "bmo" (before the market opens), "dmh" (during market hours), "amc" (after the market
+        closes) or "" when Finnhub does not say. The same request as `earnings_calendar`, so the cache serves both.
+        """
+        symbol = normalize_ticker(symbol)
+        start, end = _iso_day(start), _iso_day(end)
+        if start > end:
+            raise ValueError("start must not be after end")
+        data, fetched_at = self._get("/calendar/earnings", {"symbol": symbol, "from": start, "to": end}, TTL_DAY)
+        rows = data.get("earningsCalendar") if isinstance(data, dict) else None
+        entries: list[dict[str, Any]] = []
+        for row in rows if isinstance(rows, list) else []:
+            if not isinstance(row, dict):
+                continue
+            try:
+                day = _iso_day(row.get("date"))
+            except ValueError:
+                continue
+            hour = row.get("hour")
+            entries.append({"date": day, "hour": hour if hour in EARNINGS_HOURS else ""})
+        entries.sort(key=lambda e: e["date"], reverse=True)
+        return {"entries": entries, "fetched_at": fetched_at}
+
     def company_news(self, symbol: str, start: str, end: str) -> dict[str, Any]:
         """Company news published between two ISO dates (inclusive), in Finnhub's order.
 
@@ -294,3 +321,32 @@ class TiingoClient(_JsonProvider):
             closes.append((day, close))
         closes.sort()
         return {"closes": closes, "fetched_at": fetched_at}
+
+    def daily_bars(self, symbol: str, start: str, end: str | None = None, max_age: int = TTL_DAY) -> dict[str, Any]:
+        """End-of-day bars from `start` to `end` (ISO dates; no end = today), oldest first.
+
+        A bar is (day, unadjusted close, split factor). The factor is 1 except on the day a split took
+        effect, where it is the number of new shares per old share. A day without a usable close or
+        factor makes the whole answer unusable: a hole in the series could hide a split.
+        `max_age`: seconds a cached answer may be used for.
+        """
+        symbol = normalize_ticker(symbol)
+        params = {"startDate": _iso_day(start), "columns": "date,close,splitFactor"}
+        if end is not None:
+            params["endDate"] = _iso_day(end)
+            if params["endDate"] < params["startDate"]:
+                raise ValueError("start must not be after end")
+        data, fetched_at = self._get(f"/tiingo/daily/{symbol}/prices", params, max(0, min(int(max_age), TTL_DAY)))
+        bars: dict[str, tuple[str, float, float]] = {}
+        for row in data if isinstance(data, list) else []:
+            if not isinstance(row, dict):
+                raise PriceError(UNAVAILABLE_HE, 200)
+            day, close, factor = row.get("date"), _number(row.get("close")), _number(row.get("splitFactor"))
+            try:
+                day = _iso_day(day[:10]) if isinstance(day, str) else None
+            except ValueError:
+                day = None
+            if day is None or close is None or close <= 0 or factor is None or not 0 < factor <= MAX_SPLIT_FACTOR:
+                raise PriceError(UNAVAILABLE_HE, 200)
+            bars[day] = (day, close, factor)
+        return {"bars": [bars[day] for day in sorted(bars)], "fetched_at": fetched_at}

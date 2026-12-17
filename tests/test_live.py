@@ -405,3 +405,66 @@ def test_niv_method_lesson_15_reports(client):
     assert round(nflx["quarter"]["revenue_growth_pct"]) == 12
     assert int(nflx["annual"]["revenue_growth_pct"]) == 6
     assert round((1 - nflx["annual"]["efficiency_current"]) * 100) == 21
+
+
+# ---- the market reaction: EDGAR acceptance times against real closing prices (needs TIINGO_API_KEY) ----
+
+@pytest.mark.parametrize("ticker", ["NVDA", "AAPL", "RIVN", "JPM"])
+def test_reaction_to_the_latest_results_of_real_companies(client, providers, ticker):
+    """Whatever the day, the block either states a reaction that adds up or says what it is waiting for."""
+    from datetime import date
+
+    from backend import market_calendar
+    from backend.ratios import analyze, load_company
+    from backend.reaction import build_reaction
+
+    loaded = load_company(ticker, client)
+    assert loaded["accepted"], "EDGAR states an acceptance time for every filing"
+    filing = analyze(ticker, client, loaded)["latest"]["filing"]
+    finnhub, tiingo = providers
+    result = build_reaction(loaded, filing, tiingo, finnhub)
+    assert result["status"] in ("ok", "waiting", "disputed", "late"), result["status"]
+    assert result["basis"] == "announcement" and result["filing"]["form"] == "8-K"
+    if result["status"] == "disputed":
+        # a dispute needs the other side's own date and hour, and a day that really differs
+        assert result["calendar"]["hour"] in ("bmo", "dmh", "amc") and result["calendar"]["first_day"] != result["first_day"]
+    if result["status"] != "ok":
+        return
+    assert result["previous_day"] == market_calendar.before(date.fromisoformat(result["day"])).isoformat()
+    assert result["previous_day"] < result["day"] and result["day"] >= result["first_day"]
+    assert result["change"] == pytest.approx(result["close"] / result["previous_close"] - 1)
+    assert -0.6 < result["change"] < 1.5
+    assert result["series"][-1] == (result["day"], result["close"])
+    assert result["high"]["close"] >= result["previous_close"] and result["high"]["change"] <= 0
+
+
+def test_the_recorded_solaredge_quarter_still_matches_the_provider(providers):
+    """The fixture of test_reaction.py against today's answer: the two closes around 1.8.2023 have not moved."""
+    _, tiingo = providers
+    bars = {day: close for day, close, _ in tiingo.daily_bars("SEDG", "2023-07-28", "2023-08-04")["bars"]}
+    assert (bars["2023-08-01"], bars["2023-08-02"]) == (239.47, 195.51)
+
+
+def test_summary_page_shows_the_reaction_live(client, providers):
+    from backend.app import create_app
+
+    finnhub, tiingo = providers
+    html = create_app(client, finnhub=finnhub, tiingo=tiingo).test_client().get("/summary/NVDA").get_data(as_text=True)
+    assert 'id="reaction"' in html and "תגובת השוק" in html
+    assert html.index('id="reaction"') < html.index('id="reading"')
+
+
+def test_the_exchange_calendar_matches_two_years_of_real_trading_days(providers):
+    """Every weekday the price provider has no close for is a holiday in our calendar, and no other day is."""
+    from datetime import date, timedelta
+
+    from backend import market_calendar
+
+    _, tiingo = providers
+    last = date.today() - timedelta(days=3)
+    first = last - timedelta(days=760)
+    days = {day for day, _, _ in tiingo.daily_bars("SPY", first.isoformat(), last.isoformat())["bars"]}
+    day = first
+    while day <= last:
+        assert market_calendar.is_trading_day(day) == (day.isoformat() in days), day
+        day += timedelta(days=1)

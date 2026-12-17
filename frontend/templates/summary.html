@@ -210,6 +210,73 @@
 <div class="alert alert-notice" role="note"><p>{{ s.notice_he }}</p></div>
 {% endif %}
 
+{% if r %}
+{% set event = "הודעת התוצאות" if r.basis == "announcement" else "הגשת הדוח" %}
+<section class="panel reaction" id="reaction" data-status="{{ r.status }}">
+  <h2 class="say-label">תגובת השוק</h2>
+  {% if r.status == 'ok' %}
+  <p class="say-lead">{% if r.direction == "flat" %}המניה נסגרה בלי שינוי{% else %}המניה {{ "עלתה" if r.direction == "up" else "ירדה" }} <mark><bdi dir="ltr" class="num">{{ r.change }}</bdi></mark>{% endif %} {% if r.same_day %}ביום {{ event }}{% else %}ביום המסחר הראשון אחרי {{ event }}{% endif %}.</p>
+  <p class="react-prices">מ-<bdi dir="ltr" class="num">{{ r.previous_close }}</bdi> דולר בסגירה של <bdi dir="ltr" class="num">{{ r.previous_day }}</bdi> ל-<bdi dir="ltr" class="num">{{ r.close }}</bdi> דולר בסגירה של <bdi dir="ltr" class="num">{{ r.day }}</bdi>.</p>
+  <div class="react-sides">
+    <div class="react-side" data-side="before">
+      <h3>מאיפה היא הגיעה</h3>
+      <ul class="say-list react-list">
+        {% for w in r.before %}
+        <li class="say-item" data-window="{{ w.key }}">
+          <div class="say-row">
+            <span class="say-body"><strong class="say-title">{{ {"month": "בחודש שלפני", "quarter": "בשלושת החודשים שלפני", "year": "בשנה שלפני"}[w.key] }}</strong>
+              <span class="say-text">{% if w.change %}מ-<bdi dir="ltr" class="num">{{ w.close }}</bdi> דולר ב-<bdi dir="ltr" class="num">{{ w.day }}</bdi>{% elif r.history_from %}אין מחירים לפני <bdi dir="ltr" class="num">{{ r.history_from }}</bdi>{% else %}אין נתון{% endif %}</span></span>
+            {% if w.change %}<bdi dir="ltr" class="num say-value neutral">{% if w.arrow %}<span class="arrow" aria-hidden="true">{{ w.arrow }}</span> {% endif %}{{ w.change }}</bdi>{% if w.direction != "flat" %}<span class="sr-only">{{ "עלייה" if w.direction == "up" else "ירידה" }}</span>{% endif %}{% endif %}
+          </div>
+        </li>
+        {% endfor %}
+        <li class="say-item" data-window="high">
+          <div class="say-row">
+            <span class="say-body"><strong class="say-title">{% if r.high.since %}משיא הסגירה מאז <bdi dir="ltr" class="num">{{ r.high.since }}</bdi>{% else %}משיא הסגירה של השנה{% endif %}</strong>
+              <span class="say-text"><bdi dir="ltr" class="num">{{ r.high.close }}</bdi> דולר ב-<bdi dir="ltr" class="num">{{ r.high.day }}</bdi></span></span>
+            <bdi dir="ltr" class="num say-value neutral">{% if r.high.arrow %}<span class="arrow" aria-hidden="true">{{ r.high.arrow }}</span> {% endif %}{{ r.high.change }}</bdi>{% if r.high.direction != "flat" %}<span class="sr-only">{{ "עלייה" if r.high.direction == "up" else "ירידה" }}</span>{% endif %}
+          </div>
+        </li>
+      </ul>
+    </div>
+    {% if r.chart %}
+    {% set ch = r.chart %}
+    <div class="react-side" data-side="chart">
+      <h3>מחיר הסגירה עד יום התגובה</h3>
+      <div class="chart-wrap" dir="ltr">
+        <svg class="react-chart" viewBox="0 0 {{ ch.width }} {{ ch.height }}" role="img" aria-label="מחיר הסגירה עד יום התגובה, בדולרים">
+          <line class="axis" x1="{{ ch.left }}" y1="{{ ch.baseline_y }}" x2="{{ ch.width }}" y2="{{ ch.baseline_y }}"></line>
+          <line class="mark-line" x1="{{ ch.x }}" y1="{{ ch.top_y }}" x2="{{ ch.x }}" y2="{{ ch.baseline_y }}"></line>
+          <polyline class="price-line" points="{{ ch.line }}"></polyline>
+          <circle class="dot-prev" cx="{{ ch.prev_x }}" cy="{{ ch.prev_y }}" r="4"></circle>
+          <circle class="dot-now" cx="{{ ch.x }}" cy="{{ ch.y }}" r="5"></circle>
+          <text class="col-label price-label" x="{{ ch.left - 10 }}" y="{{ ch.top_y + 5 }}" text-anchor="end">{{ ch.high }}</text>
+          {% if ch.low %}<text class="col-label price-label" x="{{ ch.left - 10 }}" y="{{ ch.baseline_y }}" text-anchor="end">{{ ch.low }}</text>{% endif %}
+          <text class="col-label" x="{{ ch.left }}" y="{{ ch.label_y }}" text-anchor="start">{{ ch.first }}</text>
+          <text class="col-label" x="{{ ch.width - 4 }}" y="{{ ch.label_y }}" text-anchor="end">{{ ch.last }}</text>
+        </svg>
+      </div>
+    </div>
+    {% endif %}
+  </div>
+  {% elif r.status == 'waiting' %}
+  <p class="react-state">{% if r.wait_day %}התגובה תוצג אחרי סגירת המסחר ב-<bdi dir="ltr" class="num">{{ r.wait_day }}</bdi>.{% else %}התגובה תוצג אחרי סגירת המסחר.{% endif %}</p>
+  {% elif r.status == 'no_prices' %}
+  <p class="react-state">חסרים מחירי סגירה סביב יום התגובה, ולכן התגובה לא מחושבת.</p>
+  {% elif r.status == 'late' %}
+  <p class="react-state">הודעת התוצאות מתוארכת ל-<bdi dir="ltr" class="num">{{ r.dated }}</bdi> והגיעה ל-SEC ב-<bdi dir="ltr" class="num">{{ r.source.date }}</bdi>, ולכן התגובה לא מחושבת.</p>
+  {% elif r.status == 'disputed' %}
+  <p class="react-state">מועד הפרסום שונה בין SEC ל-{{ r.calendar.provider }}, ולכן התגובה לא מחושבת.</p>
+  <p class="react-source">לפי {{ r.calendar.provider }}: <bdi dir="ltr" class="num">{{ r.calendar.date }}</bdi>, {{ {"bmo": "לפני פתיחת המסחר", "dmh": "במהלך המסחר", "amc": "אחרי סגירת המסחר"}[r.calendar.hour] }}.</p>
+  {% else %}
+  <p class="status react-state">לא זמין כרגע</p>
+  {% endif %}
+  {% if r.source.date %}
+  <p class="react-source">{% if r.basis == "report" %}לא נמצאה הודעת תוצאות שהוגשה לפני הדוח, ולכן התגובה נמדדת מהגשת הדוח. הדוח התקבל{% else %}הודעת התוצאות התקבלה{% endif %} ב-SEC ב-<bdi dir="ltr" class="num">{{ r.source.date }}</bdi> בשעה <bdi dir="ltr" class="num">{{ r.source.time }}</bdi> שעון ניו יורק, {{ {"before": "לפני פתיחת המסחר", "during": "במהלך המסחר", "after": "אחרי סגירת המסחר", "closed": "ביום שאין בו מסחר"}[r.source.session] }}.{% if r.status == 'ok' %} {% if r.source.checked %}יום התגובה תואם גם ללוח הדוחות של {{ r.source.calendar }}.{% else %}יום התגובה נקבע לפי SEC בלבד.{% endif %}{% endif %}{% if r.source.others %} {{ "הודעת תוצאות נוספת הוגשה" if r.source.others|length == 1 else "הודעות תוצאות נוספות הוגשו" }} {% for other in r.source.others %}{% if not loop.first %}{{ " ו" if loop.last else ", " }}{% endif %}ב-<bdi dir="ltr" class="num">{{ other }}</bdi>{% endfor %}.{% endif %}{% if r.status == 'ok' %} מחירי הסגירה הם של {{ r.source.provider }}{% if r.source.split %}, והם מותאמים לפיצול מניות{% endif %}.{% endif %}{% if r.source.url %} <a href="{{ r.source.url }}" target="_blank" rel="noopener noreferrer">{{ "הודעת התוצאות" if r.basis == "announcement" else "הדוח" }} באתר SEC ↗</a>{% endif %}</p>
+  {% endif %}
+</section>
+{% endif %}
+
 {% if k %}
 <section class="panel conclusions" id="conclusions">
   <h2 class="say-label">המסקנות</h2>
