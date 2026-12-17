@@ -21,13 +21,14 @@ from backend.news import build_news, unavailable_news
 from backend.prices import FinnhubClient, TiingoClient
 from backend.niv_method import filing_periods, report_analysis
 from backend.ratios import analyze, load_company
+from backend.reaction import build_reaction
 from backend.sec_client import (
     InvalidTicker, SecClient, SecError, TickerNotFound,
 )
 from backend.valuation import build_valuation
 from backend.views import (
-    build_announcement_view, build_news_view, build_niv_view, build_summary, build_valuation_view,
-    filing_header,
+    build_announcement_view, build_news_view, build_niv_view, build_reaction_view, build_summary,
+    build_valuation_view, filing_header,
 )
 
 log = logging.getLogger(__name__)
@@ -227,6 +228,15 @@ def create_app(client: SecClient | None = None, finnhub: Any = _UNSET, tiingo: A
             log.exception("Announcement check failed")
             return None
 
+    def reaction_for(loaded: dict[str, Any], filing: dict[str, Any]) -> dict[str, Any] | None:
+        """How the share price reacted to the newest results; a problem here never takes the page down."""
+        try:
+            fh, ti = get_price_clients()
+            return build_reaction_view(build_reaction(loaded, filing, ti, fh))
+        except Exception:  # noqa: BLE001 - logged, the block is simply not shown
+            log.exception("Reaction failed")
+            return None
+
     def is_api() -> bool:
         return request.path.startswith("/api/")
 
@@ -282,7 +292,8 @@ def create_app(client: SecClient | None = None, finnhub: Any = _UNSET, tiingo: A
         n = reading[0]
         w = build_news_view(news_for(loaded, filing))
         a = build_announcement_view(announcement_for(loaded, filing, valuation), analysed=n["announced"])
-        views = {"s": s, "v": v, "n": n, "w": w, "a": a, "k": conclusions_for(reading, analysis, valuation)}
+        views = {"s": s, "v": v, "n": n, "w": w, "a": a, "k": conclusions_for(reading, analysis, valuation),
+                 "r": reaction_for(loaded, filing)}
         save_state = accounts.save(s["ticker"], s["company"], filing, views) if accounts else None
         return render_template("summary.html", **views, save_state=save_state)
 

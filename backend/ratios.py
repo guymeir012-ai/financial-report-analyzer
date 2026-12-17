@@ -4,6 +4,7 @@ from typing import Any
 
 from backend import filings as f
 from backend.filings import Filing, FilingFacts, SourcedValue
+from backend.reaction import acceptance_times
 from backend.sec_client import SecClient
 
 NOT_REPORTED_HE = "לא דווח"
@@ -285,6 +286,7 @@ def load_company(ticker: str, client: SecClient) -> dict[str, Any]:
     return {
         "ticker": ticker, "cik": cik, "company": title, "periodic": periodic, "sic": str(sic) if sic else None,
         "announcements": f.list_results_announcements(submissions, cik),
+        "accepted": acceptance_times(submissions),
         "facts_json": client.company_facts(cik),
     }
 
