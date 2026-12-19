@@ -501,3 +501,30 @@ def test_a_change_is_the_difference_between_the_two_numbers_as_shown():
     assert compute_change("gross_margin", 0.7501, 0.7499) == {
         "text": "0.0 pp", "direction": "flat", "tone": "neutral", "arrow": "", "tone_he": "ללא שינוי"}
     assert compute_change("roe", 0.8424, 0.8166)["text"] == "+2.5 pp"
+
+
+# ---------- a net profit over an operating loss reaches the page as it is (Palantir, Q4 2022) ----------
+
+def test_pltr_q4_2022_shows_the_note_and_no_strength_from_the_net_profit():
+    import json
+    from pathlib import Path
+
+    from backend.conclusions import build_conclusions
+    from backend.niv_method import filing_periods, report_analysis
+    from backend.views import build_niv_view
+    from tests.conftest import make_filing
+
+    facts = json.loads((Path(__file__).parent / "fixtures" / "pltr_fy2022_fy2023_companyfacts_min.json").read_text())
+    filing = make_filing(form="10-K", accession="0001321655-23-000011", report_date="2022-12-31",
+                         filing_date="2023-02-21", cik=1321655, doc="pltr-20221231.htm")
+    result = report_analysis(filing_periods(facts, filing))
+    view = build_niv_view(result)
+    quarter = view["comparisons"][0]
+    assert (quarter["stage"]["from"], quarter["stage"]["to"], quarter["stage"]["moved"]) == (4, 4, False)
+    assert quarter["stage"]["notes_he"] == [
+        "יש רווח נקי, אבל בשורה התפעולית החברה עדיין מפסידה. השלב נקבע לפי ההפסד התפעולי."]
+    block = build_conclusions(view, result, None, None, None)
+    assert block["lead"] == "החברה נשארה בשלב 4"
+    item = next(i for i in block["check"] if i["key"] == "net_income")
+    assert item["text"] == "רווח נקי של 33 מיליון דולר, לצד הפסד תפעולי של 18 מיליון דולר."     # 33.5 and -17.8, as the page writes amounts
+    assert "net_income" not in [i["key"] for i in block["strong"]]

@@ -445,3 +445,24 @@ def test_a_stored_block_is_cut_down_to_what_the_page_can_show():
     first = clean["check"][0]
     assert (len(first["title"]), len(first["text"]), len(first["value"]), len(first["key"])) == (400, 400, 40, 40)
     assert (first["tone"], first["to"], first["arrow"]) == ("bad", "valuation", "▼")
+
+
+# ---------- a net profit over an operating loss is not a strength (Niv, lesson 16) ----------
+
+def test_a_net_profit_over_an_operating_loss_is_worth_checking_and_not_a_strength():
+    out = block(comparison(prior=(100, 120, -20, -25), current=(120, 125, -5, 8)))
+    item = by_key(out, "net_income")
+    assert item in out["check"] and item["tone"] == "neutral"
+    assert (item["title"], item["text"]) == ("רווח נקי בלי רווח תפעולי",
+                                             "רווח נקי של 8 מיליארד דולר, לצד הפסד תפעולי של 5 מיליארד דולר.")
+    assert out["lead"] == "החברה נשארה בשלב 4" and out["traits"] == "צומחת ומתייעלת"
+
+
+def test_a_net_profit_with_no_operating_profit_at_all_says_so_without_a_zero_amount():
+    out = block(comparison(prior=(100, 120, -20, -25), current=(120, 120, 0, 8)))
+    assert by_key(out, "net_income")["text"] == "רווח נקי של 8 מיליארד דולר, בלי רווח תפעולי."
+
+
+def test_a_net_profit_without_an_operating_line_keeps_its_usual_line():
+    out = block(comparison(prior=(100, None, None, -25), current=(120, None, None, 8)))
+    assert by_key(out, "net_income")["title"] == "עברה לרווח נקי" and by_key(out, "net_income") in out["strong"]
