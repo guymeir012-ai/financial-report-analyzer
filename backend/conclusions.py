@@ -22,7 +22,7 @@ VALUATION_BAND = 0.10
 
 TONES = ("good", "bad", "neutral")
 ARROWS = ("▲", "▼", "")
-SECTIONS = ("reading", "ratios", "valuation")
+SECTIONS = ("reading", "ratios", "valuation", "guidance")
 MAX_TEXT = 400
 MAX_STORED_ITEMS = 12
 
@@ -83,6 +83,49 @@ def _growth(c: dict[str, Any], against: str) -> tuple[str, dict[str, Any]] | Non
         return "check", _item("growth", "ההכנסות לא גדלו", f"כמעט בלי שינוי {against}.", "reading", "neutral")
     return "check", _item("growth", "ההכנסות ירדו", f"ירידה של {_number(shown)}% {against}.",
                           "reading", "bad", f"{shown:+,.1f}%", "▼")
+
+
+def _guidance(guidance: dict[str, Any] | None) -> tuple[str, dict[str, Any]] | None:
+    """Lesson 17: a growth company that guides to less revenue than it has just reported.
+
+    The rule itself is `guidance.breaks_growth`; here it is only put into words. Any other guidance is
+    shown in its own place on the page and is not a line of this block.
+    """
+    guidance = guidance or {}
+    growth, change = guidance.get("growth_pct"), guidance.get("change_pct")
+    if guidance.get("status") == "found" and guidance.get("slows_growth") is True and guidance.get("breaks_growth") is not True:
+        return _slower_guidance(growth, change, (guidance.get("year_ago") or {}).get("change_pct"))
+    if guidance.get("status") != "found" or guidance.get("breaks_growth") is not True:
+        return None
+    if not _finite(growth) or not _finite(change) or round(change, 1) >= 0:
+        return None
+    grew = "ההכנסות יותר מהוכפלו" if round(growth, 1) > 100 else f"ההכנסות גדלו ב-{_number(round(growth, 1))}%"
+    fall = _number(round(change, 1))
+    text = (f"הצפי לרבעון הבא נמוך ב-{fall}% מההכנסות של הרבעון שדווח. "
+            f"{grew} {_AGAINST_HE['quarter']}, ולחברה שצומחת בקצב כזה צפי לירידה שובר את הנחת הצמיחה.")
+    return "check", _item("guidance", "צופה ירידה בהכנסות", text, "guidance", "bad", f"-{fall}%", "▼")
+
+
+def _slower_guidance(growth: Any, change: Any, year_ago: Any) -> tuple[str, dict[str, Any]] | None:
+    """The same assumption without a fall: guidance that is under double-digit growth over the same quarter a year earlier.
+
+    The rule itself is `guidance.slows_growth`; here it is only put into words.
+    """
+    if not _finite(growth) or not _finite(change) or not _finite(year_ago):
+        return None
+    shown, limit = round(year_ago, 1), DOUBLE_DIGIT_GROWTH_PCT
+    if round(growth, 1) < limit or round(change, 1) < 0 or shown >= limit:
+        return None
+    pace = "ההכנסות יותר מהוכפלו" if round(growth, 1) > 100 else f"הקצב היה {_number(round(growth, 1))}%"
+    twin = "מההכנסות של הרבעון המקביל אשתקד"
+    if shown > 0:
+        text, tail, arrow = f"הצפי לרבעון הבא גבוה ב-{_number(shown)}% {twin}.", "מעבר לצמיחה חד-ספרתית שובר", "▲"
+    elif shown == 0:
+        text, tail, arrow = "הצפי לרבעון הבא זהה להכנסות של הרבעון המקביל אשתקד.", "עצירה בצמיחה שוברת", ""
+    else:
+        text, tail, arrow = f"הצפי לרבעון הבא נמוך ב-{_number(shown)}% {twin}.", "ירידה מול אשתקד שוברת", "▼"
+    text += f" ברבעון שדווח {pace}, ולחברה שצומחת בקצב כזה {tail} את הנחת הצמיחה."
+    return "check", _item("guidance", "צופה האטה בצמיחה", text, "guidance", "bad", f"{shown:+,.1f}%" if shown else None, arrow)
 
 
 def _efficiency(c: dict[str, Any]) -> tuple[str, dict[str, Any]] | None:
@@ -349,19 +392,20 @@ def _primary(reading_view: dict[str, Any] | None, result: dict[str, Any] | None,
 
 def build_conclusions(reading_view: dict[str, Any] | None, result: dict[str, Any] | None,
                       announced: dict[str, Any] | None, analysis: dict[str, Any] | None,
-                      valuation: dict[str, Any] | None) -> dict[str, Any] | None:
+                      valuation: dict[str, Any] | None, guidance: dict[str, Any] | None = None) -> dict[str, Any] | None:
     """View model of the conclusions block, or None when there is nothing to say.
 
     `reading_view` is `build_niv_view()` output (it decides which comparison comes first), `result` is
     `report_analysis()` output, `announced` is `build_announced_quarter()` output, `analysis` is
-    `ratios.analyze()` output and `valuation` is `build_valuation()` output. Any of them may be None.
+    `ratios.analyze()` output, `valuation` is `build_valuation()` output and `guidance` is
+    `guidance.build_guidance()` output. Any of them may be None.
     """
     basis, comparison = _primary(reading_view, result, announced)
     found: list[tuple[str, dict[str, Any]] | None] = []
     if comparison:
         against = _AGAINST_HE.get(basis, _AGAINST_HE["quarter"])
         stage = (comparison.get("stage") or {}).get("to_stage")
-        found += [_growth(comparison, against), _efficiency(comparison), _net_income(comparison),
+        found += [_growth(comparison, against), _guidance(guidance), _efficiency(comparison), _net_income(comparison),
                   _operating_turn(comparison), _previous_quarter(comparison),
                   _other_basis(basis, stage, result)]
     from_last_report = [*_margins(analysis), _debt(analysis), _current_ratio(analysis)]

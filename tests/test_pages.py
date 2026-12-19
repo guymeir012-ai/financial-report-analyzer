@@ -1159,6 +1159,10 @@ def announced_app(nvda_submissions, nvda_facts, recorded, exhibit_html=None, cal
     return create_app(client, finnhub=finnhub, tiingo=StubTiingo(CLOSES)).test_client(), session
 
 
+def without_guidance(html: str) -> str:
+    return re.sub(r'<div class="guide" id="guidance".*?</div>\s*(?=<div class="say-sides">)', "", html, flags=re.S)
+
+
 def new_quarter(html: str) -> str:
     """The comparison read from the announcement: from its opening tag to the next comparison."""
     found = re.search(r'<div class="comparison[^"]*" data-basis="announced">.*?(?=<div class="comparison|<p class="table-foot">)', html, re.S)
@@ -1192,7 +1196,10 @@ def test_the_new_quarter_is_shown_first_read_from_the_announcement(nvda_submissi
     assert shown("96,221") in previous and "+20.4%" in previous and shown("26.07.2026") in previous
     assert_clean(resp)
     fetched = [url for url, _ in session.calls if "/Archives/" in url]
-    assert fetched == [ANNOUNCED_INDEX_URL, ANNOUNCED_EXHIBIT_URL]
+    assert fetched[:2] == [ANNOUNCED_INDEX_URL, ANNOUNCED_EXHIBIT_URL]        # the new quarter: one exhibit is enough
+    folder = ANNOUNCED_INDEX_URL.rsplit("/", 1)[0]
+    # the guidance is looked for in every exhibit of the same announcement, and nowhere else
+    assert fetched[2:4] == fetched[:2] and len(fetched) == 6 and all(url.startswith(folder + "/") for url in fetched)
 
 
 def test_every_number_of_the_new_quarter_links_to_the_announcement(nvda_submissions, nvda_facts, nvda_announced):
@@ -1249,7 +1256,8 @@ def test_when_the_reader_refuses_the_page_is_exactly_as_it_was(nvda_submissions,
     refused = text_of(announced_app(nvda_submissions, nvda_facts, nvda_announced, routes=routes)[0].get("/summary/NVDA"))
     monkeypatch.setattr(app_module, "build_announced_quarter", lambda *a, **k: None)        # the page before this feature
     before = text_of(announced_app(nvda_submissions, nvda_facts, nvda_announced)[0].get("/summary/NVDA"))
-    assert refused == before
+    # the guidance is read from the same documents and says so itself when SEC cannot be reached
+    assert without_guidance(refused) == without_guidance(before)
     assert 'data-basis="announced"' not in refused and "basis-note" not in refused and 'id="fresh"' in refused
 
 

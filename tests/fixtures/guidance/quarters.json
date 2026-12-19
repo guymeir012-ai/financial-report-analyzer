@@ -1,0 +1,4730 @@
+[
+{
+"key": "ABNB",
+"ticker": "ABNB",
+"cik": 1559720,
+"set": "dev",
+"accession": "0001193125-26-449727",
+"filed": "2026-11-05",
+"label": [
+3220000000.0,
+3280000000.0
+],
+"page": true
+},
+{
+"key": "AFRM",
+"ticker": "AFRM",
+"cik": 1820953,
+"set": "dev",
+"accession": "0001628280-26-071005",
+"filed": "2026-11-05",
+"label": [
+1435000000.0,
+1465000000.0
+],
+"page": true
+},
+{
+"key": "AKAM",
+"ticker": "AKAM",
+"cik": 1086222,
+"set": "dev",
+"accession": "0001086222-26-000097",
+"filed": "2026-11-05",
+"label": [
+1145000000.0,
+1170000000.0
+]
+},
+{
+"key": "AMAT",
+"ticker": "AMAT",
+"cik": 6951,
+"set": "dev",
+"accession": "0001628280-26-073360",
+"filed": "2026-11-12",
+"label": [
+10600000000.0,
+11600000000.0
+],
+"page": true
+},
+{
+"key": "AMC:amc_q1_2021",
+"ticker": "AMC",
+"cik": 1411579,
+"set": "history",
+"accession": "0001411579-21-000036",
+"filed": "2021-05-06",
+"label": null,
+"page": true,
+"asof": "2021-05-12"
+},
+{
+"key": "ANET",
+"ticker": "ANET",
+"cik": 1596532,
+"set": "dev",
+"accession": "0001596532-26-000252",
+"filed": "2026-11-03",
+"label": [
+3900000000.0,
+4000000000.0
+]
+},
+{
+"key": "AVGO",
+"ticker": "AVGO",
+"cik": 1730168,
+"set": "dev",
+"accession": "0001730168-26-000089",
+"filed": "2026-12-09",
+"label": [
+38700000000.0,
+38700000000.0
+],
+"page": true
+},
+{
+"key": "AXON",
+"ticker": "AXON",
+"cik": 1069183,
+"set": "dev",
+"accession": "0001628280-26-071086",
+"filed": "2026-11-05",
+"label": [
+990000000.0,
+1010000000.0
+]
+},
+{
+"key": "BA",
+"ticker": "BA",
+"cik": 12927,
+"set": "dev",
+"accession": "0001628280-26-067411",
+"filed": "2026-10-27",
+"label": null
+},
+{
+"key": "BMBL",
+"ticker": "BMBL",
+"cik": 1830043,
+"set": "dev",
+"accession": "0001830043-26-000099",
+"filed": "2026-08-05",
+"label": [
+205000000.0,
+213000000.0
+],
+"page": true
+},
+{
+"key": "CELH",
+"ticker": "CELH",
+"cik": 1341766,
+"set": "dev",
+"accession": "0001341766-26-000059",
+"filed": "2026-11-05",
+"label": null
+},
+{
+"key": "CHGG",
+"ticker": "CHGG",
+"cik": 1364954,
+"set": "dev",
+"accession": "0001437749-26-034518",
+"filed": "2026-11-03",
+"label": [
+38000000.0,
+40000000.0
+],
+"page": true
+},
+{
+"key": "CHWY",
+"ticker": "CHWY",
+"cik": 1766502,
+"set": "dev",
+"accession": "0001628280-26-078019",
+"filed": "2026-12-09",
+"label": null
+},
+{
+"key": "CLF",
+"ticker": "CLF",
+"cik": 764065,
+"set": "dev",
+"accession": "0000764065-26-000112",
+"filed": "2026-10-19",
+"label": null,
+"page": true
+},
+{
+"key": "COIN",
+"ticker": "COIN",
+"cik": 1679788,
+"set": "dev",
+"accession": "0001679788-26-000121",
+"filed": "2026-10-29",
+"label": null
+},
+{
+"key": "CRWD",
+"ticker": "CRWD",
+"cik": 1535527,
+"set": "dev",
+"accession": "0001535527-26-000035",
+"filed": "2026-11-23",
+"label": [
+1638100000.0,
+1644100000.0
+]
+},
+{
+"key": "CVX",
+"ticker": "CVX",
+"cik": 93410,
+"set": "dev",
+"accession": "0000093410-26-000196",
+"filed": "2026-10-30",
+"label": null
+},
+{
+"key": "DASH",
+"ticker": "DASH",
+"cik": 1792789,
+"set": "dev",
+"accession": "0001792789-26-000062",
+"filed": "2026-10-29",
+"label": null
+},
+{
+"key": "DE",
+"ticker": "DE",
+"cik": 315189,
+"set": "dev",
+"accession": "0001104659-26-131741",
+"filed": "2026-11-25",
+"label": null
+},
+{
+"key": "DECK",
+"ticker": "DECK",
+"cik": 910521,
+"set": "dev",
+"accession": "0000910521-26-000028",
+"filed": "2026-10-22",
+"label": null
+},
+{
+"key": "DELL",
+"ticker": "DELL",
+"cik": 1571996,
+"set": "dev",
+"accession": "0001571996-26-000050",
+"filed": "2026-11-24",
+"label": [
+56300000000.0,
+56300000000.0
+]
+},
+{
+"key": "DIS",
+"ticker": "DIS",
+"cik": 1744489,
+"set": "dev",
+"accession": "0001744489-26-000065",
+"filed": "2026-11-17",
+"label": null
+},
+{
+"key": "DKNG",
+"ticker": "DKNG",
+"cik": 1883685,
+"set": "dev",
+"accession": "0001883685-26-000039",
+"filed": "2026-11-06",
+"label": null
+},
+{
+"key": "EXPE",
+"ticker": "EXPE",
+"cik": 1324424,
+"set": "dev",
+"accession": "0001324424-26-000059",
+"filed": "2026-11-04",
+"label": [
+3690000000.0,
+3750000000.0
+],
+"page": true
+},
+{
+"key": "F",
+"ticker": "F",
+"cik": 37996,
+"set": "dev",
+"accession": "0000037996-26-000190",
+"filed": "2026-10-28",
+"label": null
+},
+{
+"key": "FIVE",
+"ticker": "FIVE",
+"cik": 1177609,
+"set": "dev",
+"accession": "0001177609-26-000083",
+"filed": "2026-12-02",
+"label": [
+1910000000.0,
+1950000000.0
+]
+},
+{
+"key": "FTNT",
+"ticker": "FTNT",
+"cik": 1262039,
+"set": "dev",
+"accession": "0001262039-26-000024",
+"filed": "2026-10-28",
+"label": [
+2155000000.0,
+2245000000.0
+]
+},
+{
+"key": "GE",
+"ticker": "GE",
+"cik": 40545,
+"set": "dev",
+"accession": "0000040545-26-000063",
+"filed": "2026-10-20",
+"label": null,
+"page": true
+},
+{
+"key": "GOOGL",
+"ticker": "GOOGL",
+"cik": 1652044,
+"set": "dev",
+"accession": "0001652044-26-000080",
+"filed": "2026-10-28",
+"label": null
+},
+{
+"key": "GTLB",
+"ticker": "GTLB",
+"cik": 1653482,
+"set": "dev",
+"accession": "0001628280-26-076476",
+"filed": "2026-12-01",
+"label": [
+312000000.0,
+314000000.0
+]
+},
+{
+"key": "HD",
+"ticker": "HD",
+"cik": 354950,
+"set": "dev",
+"accession": "0000354950-26-000184",
+"filed": "2026-11-17",
+"label": null
+},
+{
+"key": "HIMS",
+"ticker": "HIMS",
+"cik": 1773751,
+"set": "dev",
+"accession": "0001773751-26-000242",
+"filed": "2026-11-09",
+"label": [
+875000000.0,
+895000000.0
+],
+"page": true
+},
+{
+"key": "HPQ",
+"ticker": "HPQ",
+"cik": 47217,
+"set": "dev",
+"accession": "0000047217-26-000054",
+"filed": "2026-11-24",
+"label": null
+},
+{
+"key": "INTC",
+"ticker": "INTC",
+"cik": 50863,
+"set": "dev",
+"accession": "0000050863-26-000188",
+"filed": "2026-10-29",
+"label": [
+15000000000.0,
+16000000000.0
+],
+"page": true
+},
+{
+"key": "IOT",
+"ticker": "IOT",
+"cik": 1642896,
+"set": "dev",
+"accession": "0001628280-26-077098",
+"filed": "2026-12-03",
+"label": [
+547000000.0,
+549000000.0
+]
+},
+{
+"key": "LOW",
+"ticker": "LOW",
+"cik": 60667,
+"set": "dev",
+"accession": "0000060667-26-000126",
+"filed": "2026-11-18",
+"label": null
+},
+{
+"key": "LYFT",
+"ticker": "LYFT",
+"cik": 1759509,
+"set": "dev",
+"accession": "0001628280-26-071043",
+"filed": "2026-11-05",
+"label": null,
+"page": true
+},
+{
+"key": "MDB",
+"ticker": "MDB",
+"cik": 1441816,
+"set": "dev",
+"accession": "0001628280-26-076462",
+"filed": "2026-12-01",
+"label": [
+814000000.0,
+819000000.0
+]
+},
+{
+"key": "META",
+"ticker": "META",
+"cik": 1326801,
+"set": "dev",
+"accession": "0001628280-26-066700",
+"filed": "2026-10-21",
+"label": [
+73000000000.0,
+76000000000.0
+]
+},
+{
+"key": "MMM",
+"ticker": "MMM",
+"cik": 66740,
+"set": "dev",
+"accession": "0000066740-26-000308",
+"filed": "2026-10-20",
+"label": null
+},
+{
+"key": "MRK",
+"ticker": "MRK",
+"cik": 310158,
+"set": "dev",
+"accession": "0001104659-26-119825",
+"filed": "2026-10-29",
+"label": null
+},
+{
+"key": "MRVL",
+"ticker": "MRVL",
+"cik": 1835632,
+"set": "dev",
+"accession": "0001104659-26-133339",
+"filed": "2026-12-01",
+"label": [
+3705000000.0,
+4095000000.0
+]
+},
+{
+"key": "MSFT",
+"ticker": "MSFT",
+"cik": 789019,
+"set": "dev",
+"accession": "0001193125-26-436122",
+"filed": "2026-10-28",
+"label": null,
+"page": true
+},
+{
+"key": "MTCH",
+"ticker": "MTCH",
+"cik": 891103,
+"set": "dev",
+"accession": "0000891103-26-000161",
+"filed": "2026-11-02",
+"label": [
+865000000.0,
+875000000.0
+],
+"page": true
+},
+{
+"key": "MU",
+"ticker": "MU",
+"cik": 723125,
+"set": "dev",
+"accession": "0000723125-26-000042",
+"filed": "2026-12-17",
+"label": [
+66500000000.0,
+69500000000.0
+]
+},
+{
+"key": "NFLX",
+"ticker": "NFLX",
+"cik": 1065280,
+"set": "dev",
+"accession": "0001065280-26-000290",
+"filed": "2026-10-20",
+"label": [
+13442000000.0,
+13442000000.0
+]
+},
+{
+"key": "NVDA",
+"ticker": "NVDA",
+"cik": 1045810,
+"set": "dev",
+"accession": "0001045810-26-000088",
+"filed": "2026-11-17",
+"label": [
+126100000000.0,
+133900000000.0
+],
+"page": true
+},
+{
+"key": "NVDA:nvda_q1_fy2024",
+"ticker": "NVDA",
+"cik": 1045810,
+"set": "history",
+"accession": "0001045810-23-000087",
+"filed": "2023-05-24",
+"label": [
+10780000000.0,
+11220000000.0
+],
+"page": true,
+"asof": "2023-05-30"
+},
+{
+"key": "NVDA:nvda_q2_fy2025_after_split",
+"ticker": "NVDA",
+"cik": 1045810,
+"set": "history",
+"accession": "0001045810-24-000262",
+"filed": "2024-08-28",
+"label": [
+31850000000.0,
+33150000000.0
+],
+"page": true,
+"asof": "2024-08-30"
+},
+{
+"key": "ON",
+"ticker": "ON",
+"cik": 1097864,
+"set": "dev",
+"accession": "0001140361-26-041580",
+"filed": "2026-11-02",
+"label": [
+1715000000.0,
+1815000000.0
+]
+},
+{
+"key": "OPEN",
+"ticker": "OPEN",
+"cik": 1801169,
+"set": "dev",
+"accession": "0001801169-26-000027",
+"filed": "2026-11-05",
+"label": null
+},
+{
+"key": "ORCL",
+"ticker": "ORCL",
+"cik": 1341439,
+"set": "dev",
+"accession": "0001193125-26-495937",
+"filed": "2026-12-14",
+"label": null
+},
+{
+"key": "PANW",
+"ticker": "PANW",
+"cik": 1327567,
+"set": "dev",
+"accession": "0001327567-26-000030",
+"filed": "2026-11-18",
+"label": [
+3530000000.0,
+3550000000.0
+]
+},
+{
+"key": "PEP",
+"ticker": "PEP",
+"cik": 77476,
+"set": "dev",
+"accession": "0000077476-26-000050",
+"filed": "2026-10-08",
+"label": null
+},
+{
+"key": "PFE",
+"ticker": "PFE",
+"cik": 78003,
+"set": "dev",
+"accession": "0000078003-26-000125",
+"filed": "2026-11-03",
+"label": null
+},
+{
+"key": "PLUG",
+"ticker": "PLUG",
+"cik": 1093691,
+"set": "dev",
+"accession": "0001104659-26-124487",
+"filed": "2026-11-09",
+"label": null
+},
+{
+"key": "PYPL",
+"ticker": "PYPL",
+"cik": 1633917,
+"set": "dev",
+"accession": "0001633917-26-000086",
+"filed": "2026-10-27",
+"label": null
+},
+{
+"key": "RIVN:rivn_q3_2021",
+"ticker": "RIVN",
+"cik": 1874178,
+"set": "history",
+"accession": "0001193125-21-359139",
+"filed": "2021-12-16",
+"label": null,
+"page": true,
+"asof": "2021-12-22"
+},
+{
+"key": "RUN",
+"ticker": "RUN",
+"cik": 1469367,
+"set": "dev",
+"accession": "0001628280-26-070143",
+"filed": "2026-11-04",
+"label": null
+},
+{
+"key": "S",
+"ticker": "S",
+"cik": 1583708,
+"set": "dev",
+"accession": "0001583708-26-000062",
+"filed": "2026-12-03",
+"label": [
+326000000.0,
+326000000.0
+]
+},
+{
+"key": "SBUX",
+"ticker": "SBUX",
+"cik": 829224,
+"set": "dev",
+"accession": "0000829224-26-000154",
+"filed": "2026-10-29",
+"label": null
+},
+{
+"key": "SEDG:sedg_q2_2023",
+"ticker": "SEDG",
+"cik": 1419612,
+"set": "history",
+"accession": "0001178913-23-002658",
+"filed": "2023-08-01",
+"label": [
+880000000.0,
+920000000.0
+],
+"page": true,
+"asof": "2023-08-10"
+},
+{
+"key": "SOFI",
+"ticker": "SOFI",
+"cik": 1818874,
+"set": "dev",
+"accession": "0001818874-26-000065",
+"filed": "2026-10-27",
+"label": null
+},
+{
+"key": "STX",
+"ticker": "STX",
+"cik": 1137789,
+"set": "dev",
+"accession": "0001137789-26-000300",
+"filed": "2026-10-27",
+"label": [
+4700000000.0,
+4900000000.0
+]
+},
+{
+"key": "SWKS",
+"ticker": "SWKS",
+"cik": 4127,
+"set": "dev",
+"accession": "0000004127-26-000052",
+"filed": "2026-11-03",
+"label": [
+1800000000.0,
+1900000000.0
+]
+},
+{
+"key": "T",
+"ticker": "T",
+"cik": 732717,
+"set": "dev",
+"accession": "0000732717-26-000370",
+"filed": "2026-10-21",
+"label": null
+},
+{
+"key": "TEAM",
+"ticker": "TEAM",
+"cik": 1650372,
+"set": "dev",
+"accession": "0001650372-26-000049",
+"filed": "2026-11-05",
+"label": [
+1825000000.0,
+1835000000.0
+]
+},
+{
+"key": "TOST",
+"ticker": "TOST",
+"cik": 1650164,
+"set": "dev",
+"accession": "0001650164-26-000214",
+"filed": "2026-11-03",
+"label": null
+},
+{
+"key": "TSLA",
+"ticker": "TSLA",
+"cik": 1318605,
+"set": "dev",
+"accession": "0001628280-26-066738",
+"filed": "2026-10-21",
+"label": null
+},
+{
+"key": "TTWO",
+"ticker": "TTWO",
+"cik": 946581,
+"set": "dev",
+"accession": "0001628280-26-072175",
+"filed": "2026-11-09",
+"label": [
+3270000000.0,
+3420000000.0
+]
+},
+{
+"key": "TWLO",
+"ticker": "TWLO",
+"cik": 1447669,
+"set": "dev",
+"accession": "0001447669-26-000106",
+"filed": "2026-10-29",
+"label": [
+1595000000.0,
+1605000000.0
+]
+},
+{
+"key": "VEEV",
+"ticker": "VEEV",
+"cik": 1393052,
+"set": "dev",
+"accession": "0001393052-26-000046",
+"filed": "2026-12-03",
+"label": [
+950000000.0,
+953000000.0
+]
+},
+{
+"key": "W",
+"ticker": "W",
+"cik": 1616707,
+"set": "dev",
+"accession": "0001616707-26-000195",
+"filed": "2026-11-04",
+"label": null
+},
+{
+"key": "WDC",
+"ticker": "WDC",
+"cik": 106040,
+"set": "dev",
+"accession": "0001628280-26-066882",
+"filed": "2026-10-22",
+"label": [
+5000000000.0,
+5200000000.0
+]
+},
+{
+"key": "XOM",
+"ticker": "XOM",
+"cik": 2115436,
+"set": "dev",
+"accession": "0002115436-26-000018",
+"filed": "2026-10-30",
+"label": null
+},
+{
+"key": "Z",
+"ticker": "Z",
+"cik": 1617640,
+"set": "dev",
+"accession": "0001617640-26-000068",
+"filed": "2026-11-04",
+"label": [
+635000000.0,
+665000000.0
+],
+"page": true
+},
+{
+"key": "ZS",
+"ticker": "ZS",
+"cik": 1713683,
+"set": "dev",
+"accession": "0001193125-26-470942",
+"filed": "2026-11-23",
+"label": null
+},
+{
+"key": "AAPL",
+"ticker": "AAPL",
+"cik": 320193,
+"set": "held",
+"accession": "0000320193-26-000024",
+"filed": "2026-11-02",
+"label": null,
+"page": true
+},
+{
+"key": "ADBE",
+"ticker": "ADBE",
+"cik": 796343,
+"set": "held",
+"accession": "0000796343-26-000177",
+"filed": "2026-12-09",
+"label": [
+7300000000.0,
+7350000000.0
+],
+"page": true
+},
+{
+"key": "AMC",
+"ticker": "AMC",
+"cik": 1411579,
+"set": "held",
+"accession": "0001411579-26-000073",
+"filed": "2026-11-04",
+"label": null
+},
+{
+"key": "AMD",
+"ticker": "AMD",
+"cik": 2488,
+"set": "held",
+"accession": "0000002488-26-000188",
+"filed": "2026-11-03",
+"label": [
+16490000000.0,
+17510000000.0
+]
+},
+{
+"key": "AMZN",
+"ticker": "AMZN",
+"cik": 1018724,
+"set": "held",
+"accession": "0001018724-26-000038",
+"filed": "2026-10-29",
+"label": [
+240000000000.0,
+247000000000.0
+]
+},
+{
+"key": "APP",
+"ticker": "APP",
+"cik": 1751008,
+"set": "held",
+"accession": "0001751008-26-000068",
+"filed": "2026-11-04",
+"label": [
+2365000000.0,
+2395000000.0
+]
+},
+{
+"key": "BILL",
+"ticker": "BILL",
+"cik": 1786352,
+"set": "held",
+"accession": "0001628280-26-070994",
+"filed": "2026-11-05",
+"label": [
+353000000.0,
+363000000.0
+]
+},
+{
+"key": "BKNG",
+"ticker": "BKNG",
+"cik": 1075531,
+"set": "held",
+"accession": "0001075531-26-000044",
+"filed": "2026-11-03",
+"label": null
+},
+{
+"key": "BOX",
+"ticker": "BOX",
+"cik": 1372612,
+"set": "held",
+"accession": "0001193125-26-483685",
+"filed": "2026-12-01",
+"label": [
+338000000.0,
+338000000.0
+]
+},
+{
+"key": "BYND",
+"ticker": "BYND",
+"cik": 1655210,
+"set": "held",
+"accession": "0001655210-26-000071",
+"filed": "2026-11-04",
+"label": [
+54000000.0,
+59000000.0
+],
+"page": true
+},
+{
+"key": "CAT",
+"ticker": "CAT",
+"cik": 18230,
+"set": "held",
+"accession": "0000018230-26-000052",
+"filed": "2026-10-29",
+"label": null
+},
+{
+"key": "COST",
+"ticker": "COST",
+"cik": 909832,
+"set": "held",
+"accession": "0000909832-26-000181",
+"filed": "2026-12-10",
+"label": null
+},
+{
+"key": "COUR",
+"ticker": "COUR",
+"cik": 1651562,
+"set": "held",
+"accession": "0001651562-26-000068",
+"filed": "2026-10-29",
+"label": [
+358000000.0,
+366000000.0
+],
+"page": true
+},
+{
+"key": "CRM",
+"ticker": "CRM",
+"cik": 1108524,
+"set": "held",
+"accession": "0001108524-26-000258",
+"filed": "2026-12-02",
+"label": [
+12140000000.0,
+12290000000.0
+]
+},
+{
+"key": "CROX",
+"ticker": "CROX",
+"cik": 1334036,
+"set": "held",
+"accession": "0001334036-26-000058",
+"filed": "2026-10-29",
+"label": null
+},
+{
+"key": "CSCO",
+"ticker": "CSCO",
+"cik": 858877,
+"set": "held",
+"accession": "0000858877-26-000170",
+"filed": "2026-11-12",
+"label": [
+18000000000.0,
+18200000000.0
+],
+"page": true
+},
+{
+"key": "CVNA",
+"ticker": "CVNA",
+"cik": 1690820,
+"set": "held",
+"accession": "0001690820-26-000066",
+"filed": "2026-10-28",
+"label": null
+},
+{
+"key": "DBX",
+"ticker": "DBX",
+"cik": 1467623,
+"set": "held",
+"accession": "0001467623-26-000058",
+"filed": "2026-11-05",
+"label": null
+},
+{
+"key": "DDOG",
+"ticker": "DDOG",
+"cik": 1561550,
+"set": "held",
+"accession": "0001628280-26-069792",
+"filed": "2026-11-04",
+"label": [
+1190000000.0,
+1200000000.0
+],
+"page": true
+},
+{
+"key": "DG",
+"ticker": "DG",
+"cik": 29534,
+"set": "held",
+"accession": "0001104659-26-134075",
+"filed": "2026-12-03",
+"label": null
+},
+{
+"key": "DOCU",
+"ticker": "DOCU",
+"cik": 1261333,
+"set": "held",
+"accession": "0001261333-26-000108",
+"filed": "2026-12-03",
+"label": [
+910000000.0,
+912000000.0
+]
+},
+{
+"key": "DUOL",
+"ticker": "DUOL",
+"cik": 1562088,
+"set": "held",
+"accession": "0001628280-26-069474",
+"filed": "2026-11-03",
+"label": [
+322000000.0,
+322000000.0
+]
+},
+{
+"key": "ELF",
+"ticker": "ELF",
+"cik": 1600033,
+"set": "held",
+"accession": "0001600033-26-000048",
+"filed": "2026-11-04",
+"label": null
+},
+{
+"key": "ENPH",
+"ticker": "ENPH",
+"cik": 1463101,
+"set": "held",
+"accession": "0001463101-26-000101",
+"filed": "2026-10-27",
+"label": [
+225000000.0,
+255000000.0
+],
+"page": true
+},
+{
+"key": "ESTC",
+"ticker": "ESTC",
+"cik": 1707753,
+"set": "held",
+"accession": "0001707753-26-000067",
+"filed": "2026-11-19",
+"label": [
+507500000.0,
+508500000.0
+]
+},
+{
+"key": "ETSY",
+"ticker": "ETSY",
+"cik": 1370637,
+"set": "held",
+"accession": "0001370637-26-000090",
+"filed": "2026-10-28",
+"label": null
+},
+{
+"key": "FSLR",
+"ticker": "FSLR",
+"cik": 1274494,
+"set": "held",
+"accession": "0001274494-26-000211",
+"filed": "2026-10-29",
+"label": null
+},
+{
+"key": "FSLY",
+"ticker": "FSLY",
+"cik": 1517413,
+"set": "held",
+"accession": "0001517413-26-000342",
+"filed": "2026-11-04",
+"label": [
+198000000.0,
+202000000.0
+]
+},
+{
+"key": "GME",
+"ticker": "GME",
+"cik": 1326380,
+"set": "held",
+"accession": "0001326380-26-000074",
+"filed": "2026-12-08",
+"label": null
+},
+{
+"key": "HOOD",
+"ticker": "HOOD",
+"cik": 1783879,
+"set": "held",
+"accession": "0001783879-26-000164",
+"filed": "2026-10-27",
+"label": null
+},
+{
+"key": "HPE",
+"ticker": "HPE",
+"cik": 1645590,
+"set": "held",
+"accession": "0001645590-26-000097",
+"filed": "2026-11-23",
+"label": [
+14000000000.0,
+14600000000.0
+],
+"page": true
+},
+{
+"key": "HUBS",
+"ticker": "HUBS",
+"cik": 1404655,
+"set": "held",
+"accession": "0001193125-26-447249",
+"filed": "2026-11-04",
+"label": [
+945000000.0,
+947000000.0
+],
+"page": true
+},
+{
+"key": "IBM",
+"ticker": "IBM",
+"cik": 51143,
+"set": "held",
+"accession": "0000051143-26-000093",
+"filed": "2026-10-21",
+"label": null,
+"page": true
+},
+{
+"key": "JNJ",
+"ticker": "JNJ",
+"cik": 200406,
+"set": "held",
+"accession": "0000200406-26-000189",
+"filed": "2026-10-13",
+"label": null
+},
+{
+"key": "JPM",
+"ticker": "JPM",
+"cik": 19617,
+"set": "held",
+"accession": "0001628280-26-065582",
+"filed": "2026-10-13",
+"label": null,
+"page": true
+},
+{
+"key": "KLAC",
+"ticker": "KLAC",
+"cik": 319201,
+"set": "held",
+"accession": "0000319201-26-000032",
+"filed": "2026-10-28",
+"label": [
+4500000000.0,
+4900000000.0
+]
+},
+{
+"key": "KO",
+"ticker": "KO",
+"cik": 21344,
+"set": "held",
+"accession": "0001628280-26-067403",
+"filed": "2026-10-27",
+"label": null
+},
+{
+"key": "LCID",
+"ticker": "LCID",
+"cik": 1811210,
+"set": "held",
+"accession": "0001628280-26-072158",
+"filed": "2026-11-09",
+"label": null
+},
+{
+"key": "LRCX",
+"ticker": "LRCX",
+"cik": 707549,
+"set": "held",
+"accession": "0000707549-26-000052",
+"filed": "2026-10-21",
+"label": [
+8200000000.0,
+9000000000.0
+]
+},
+{
+"key": "LULU",
+"ticker": "LULU",
+"cik": 1397187,
+"set": "held",
+"accession": "0001397187-26-000149",
+"filed": "2026-12-08",
+"label": [
+3030000000.0,
+3130000000.0
+]
+},
+{
+"key": "MCD",
+"ticker": "MCD",
+"cik": 63908,
+"set": "held",
+"accession": "0000063908-26-000080",
+"filed": "2026-11-04",
+"label": null
+},
+{
+"key": "MCHP",
+"ticker": "MCHP",
+"cik": 827054,
+"set": "held",
+"accession": "0000827054-26-000061",
+"filed": "2026-11-05",
+"label": [
+1573000000.0,
+1638000000.0
+]
+},
+{
+"key": "MNST",
+"ticker": "MNST",
+"cik": 865752,
+"set": "held",
+"accession": "0001104659-26-123387",
+"filed": "2026-11-05",
+"label": null
+},
+{
+"key": "NET",
+"ticker": "NET",
+"cik": 1477333,
+"set": "held",
+"accession": "0001477333-26-000060",
+"filed": "2026-11-05",
+"label": [
+845000000.0,
+846000000.0
+]
+},
+{
+"key": "NKE",
+"ticker": "NKE",
+"cik": 320187,
+"set": "held",
+"accession": "0000320187-26-000222",
+"filed": "2026-12-17",
+"label": null
+},
+{
+"key": "NOW",
+"ticker": "NOW",
+"cik": 1373715,
+"set": "held",
+"accession": "0001373715-26-000092",
+"filed": "2026-10-28",
+"label": null
+},
+{
+"key": "NTAP",
+"ticker": "NTAP",
+"cik": 1002047,
+"set": "held",
+"accession": "0001193125-26-483686",
+"filed": "2026-12-01",
+"label": [
+2250000000.0,
+2400000000.0
+]
+},
+{
+"key": "OKTA",
+"ticker": "OKTA",
+"cik": 1660134,
+"set": "held",
+"accession": "0001660134-26-000086",
+"filed": "2026-12-01",
+"label": [
+837000000.0,
+841000000.0
+]
+},
+{
+"key": "PATH",
+"ticker": "PATH",
+"cik": 1734722,
+"set": "held",
+"accession": "0001734722-26-000053",
+"filed": "2026-12-03",
+"label": [
+502000000.0,
+507000000.0
+]
+},
+{
+"key": "PINS",
+"ticker": "PINS",
+"cik": 1506293,
+"set": "held",
+"accession": "0001506293-26-000151",
+"filed": "2026-10-29",
+"label": [
+1425000000.0,
+1475000000.0
+]
+},
+{
+"key": "PLTR",
+"ticker": "PLTR",
+"cik": 1321655,
+"set": "held",
+"accession": "0001321655-26-000045",
+"filed": "2026-11-02",
+"label": [
+2649000000.0,
+2653000000.0
+]
+},
+{
+"key": "PTON",
+"ticker": "PTON",
+"cik": 1639825,
+"set": "held",
+"accession": "0001639825-26-000045",
+"filed": "2026-11-05",
+"label": [
+625000000.0,
+650000000.0
+]
+},
+{
+"key": "QCOM",
+"ticker": "QCOM",
+"cik": 804328,
+"set": "held",
+"accession": "0000804328-26-000127",
+"filed": "2026-11-04",
+"label": [
+10400000000.0,
+11200000000.0
+]
+},
+{
+"key": "RBLX",
+"ticker": "RBLX",
+"cik": 1315098,
+"set": "held",
+"accession": "0001628280-26-068235",
+"filed": "2026-10-29",
+"label": [
+1470000000.0,
+1580000000.0
+],
+"page": true
+},
+{
+"key": "RIVN",
+"ticker": "RIVN",
+"cik": 1874178,
+"set": "held",
+"accession": "0001874178-26-000065",
+"filed": "2026-10-29",
+"label": null
+},
+{
+"key": "SEDG",
+"ticker": "SEDG",
+"cik": 1419612,
+"set": "held",
+"accession": "0001178913-26-004999",
+"filed": "2026-11-04",
+"label": [
+245000000.0,
+275000000.0
+]
+},
+{
+"key": "SMCI",
+"ticker": "SMCI",
+"cik": 1375365,
+"set": "held",
+"accession": "0001375365-26-000026",
+"filed": "2026-11-03",
+"label": [
+19500000000.0,
+21500000000.0
+]
+},
+{
+"key": "SNAP",
+"ticker": "SNAP",
+"cik": 1564408,
+"set": "held",
+"accession": "0001564408-26-000063",
+"filed": "2026-11-04",
+"label": [
+1950000000.0,
+1985000000.0
+]
+},
+{
+"key": "SNOW",
+"ticker": "SNOW",
+"cik": 1640147,
+"set": "held",
+"accession": "0001640147-26-000046",
+"filed": "2026-12-02",
+"label": null
+},
+{
+"key": "TGT",
+"ticker": "TGT",
+"cik": 27419,
+"set": "held",
+"accession": "0000027419-26-000051",
+"filed": "2026-11-18",
+"label": null
+},
+{
+"key": "TRIP",
+"ticker": "TRIP",
+"cik": 1526520,
+"set": "held",
+"accession": "0001193125-26-448538",
+"filed": "2026-11-05",
+"label": null
+},
+{
+"key": "TTD",
+"ticker": "TTD",
+"cik": 1671933,
+"set": "held",
+"accession": "0001671933-26-000115",
+"filed": "2026-11-09",
+"label": [
+755000000.0,
+755000000.0
+],
+"page": true
+},
+{
+"key": "TXN",
+"ticker": "TXN",
+"cik": 97476,
+"set": "held",
+"accession": "0000097476-26-000165",
+"filed": "2026-10-21",
+"label": [
+5800000000.0,
+6300000000.0
+],
+"page": true
+},
+{
+"key": "U",
+"ticker": "U",
+"cik": 1810806,
+"set": "held",
+"accession": "0001810806-26-000053",
+"filed": "2026-11-05",
+"label": null
+},
+{
+"key": "UBER",
+"ticker": "UBER",
+"cik": 1543151,
+"set": "held",
+"accession": "0001543151-26-000039",
+"filed": "2026-11-04",
+"label": null
+},
+{
+"key": "ULTA",
+"ticker": "ULTA",
+"cik": 1403568,
+"set": "held",
+"accession": "0001104659-26-134325",
+"filed": "2026-12-03",
+"label": null
+},
+{
+"key": "UNH",
+"ticker": "UNH",
+"cik": 731766,
+"set": "held",
+"accession": "0000731766-26-000255",
+"filed": "2026-10-13",
+"label": null
+},
+{
+"key": "UPST",
+"ticker": "UPST",
+"cik": 1647639,
+"set": "held",
+"accession": "0001647639-26-000083",
+"filed": "2026-11-03",
+"label": null
+},
+{
+"key": "VZ",
+"ticker": "VZ",
+"cik": 732712,
+"set": "held",
+"accession": "0000732712-26-000049",
+"filed": "2026-10-26",
+"label": null
+},
+{
+"key": "WDAY",
+"ticker": "WDAY",
+"cik": 1327811,
+"set": "held",
+"accession": "0001327811-26-000057",
+"filed": "2026-11-24",
+"label": null
+},
+{
+"key": "WMT",
+"ticker": "WMT",
+"cik": 104169,
+"set": "held",
+"accession": "0000104169-26-000168",
+"filed": "2026-11-19",
+"label": null
+},
+{
+"key": "ZM",
+"ticker": "ZM",
+"cik": 1585521,
+"set": "held",
+"accession": "0001585521-26-000170",
+"filed": "2026-11-23",
+"label": [
+1293000000.0,
+1298000000.0
+]
+},
+{
+"key": "ABT",
+"ticker": "ABT",
+"cik": 1800,
+"set": "third",
+"accession": "0001628280-26-066601",
+"filed": "2026-10-21",
+"label": null
+},
+{
+"key": "ADI",
+"ticker": "ADI",
+"cik": 6281,
+"set": "third",
+"accession": "0000006281-26-000087",
+"filed": "2026-11-24",
+"label": [
+4250000000.0,
+4550000000.0
+]
+},
+{
+"key": "ADSK",
+"ticker": "ADSK",
+"cik": 769397,
+"set": "third",
+"accession": "0000769397-26-000069",
+"filed": "2026-11-24",
+"label": [
+2220000000.0,
+2235000000.0
+]
+},
+{
+"key": "AI",
+"ticker": "AI",
+"cik": 1577526,
+"set": "third",
+"accession": "0001577526-26-000186",
+"filed": "2026-12-02",
+"label": [
+47000000.0,
+57000000.0
+]
+},
+{
+"key": "ASAN",
+"ticker": "ASAN",
+"cik": 1477720,
+"set": "third",
+"accession": "0001628280-26-076465",
+"filed": "2026-12-01",
+"label": [
+221000000.0,
+223000000.0
+]
+},
+{
+"key": "BBY",
+"ticker": "BBY",
+"cik": 764478,
+"set": "third",
+"accession": "0000764478-26-000045",
+"filed": "2026-11-24",
+"label": null
+},
+{
+"key": "BRZE",
+"ticker": "BRZE",
+"cik": 1676238,
+"set": "third",
+"accession": "0001676238-26-000047",
+"filed": "2026-12-08",
+"label": null
+},
+{
+"key": "CIEN",
+"ticker": "CIEN",
+"cik": 936395,
+"set": "third",
+"accession": "0001628280-26-078279",
+"filed": "2026-12-10",
+"label": [
+1800000000.0,
+1900000000.0
+]
+},
+{
+"key": "CMG",
+"ticker": "CMG",
+"cik": 1058090,
+"set": "third",
+"accession": "0001058090-26-000103",
+"filed": "2026-10-28",
+"label": null
+},
+{
+"key": "COHR",
+"ticker": "COHR",
+"cik": 820318,
+"set": "third",
+"accession": "0001193125-26-447200",
+"filed": "2026-11-04",
+"label": [
+2550000000.0,
+2750000000.0
+]
+},
+{
+"key": "CRUS",
+"ticker": "CRUS",
+"cik": 772406,
+"set": "third",
+"accession": "0000772406-26-000053",
+"filed": "2026-11-04",
+"label": [
+510000000.0,
+570000000.0
+]
+},
+{
+"key": "DAL",
+"ticker": "DAL",
+"cik": 27904,
+"set": "third",
+"accession": "0000027904-26-000035",
+"filed": "2026-10-09",
+"label": null
+},
+{
+"key": "DOCN",
+"ticker": "DOCN",
+"cik": 1582961,
+"set": "third",
+"accession": "0001628280-26-069125",
+"filed": "2026-11-03",
+"label": [
+348000000.0,
+351000000.0
+]
+},
+{
+"key": "EL",
+"ticker": "EL",
+"cik": 1001250,
+"set": "third",
+"accession": "0001001250-26-000057",
+"filed": "2026-11-02",
+"label": null
+},
+{
+"key": "FDX",
+"ticker": "FDX",
+"cik": 1048911,
+"set": "third",
+"accession": "0001048911-26-000128",
+"filed": "2026-10-28",
+"label": null
+},
+{
+"key": "FIVN",
+"ticker": "FIVN",
+"cik": 1288847,
+"set": "third",
+"accession": "0001288847-26-000143",
+"filed": "2026-11-05",
+"label": [
+328000000.0,
+334000000.0
+]
+},
+{
+"key": "HAS",
+"ticker": "HAS",
+"cik": 46080,
+"set": "third",
+"accession": "0000046080-26-000058",
+"filed": "2026-10-20",
+"label": null
+},
+{
+"key": "HON",
+"ticker": "HON",
+"cik": 773840,
+"set": "third",
+"accession": "0000773840-26-000141",
+"filed": "2026-10-22",
+"label": null
+},
+{
+"key": "INTU",
+"ticker": "INTU",
+"cik": 896878,
+"set": "third",
+"accession": "0000896878-26-000043",
+"filed": "2026-11-19",
+"label": [
+4931000000.0,
+4954000000.0
+],
+"page": true
+},
+{
+"key": "ISRG",
+"ticker": "ISRG",
+"cik": 1035267,
+"set": "third",
+"accession": "0001035267-26-000067",
+"filed": "2026-10-20",
+"label": null
+},
+{
+"key": "KVYO",
+"ticker": "KVYO",
+"cik": 1835830,
+"set": "third",
+"accession": "0001835830-26-000045",
+"filed": "2026-11-04",
+"label": [
+421000000.0,
+425000000.0
+]
+},
+{
+"key": "LITE",
+"ticker": "LITE",
+"cik": 1633978,
+"set": "third",
+"accession": "0001628280-26-068655",
+"filed": "2026-11-02",
+"label": [
+1575000000.0,
+1625000000.0
+]
+},
+{
+"key": "LLY",
+"ticker": "LLY",
+"cik": 59478,
+"set": "third",
+"accession": "0000059478-26-000104",
+"filed": "2026-10-29",
+"label": null
+},
+{
+"key": "LMT",
+"ticker": "LMT",
+"cik": 936468,
+"set": "third",
+"accession": "0001628280-26-066780",
+"filed": "2026-10-22",
+"label": null
+},
+{
+"key": "LSCC",
+"ticker": "LSCC",
+"cik": 855658,
+"set": "third",
+"accession": "0001437749-26-034452",
+"filed": "2026-11-02",
+"label": [
+325000000.0,
+345000000.0
+]
+},
+{
+"key": "MAR",
+"ticker": "MAR",
+"cik": 1048286,
+"set": "third",
+"accession": "0001048286-26-000040",
+"filed": "2026-11-02",
+"label": null
+},
+{
+"key": "MAT",
+"ticker": "MAT",
+"cik": 63276,
+"set": "third",
+"accession": "0000063276-26-000014",
+"filed": "2026-11-05",
+"label": null
+},
+{
+"key": "MPWR",
+"ticker": "MPWR",
+"cik": 1280452,
+"set": "third",
+"accession": "0001628280-26-068202",
+"filed": "2026-10-29",
+"label": [
+1315000000.0,
+1385000000.0
+]
+},
+{
+"key": "NTNX",
+"ticker": "NTNX",
+"cik": 1618732,
+"set": "third",
+"accession": "0001171843-26-007693",
+"filed": "2026-11-24",
+"label": [
+820000000.0,
+830000000.0
+]
+},
+{
+"key": "NXPI",
+"ticker": "NXPI",
+"cik": 1413447,
+"set": "third",
+"accession": "0001413447-26-000057",
+"filed": "2026-10-27",
+"label": [
+3750000000.0,
+3950000000.0
+]
+},
+{
+"key": "PCOR",
+"ticker": "PCOR",
+"cik": 1611052,
+"set": "third",
+"accession": "0001611052-26-000002",
+"filed": "2026-11-03",
+"label": [
+420000000.0,
+422000000.0
+]
+},
+{
+"key": "PD",
+"ticker": "PD",
+"cik": 1568100,
+"set": "third",
+"accession": "0001568100-26-000049",
+"filed": "2026-12-03",
+"label": [
+124000000.0,
+126000000.0
+]
+},
+{
+"key": "PG",
+"ticker": "PG",
+"cik": 80424,
+"set": "third",
+"accession": "0000080424-26-000250",
+"filed": "2026-10-22",
+"label": null
+},
+{
+"key": "QLYS",
+"ticker": "QLYS",
+"cik": 1107843,
+"set": "third",
+"accession": "0001107843-26-000043",
+"filed": "2026-11-09",
+"label": [
+191000000.0,
+193000000.0
+]
+},
+{
+"key": "RDDT",
+"ticker": "RDDT",
+"cik": 1713445,
+"set": "third",
+"accession": "0001713445-26-000114",
+"filed": "2026-10-29",
+"label": [
+1000000000.0,
+1030000000.0
+]
+},
+{
+"key": "RNG",
+"ticker": "RNG",
+"cik": 1384905,
+"set": "third",
+"accession": "0001384905-26-000058",
+"filed": "2026-10-22",
+"label": [
+673000000.0,
+680000000.0
+]
+},
+{
+"key": "RPD",
+"ticker": "RPD",
+"cik": 1560327,
+"set": "third",
+"accession": "0001560327-26-000049",
+"filed": "2026-11-04",
+"label": [
+208000000.0,
+210000000.0
+]
+},
+{
+"key": "SLAB",
+"ticker": "SLAB",
+"cik": 1038074,
+"set": "third",
+"accession": "0001038074-26-000033",
+"filed": "2026-11-10",
+"label": null
+},
+{
+"key": "SONO",
+"ticker": "SONO",
+"cik": 1314727,
+"set": "third",
+"accession": "0001314727-26-000105",
+"filed": "2026-11-10",
+"label": null
+},
+{
+"key": "TENB",
+"ticker": "TENB",
+"cik": 1660280,
+"set": "third",
+"accession": "0001660280-26-000050",
+"filed": "2026-10-28",
+"label": [
+277000000.0,
+280000000.0
+]
+},
+{
+"key": "TER",
+"ticker": "TER",
+"cik": 97210,
+"set": "third",
+"accession": "0001193125-26-434981",
+"filed": "2026-10-28",
+"label": [
+1250000000.0,
+1350000000.0
+]
+},
+{
+"key": "TJX",
+"ticker": "TJX",
+"cik": 109198,
+"set": "third",
+"accession": "0000109198-26-000058",
+"filed": "2026-11-18",
+"label": null
+},
+{
+"key": "UPS",
+"ticker": "UPS",
+"cik": 1090727,
+"set": "third",
+"accession": "0001628280-26-067381",
+"filed": "2026-10-27",
+"label": [
+25700000000.0,
+25700000000.0
+]
+},
+{
+"key": "V",
+"ticker": "V",
+"cik": 1403161,
+"set": "third",
+"accession": "0001403161-26-000126",
+"filed": "2026-10-27",
+"label": null
+},
+{
+"key": "VRNS",
+"ticker": "VRNS",
+"cik": 1361113,
+"set": "third",
+"accession": "0001171843-26-007078",
+"filed": "2026-11-03",
+"label": null
+},
+{
+"key": "ABBV",
+"ticker": "ABBV",
+"cik": 1551152,
+"set": "fourth",
+"accession": "0001551152-26-000033",
+"filed": "2026-10-30",
+"label": null
+},
+{
+"key": "ALAB",
+"ticker": "ALAB",
+"cik": 1736297,
+"set": "fourth",
+"accession": "0001736297-26-000044",
+"filed": "2026-11-03",
+"label": [
+730000000.0,
+750000000.0
+]
+},
+{
+"key": "ALGM",
+"ticker": "ALGM",
+"cik": 866291,
+"set": "fourth",
+"accession": "0001193125-26-436963",
+"filed": "2026-10-29",
+"label": [
+278000000.0,
+288000000.0
+]
+},
+{
+"key": "ALRM",
+"ticker": "ALRM",
+"cik": 1459200,
+"set": "fourth",
+"accession": "0001459200-26-000018",
+"filed": "2026-11-05",
+"label": null
+},
+{
+"key": "AMBA",
+"ticker": "AMBA",
+"cik": 1280263,
+"set": "fourth",
+"accession": "0001193125-26-475716",
+"filed": "2026-11-24",
+"label": [
+70000000.0,
+75000000.0
+]
+},
+{
+"key": "AMGN",
+"ticker": "AMGN",
+"cik": 318154,
+"set": "fourth",
+"accession": "0000318154-26-000153",
+"filed": "2026-11-03",
+"label": null
+},
+{
+"key": "APPF",
+"ticker": "APPF",
+"cik": 1433195,
+"set": "fourth",
+"accession": "0001433195-26-000062",
+"filed": "2026-10-22",
+"label": null
+},
+{
+"key": "ARLO",
+"ticker": "ARLO",
+"cik": 1736946,
+"set": "fourth",
+"accession": "0001736946-26-000070",
+"filed": "2026-11-05",
+"label": [
+137000000.0,
+147000000.0
+]
+},
+{
+"key": "AXP",
+"ticker": "AXP",
+"cik": 4962,
+"set": "fourth",
+"accession": "0000004962-26-000405",
+"filed": "2026-10-23",
+"label": null
+},
+{
+"key": "BL",
+"ticker": "BL",
+"cik": 1666134,
+"set": "fourth",
+"accession": "0001171843-26-007177",
+"filed": "2026-11-05",
+"label": [
+195000000.0,
+197000000.0
+]
+},
+{
+"key": "CALX",
+"ticker": "CALX",
+"cik": 1406666,
+"set": "fourth",
+"accession": "0001406666-26-000040",
+"filed": "2026-11-02",
+"label": [
+311000000.0,
+317000000.0
+]
+},
+{
+"key": "CCL",
+"ticker": "CCL",
+"cik": 815097,
+"set": "fourth",
+"accession": "0000815097-26-000104",
+"filed": "2026-09-29",
+"label": null
+},
+{
+"key": "CDNS",
+"ticker": "CDNS",
+"cik": 813672,
+"set": "fourth",
+"accession": "0000813672-26-000116",
+"filed": "2026-10-26",
+"label": [
+1695000000.0,
+1725000000.0
+]
+},
+{
+"key": "CL",
+"ticker": "CL",
+"cik": 21665,
+"set": "fourth",
+"accession": "0000021665-26-000047",
+"filed": "2026-10-30",
+"label": null
+},
+{
+"key": "COP",
+"ticker": "COP",
+"cik": 1163165,
+"set": "fourth",
+"accession": "0001163165-26-000043",
+"filed": "2026-11-05",
+"label": null
+},
+{
+"key": "CRDO",
+"ticker": "CRDO",
+"cik": 1807794,
+"set": "fourth",
+"accession": "0001628280-26-076473",
+"filed": "2026-12-01",
+"label": [
+645000000.0,
+655000000.0
+]
+},
+{
+"key": "CVLT",
+"ticker": "CVLT",
+"cik": 1169561,
+"set": "fourth",
+"accession": "0001169561-26-000032",
+"filed": "2026-10-27",
+"label": null
+},
+{
+"key": "DIOD",
+"ticker": "DIOD",
+"cik": 29002,
+"set": "fourth",
+"accession": "0001193125-26-458676",
+"filed": "2026-11-12",
+"label": [
+533500000.0,
+566500000.0
+]
+},
+{
+"key": "DOCS",
+"ticker": "DOCS",
+"cik": 1516513,
+"set": "fourth",
+"accession": "0001516513-26-000049",
+"filed": "2026-11-05",
+"label": [
+195000000.0,
+196000000.0
+]
+},
+{
+"key": "DT",
+"ticker": "DT",
+"cik": 1773383,
+"set": "fourth",
+"accession": "0001773383-26-000069",
+"filed": "2026-11-03",
+"label": [
+591000000.0,
+596000000.0
+]
+},
+{
+"key": "ENTG",
+"ticker": "ENTG",
+"cik": 1101302,
+"set": "fourth",
+"accession": "0001101302-26-000159",
+"filed": "2026-10-29",
+"label": [
+1025000000.0,
+1055000000.0
+]
+},
+{
+"key": "EXTR",
+"ticker": "EXTR",
+"cik": 1078271,
+"set": "fourth",
+"accession": "0001193125-26-435112",
+"filed": "2026-10-28",
+"label": [
+345800000.0,
+350800000.0
+]
+},
+{
+"key": "FFIV",
+"ticker": "FFIV",
+"cik": 1048695,
+"set": "fourth",
+"accession": "0001048695-26-000074",
+"filed": "2026-10-27",
+"label": [
+875000000.0,
+895000000.0
+]
+},
+{
+"key": "FORM",
+"ticker": "FORM",
+"cik": 1039399,
+"set": "fourth",
+"accession": "0001039399-26-000040",
+"filed": "2026-10-28",
+"label": [
+275000000.0,
+295000000.0
+]
+},
+{
+"key": "FRSH",
+"ticker": "FRSH",
+"cik": 1544522,
+"set": "fourth",
+"accession": "0001544522-26-000170",
+"filed": "2026-11-03",
+"label": [
+253500000.0,
+254500000.0
+]
+},
+{
+"key": "GIS",
+"ticker": "GIS",
+"cik": 40704,
+"set": "fourth",
+"accession": "0001628280-26-079908",
+"filed": "2026-12-17",
+"label": null
+},
+{
+"key": "GWRE",
+"ticker": "GWRE",
+"cik": 1528396,
+"set": "fourth",
+"accession": "0001528396-26-000080",
+"filed": "2026-12-03",
+"label": [
+403000000.0,
+409000000.0
+]
+},
+{
+"key": "HLT",
+"ticker": "HLT",
+"cik": 1585689,
+"set": "fourth",
+"accession": "0001585689-26-000049",
+"filed": "2026-10-27",
+"label": null
+},
+{
+"key": "LOGI",
+"ticker": "LOGI",
+"cik": 1032975,
+"set": "fourth",
+"accession": "0001032975-26-000059",
+"filed": "2026-10-27",
+"label": [
+1360000000.0,
+1430000000.0
+]
+},
+{
+"key": "MA",
+"ticker": "MA",
+"cik": 1141391,
+"set": "fourth",
+"accession": "0001141391-26-000122",
+"filed": "2026-10-29",
+"label": null
+},
+{
+"key": "MANH",
+"ticker": "MANH",
+"cik": 1056696,
+"set": "fourth",
+"accession": "0001193125-26-320952",
+"filed": "2026-07-28",
+"label": null
+},
+{
+"key": "MDT",
+"ticker": "MDT",
+"cik": 1613103,
+"set": "fourth",
+"accession": "0001628280-26-075604",
+"filed": "2026-11-24",
+"label": null
+},
+{
+"key": "MKSI",
+"ticker": "MKSI",
+"cik": 1049502,
+"set": "fourth",
+"accession": "0001193125-26-447410",
+"filed": "2026-11-04",
+"label": [
+1450000000.0,
+1530000000.0
+]
+},
+{
+"key": "MTSI",
+"ticker": "MTSI",
+"cik": 1493594,
+"set": "fourth",
+"accession": "0001493594-26-000041",
+"filed": "2026-11-05",
+"label": [
+450000000.0,
+460000000.0
+]
+},
+{
+"key": "NCNO",
+"ticker": "NCNO",
+"cik": 1902733,
+"set": "fourth",
+"accession": "0001902733-26-000126",
+"filed": "2026-12-01",
+"label": [
+161000000.0,
+163000000.0
+]
+},
+{
+"key": "ONTO",
+"ticker": "ONTO",
+"cik": 704532,
+"set": "fourth",
+"accession": "0001193125-26-453582",
+"filed": "2026-11-09",
+"label": [
+430000000.0,
+450000000.0
+]
+},
+{
+"key": "PAYC",
+"ticker": "PAYC",
+"cik": 1590955,
+"set": "fourth",
+"accession": "0001193125-26-447248",
+"filed": "2026-11-04",
+"label": null
+},
+{
+"key": "PCTY",
+"ticker": "PCTY",
+"cik": 1591698,
+"set": "fourth",
+"accession": "0001591698-26-000152",
+"filed": "2026-11-05",
+"label": [
+452500000.0,
+457500000.0
+]
+},
+{
+"key": "PEGA",
+"ticker": "PEGA",
+"cik": 1013857,
+"set": "fourth",
+"accession": "0001013857-26-000057",
+"filed": "2026-10-20",
+"label": null
+},
+{
+"key": "POWI",
+"ticker": "POWI",
+"cik": 833640,
+"set": "fourth",
+"accession": "0000833640-26-000152",
+"filed": "2026-11-04",
+"label": [
+118000000.0,
+126000000.0
+]
+},
+{
+"key": "PTC",
+"ticker": "PTC",
+"cik": 857005,
+"set": "fourth",
+"accession": "0001193125-26-447186",
+"filed": "2026-11-04",
+"label": null
+},
+{
+"key": "QTWO",
+"ticker": "QTWO",
+"cik": 1410384,
+"set": "fourth",
+"accession": "0001410384-26-000062",
+"filed": "2026-10-28",
+"label": [
+226000000.0,
+230000000.0
+]
+},
+{
+"key": "RMBS",
+"ticker": "RMBS",
+"cik": 917273,
+"set": "fourth",
+"accession": "0001193125-26-431918",
+"filed": "2026-10-26",
+"label": [
+227000000.0,
+233000000.0
+]
+},
+{
+"key": "ROST",
+"ticker": "ROST",
+"cik": 745732,
+"set": "fourth",
+"accession": "0000745732-26-000047",
+"filed": "2026-11-19",
+"label": null
+},
+{
+"key": "RTX",
+"ticker": "RTX",
+"cik": 101829,
+"set": "fourth",
+"accession": "0000101829-26-000030",
+"filed": "2026-10-20",
+"label": null
+},
+{
+"key": "SITM",
+"ticker": "SITM",
+"cik": 1451809,
+"set": "fourth",
+"accession": "0001451809-26-000076",
+"filed": "2026-11-04",
+"label": null
+},
+{
+"key": "SMTC",
+"ticker": "SMTC",
+"cik": 88941,
+"set": "fourth",
+"accession": "0000088941-26-000045",
+"filed": "2026-11-23",
+"label": [
+475000000.0,
+485000000.0
+]
+},
+{
+"key": "SNPS",
+"ticker": "SNPS",
+"cik": 883241,
+"set": "fourth",
+"accession": "0001193125-26-491035",
+"filed": "2026-12-08",
+"label": [
+2825000000.0,
+2875000000.0
+]
+},
+{
+"key": "SYNA",
+"ticker": "SYNA",
+"cik": 817720,
+"set": "fourth",
+"accession": "0000817720-26-000104",
+"filed": "2026-11-05",
+"label": null
+},
+{
+"key": "TMO",
+"ticker": "TMO",
+"cik": 97745,
+"set": "fourth",
+"accession": "0000097745-26-000173",
+"filed": "2026-10-21",
+"label": null
+},
+{
+"key": "UAL",
+"ticker": "UAL",
+"cik": 100517,
+"set": "fourth",
+"accession": "0000100517-26-000184",
+"filed": "2026-10-20",
+"label": null
+},
+{
+"key": "UNP",
+"ticker": "UNP",
+"cik": 100885,
+"set": "fourth",
+"accession": "0000100885-26-000319",
+"filed": "2026-10-22",
+"label": null
+},
+{
+"key": "VIAV",
+"ticker": "VIAV",
+"cik": 912093,
+"set": "fourth",
+"accession": "0001628280-26-070170",
+"filed": "2026-11-04",
+"label": [
+505000000.0,
+515000000.0
+]
+},
+{
+"key": "WK",
+"ticker": "WK",
+"cik": 1445305,
+"set": "fourth",
+"accession": "0001445305-26-000084",
+"filed": "2026-11-05",
+"label": [
+275000000.0,
+278000000.0
+]
+},
+{
+"key": "YUM",
+"ticker": "YUM",
+"cik": 1041061,
+"set": "fourth",
+"accession": "0001041061-26-000195",
+"filed": "2026-11-03",
+"label": null
+},
+{
+"key": "ZBRA",
+"ticker": "ZBRA",
+"cik": 877212,
+"set": "fourth",
+"accession": "0001628280-26-069148",
+"filed": "2026-11-03",
+"label": null
+},
+{
+"key": "AAL",
+"ticker": "AAL",
+"cik": 6201,
+"set": "fifth",
+"accession": "0000006201-26-000064",
+"filed": "2026-10-22",
+"label": null
+},
+{
+"key": "ACLS",
+"ticker": "ACLS",
+"cik": 1113232,
+"set": "fifth",
+"accession": "0001104659-26-123080",
+"filed": "2026-11-05",
+"label": [
+275000000.0,
+275000000.0
+]
+},
+{
+"key": "ADP",
+"ticker": "ADP",
+"cik": 8670,
+"set": "fifth",
+"accession": "0000008670-26-000033",
+"filed": "2026-10-28",
+"label": null
+},
+{
+"key": "AEHR",
+"ticker": "AEHR",
+"cik": 1040470,
+"set": "fifth",
+"accession": "0001654954-26-009385",
+"filed": "2026-11-02",
+"label": null
+},
+{
+"key": "AMKR",
+"ticker": "AMKR",
+"cik": 1047127,
+"set": "fifth",
+"accession": "0001047127-26-000049",
+"filed": "2026-10-26",
+"label": [
+1900000000.0,
+2000000000.0
+]
+},
+{
+"key": "AMPL",
+"ticker": "AMPL",
+"cik": 1866692,
+"set": "fifth",
+"accession": "0001193125-26-447218",
+"filed": "2026-11-04",
+"label": [
+110800000.0,
+113200000.0
+]
+},
+{
+"key": "AZO",
+"ticker": "AZO",
+"cik": 866787,
+"set": "fifth",
+"accession": "0001171843-26-007951",
+"filed": "2026-12-08",
+"label": null
+},
+{
+"key": "AZTA",
+"ticker": "AZTA",
+"cik": 933974,
+"set": "fifth",
+"accession": "0001628280-26-072809",
+"filed": "2026-11-10",
+"label": null
+},
+{
+"key": "BAND",
+"ticker": "BAND",
+"cik": 1514416,
+"set": "fifth",
+"accession": "0001514416-26-000080",
+"filed": "2026-10-29",
+"label": null
+},
+{
+"key": "BLK",
+"ticker": "BLK",
+"cik": 2012383,
+"set": "fifth",
+"accession": "0001193125-26-420979",
+"filed": "2026-10-14",
+"label": null
+},
+{
+"key": "BMY",
+"ticker": "BMY",
+"cik": 14272,
+"set": "fifth",
+"accession": "0000014272-26-000022",
+"filed": "2026-10-29",
+"label": null
+},
+{
+"key": "BSX",
+"ticker": "BSX",
+"cik": 885725,
+"set": "fifth",
+"accession": "0000885725-26-000066",
+"filed": "2026-10-28",
+"label": null
+},
+{
+"key": "CGNX",
+"ticker": "CGNX",
+"cik": 851205,
+"set": "fifth",
+"accession": "0000851205-26-000079",
+"filed": "2026-11-04",
+"label": [
+270000000.0,
+290000000.0
+]
+},
+{
+"key": "COHU",
+"ticker": "COHU",
+"cik": 21535,
+"set": "fifth",
+"accession": "0001437749-26-033788",
+"filed": "2026-10-28",
+"label": [
+171000000.0,
+185000000.0
+]
+},
+{
+"key": "CRSR",
+"ticker": "CRSR",
+"cik": 1743759,
+"set": "fifth",
+"accession": "0001193125-26-449747",
+"filed": "2026-11-05",
+"label": [
+420000000.0,
+450000000.0
+]
+},
+{
+"key": "DHR",
+"ticker": "DHR",
+"cik": 313616,
+"set": "fifth",
+"accession": "0000313616-26-000201",
+"filed": "2026-10-21",
+"label": null
+},
+{
+"key": "DPZ",
+"ticker": "DPZ",
+"cik": 1286681,
+"set": "fifth",
+"accession": "0001286681-26-000039",
+"filed": "2026-10-13",
+"label": null
+},
+{
+"key": "DUK",
+"ticker": "DUK",
+"cik": 1326160,
+"set": "fifth",
+"accession": "0001326160-26-000048",
+"filed": "2026-11-05",
+"label": null
+},
+{
+"key": "EGHT",
+"ticker": "EGHT",
+"cik": 1023731,
+"set": "fifth",
+"accession": "0001023731-26-000166",
+"filed": "2026-11-04",
+"label": [
+188000000.0,
+192000000.0
+]
+},
+{
+"key": "GD",
+"ticker": "GD",
+"cik": 40533,
+"set": "fifth",
+"accession": "0000040533-26-000036",
+"filed": "2026-10-30",
+"label": null
+},
+{
+"key": "GEN",
+"ticker": "GEN",
+"cik": 849399,
+"set": "fifth",
+"accession": "0000849399-26-000081",
+"filed": "2026-10-28",
+"label": [
+1365000000.0,
+1390000000.0
+]
+},
+{
+"key": "GILD",
+"ticker": "GILD",
+"cik": 882095,
+"set": "fifth",
+"accession": "0000882095-26-000037",
+"filed": "2026-10-29",
+"label": null
+},
+{
+"key": "GRMN",
+"ticker": "GRMN",
+"cik": 1121788,
+"set": "fifth",
+"accession": "0001193125-26-435066",
+"filed": "2026-10-28",
+"label": null
+},
+{
+"key": "HAL",
+"ticker": "HAL",
+"cik": 45012,
+"set": "fifth",
+"accession": "0000045012-26-000070",
+"filed": "2026-10-20",
+"label": null
+},
+{
+"key": "HLIT",
+"ticker": "HLIT",
+"cik": 851310,
+"set": "fifth",
+"accession": "0001193125-26-443647",
+"filed": "2026-11-02",
+"label": [
+141000000.0,
+151000000.0
+]
+},
+{
+"key": "HSY",
+"ticker": "HSY",
+"cik": 47111,
+"set": "fifth",
+"accession": "0001628280-26-068046",
+"filed": "2026-10-29",
+"label": null
+},
+{
+"key": "ICHR",
+"ticker": "ICHR",
+"cik": 1652535,
+"set": "fifth",
+"accession": "0001652535-26-000076",
+"filed": "2026-11-02",
+"label": [
+345000000.0,
+365000000.0
+]
+},
+{
+"key": "IPGP",
+"ticker": "IPGP",
+"cik": 1111928,
+"set": "fifth",
+"accession": "0001111928-26-000178",
+"filed": "2026-11-03",
+"label": [
+265000000.0,
+295000000.0
+]
+},
+{
+"key": "KHC",
+"ticker": "KHC",
+"cik": 1637459,
+"set": "fifth",
+"accession": "0001637459-26-000078",
+"filed": "2026-11-04",
+"label": null
+},
+{
+"key": "KLIC",
+"ticker": "KLIC",
+"cik": 56978,
+"set": "fifth",
+"accession": "0000056978-26-000038",
+"filed": "2026-11-18",
+"label": [
+390000000.0,
+430000000.0
+],
+"page": true
+},
+{
+"key": "LUV",
+"ticker": "LUV",
+"cik": 92380,
+"set": "fifth",
+"accession": "0000092380-26-000104",
+"filed": "2026-10-21",
+"label": null,
+"page": true
+},
+{
+"key": "LVS",
+"ticker": "LVS",
+"cik": 1300514,
+"set": "fifth",
+"accession": "0001300514-26-000099",
+"filed": "2026-10-21",
+"label": null
+},
+{
+"key": "MDLZ",
+"ticker": "MDLZ",
+"cik": 1103982,
+"set": "fifth",
+"accession": "0001628280-26-068233",
+"filed": "2026-10-29",
+"label": null
+},
+{
+"key": "MGM",
+"ticker": "MGM",
+"cik": 789570,
+"set": "fifth",
+"accession": "0000789570-26-000106",
+"filed": "2026-10-28",
+"label": null
+},
+{
+"key": "MO",
+"ticker": "MO",
+"cik": 764180,
+"set": "fifth",
+"accession": "0000764180-26-000112",
+"filed": "2026-10-29",
+"label": null
+},
+{
+"key": "MXL",
+"ticker": "MXL",
+"cik": 1288469,
+"set": "fifth",
+"accession": "0001288469-26-000060",
+"filed": "2026-10-22",
+"label": [
+240000000.0,
+260000000.0
+]
+},
+{
+"key": "NOC",
+"ticker": "NOC",
+"cik": 1133421,
+"set": "fifth",
+"accession": "0001133421-26-000037",
+"filed": "2026-10-20",
+"label": null
+},
+{
+"key": "NOVT",
+"ticker": "NOVT",
+"cik": 1076930,
+"set": "fifth",
+"accession": "0001193125-26-453760",
+"filed": "2026-11-09",
+"label": [
+306000000.0,
+312000000.0
+]
+},
+{
+"key": "ORLY",
+"ticker": "ORLY",
+"cik": 898173,
+"set": "fifth",
+"accession": "0000898173-26-000050",
+"filed": "2026-10-28",
+"label": null
+},
+{
+"key": "OXY",
+"ticker": "OXY",
+"cik": 797468,
+"set": "fifth",
+"accession": "0001628280-26-072193",
+"filed": "2026-11-09",
+"label": null
+},
+{
+"key": "PAYX",
+"ticker": "PAYX",
+"cik": 723531,
+"set": "fifth",
+"accession": "0000723531-26-000004",
+"filed": "2026-09-23",
+"label": null
+},
+{
+"key": "PI",
+"ticker": "PI",
+"cik": 1114995,
+"set": "fifth",
+"accession": "0001193125-26-436184",
+"filed": "2026-10-28",
+"label": [
+104000000.0,
+107000000.0
+]
+},
+{
+"key": "PLAB",
+"ticker": "PLAB",
+"cik": 810136,
+"set": "fifth",
+"accession": "0001140361-26-047453",
+"filed": "2026-12-09",
+"label": [
+203000000.0,
+223000000.0
+]
+},
+{
+"key": "PM",
+"ticker": "PM",
+"cik": 1413329,
+"set": "fifth",
+"accession": "0001628280-26-066596",
+"filed": "2026-10-21",
+"label": null
+},
+{
+"key": "RCL",
+"ticker": "RCL",
+"cik": 884887,
+"set": "fifth",
+"accession": "0000884887-26-000042",
+"filed": "2026-10-27",
+"label": null
+},
+{
+"key": "REGN",
+"ticker": "REGN",
+"cik": 872589,
+"set": "fifth",
+"accession": "0000872589-26-000032",
+"filed": "2026-10-30",
+"label": null
+},
+{
+"key": "SLB",
+"ticker": "SLB",
+"cik": 87347,
+"set": "fifth",
+"accession": "0001193125-26-429435",
+"filed": "2026-10-23",
+"label": null
+},
+{
+"key": "SO",
+"ticker": "SO",
+"cik": 92122,
+"set": "fifth",
+"accession": "0000092122-26-000071",
+"filed": "2026-11-05",
+"label": null
+},
+{
+"key": "SPSC",
+"ticker": "SPSC",
+"cik": 1092699,
+"set": "fifth",
+"accession": "0001092699-26-000074",
+"filed": "2026-10-29",
+"label": [
+199300000.0,
+201300000.0
+]
+},
+{
+"key": "SYK",
+"ticker": "SYK",
+"cik": 310764,
+"set": "fifth",
+"accession": "0000310764-26-000059",
+"filed": "2026-10-29",
+"label": null
+},
+{
+"key": "TRMB",
+"ticker": "TRMB",
+"cik": 864749,
+"set": "fifth",
+"accession": "0000864749-26-000119",
+"filed": "2026-11-04",
+"label": [
+1031000000.0,
+1061000000.0
+]
+},
+{
+"key": "TYL",
+"ticker": "TYL",
+"cik": 860731,
+"set": "fifth",
+"accession": "0000860731-26-000056",
+"filed": "2026-10-28",
+"label": null
+},
+{
+"key": "UCTT",
+"ticker": "UCTT",
+"cik": 1275014,
+"set": "fifth",
+"accession": "0001628280-26-067578",
+"filed": "2026-10-27",
+"label": [
+800000000.0,
+860000000.0
+]
+},
+{
+"key": "VRTX",
+"ticker": "VRTX",
+"cik": 875320,
+"set": "fifth",
+"accession": "0000875320-26-000287",
+"filed": "2026-11-02",
+"label": null
+},
+{
+"key": "YEXT",
+"ticker": "YEXT",
+"cik": 1614178,
+"set": "fifth",
+"accession": "0001628280-26-077810",
+"filed": "2026-12-08",
+"label": null
+},
+{
+"key": "A",
+"ticker": "A",
+"cik": 1090872,
+"set": "sixth",
+"accession": "0001090872-26-000082",
+"filed": "2026-11-23",
+"label": [
+1960000000.0,
+2000000000.0
+]
+},
+{
+"key": "AEO",
+"ticker": "AEO",
+"cik": 919012,
+"set": "sixth",
+"accession": "0001193125-26-485200",
+"filed": "2026-12-02",
+"label": null
+},
+{
+"key": "ALGN",
+"ticker": "ALGN",
+"cik": 1097149,
+"set": "sixth",
+"accession": "0001097149-26-000077",
+"filed": "2026-10-28",
+"label": [
+1000000000.0,
+1020000000.0
+]
+},
+{
+"key": "ANF",
+"ticker": "ANF",
+"cik": 1018840,
+"set": "sixth",
+"accession": "0001018840-26-000052",
+"filed": "2026-11-24",
+"label": null
+},
+{
+"key": "AOSL",
+"ticker": "AOSL",
+"cik": 1387467,
+"set": "sixth",
+"accession": "0001628280-26-071016",
+"filed": "2026-11-05",
+"label": [
+170000000.0,
+190000000.0
+]
+},
+{
+"key": "AVAV",
+"ticker": "AVAV",
+"cik": 1368622,
+"set": "sixth",
+"accession": "0001104659-26-135575",
+"filed": "2026-12-08",
+"label": null
+},
+{
+"key": "BAX",
+"ticker": "BAX",
+"cik": 10456,
+"set": "sixth",
+"accession": "0000010456-26-000004",
+"filed": "2026-10-29",
+"label": null
+},
+{
+"key": "BDX",
+"ticker": "BDX",
+"cik": 10795,
+"set": "sixth",
+"accession": "0001628280-26-070511",
+"filed": "2026-11-05",
+"label": null
+},
+{
+"key": "BURL",
+"ticker": "BURL",
+"cik": 1579298,
+"set": "sixth",
+"accession": "0001193125-26-473122",
+"filed": "2026-11-24",
+"label": null
+},
+{
+"key": "DKS",
+"ticker": "DKS",
+"cik": 1089063,
+"set": "sixth",
+"accession": "0001089063-26-000039",
+"filed": "2026-11-24",
+"label": null
+},
+{
+"key": "DLTR",
+"ticker": "DLTR",
+"cik": 935703,
+"set": "sixth",
+"accession": "0000935703-26-000136",
+"filed": "2026-11-24",
+"label": [
+5700000000.0,
+5800000000.0
+]
+},
+{
+"key": "EBAY",
+"ticker": "EBAY",
+"cik": 1065088,
+"set": "sixth",
+"accession": "0001065088-26-000209",
+"filed": "2026-10-28",
+"label": [
+3190000000.0,
+3240000000.0
+]
+},
+{
+"key": "EMR",
+"ticker": "EMR",
+"cik": 32604,
+"set": "sixth",
+"accession": "0000032604-26-000049",
+"filed": "2026-11-04",
+"label": null
+},
+{
+"key": "ETN",
+"ticker": "ETN",
+"cik": 1551182,
+"set": "sixth",
+"accession": "0001551182-26-000037",
+"filed": "2026-11-03",
+"label": null
+},
+{
+"key": "EW",
+"ticker": "EW",
+"cik": 1099800,
+"set": "sixth",
+"accession": "0001099800-26-000053",
+"filed": "2026-11-04",
+"label": [
+1670000000.0,
+1750000000.0
+]
+},
+{
+"key": "FTV",
+"ticker": "FTV",
+"cik": 1659166,
+"set": "sixth",
+"accession": "0001659166-26-000039",
+"filed": "2026-10-28",
+"label": null
+},
+{
+"key": "FUBO",
+"ticker": "FUBO",
+"cik": 1484769,
+"set": "sixth",
+"accession": "0001493152-26-052703",
+"filed": "2026-11-17",
+"label": null
+},
+{
+"key": "GPRO",
+"ticker": "GPRO",
+"cik": 1500435,
+"set": "sixth",
+"accession": "0001500435-26-000075",
+"filed": "2026-11-16",
+"label": null
+},
+{
+"key": "ILMN",
+"ticker": "ILMN",
+"cik": 1110803,
+"set": "sixth",
+"accession": "0001110803-26-000202",
+"filed": "2026-10-29",
+"label": null
+},
+{
+"key": "IR",
+"ticker": "IR",
+"cik": 1699150,
+"set": "sixth",
+"accession": "0001628280-26-068260",
+"filed": "2026-10-29",
+"label": null
+},
+{
+"key": "ITW",
+"ticker": "ITW",
+"cik": 49826,
+"set": "sixth",
+"accession": "0000049826-26-000057",
+"filed": "2026-10-27",
+"label": null
+},
+{
+"key": "KEYS",
+"ticker": "KEYS",
+"cik": 1601046,
+"set": "sixth",
+"accession": "0001601046-26-000040",
+"filed": "2026-11-19",
+"label": [
+2040000000.0,
+2060000000.0
+]
+},
+{
+"key": "KR",
+"ticker": "KR",
+"cik": 56873,
+"set": "sixth",
+"accession": "0001104659-26-134087",
+"filed": "2026-12-03",
+"label": null
+},
+{
+"key": "KTOS",
+"ticker": "KTOS",
+"cik": 1069258,
+"set": "sixth",
+"accession": "0001069258-26-000085",
+"filed": "2026-11-05",
+"label": [
+480000000.0,
+510000000.0
+]
+},
+{
+"key": "MTD",
+"ticker": "MTD",
+"cik": 1037646,
+"set": "sixth",
+"accession": "0001037646-26-000072",
+"filed": "2026-11-05",
+"label": null
+},
+{
+"key": "PH",
+"ticker": "PH",
+"cik": 76334,
+"set": "sixth",
+"accession": "0000076334-26-000170",
+"filed": "2026-11-05",
+"label": null
+},
+{
+"key": "ROK",
+"ticker": "ROK",
+"cik": 1024478,
+"set": "sixth",
+"accession": "0001024478-26-000045",
+"filed": "2026-11-05",
+"label": null
+},
+{
+"key": "SAIL",
+"ticker": "SAIL",
+"cik": 2030781,
+"set": "sixth",
+"accession": "0001628280-26-077803",
+"filed": "2026-12-08",
+"label": [
+350500000.0,
+354500000.0
+]
+},
+{
+"key": "TDY",
+"ticker": "TDY",
+"cik": 1094285,
+"set": "sixth",
+"accession": "0001094285-26-000055",
+"filed": "2026-10-21",
+"label": null
+},
+{
+"key": "URBN",
+"ticker": "URBN",
+"cik": 912615,
+"set": "sixth",
+"accession": "0001193125-16-776037",
+"filed": "2016-11-23",
+"label": null
+},
+{
+"key": "VSH",
+"ticker": "VSH",
+"cik": 103730,
+"set": "sixth",
+"accession": "0000103730-26-000079",
+"filed": "2026-11-04",
+"label": [
+975000000.0,
+1005000000.0
+]
+},
+{
+"key": "WAT",
+"ticker": "WAT",
+"cik": 1000697,
+"set": "sixth",
+"accession": "0001193125-26-444400",
+"filed": "2026-11-03",
+"label": [
+1801000000.0,
+1819000000.0
+]
+},
+{
+"key": "WOLF",
+"ticker": "WOLF",
+"cik": 895419,
+"set": "sixth",
+"accession": "0000895419-26-000075",
+"filed": "2026-11-04",
+"label": [
+155000000.0,
+175000000.0
+]
+},
+{
+"key": "XYL",
+"ticker": "XYL",
+"cik": 1524472,
+"set": "sixth",
+"accession": "0001524472-26-000146",
+"filed": "2026-10-27",
+"label": null
+},
+{
+"key": "ZBH",
+"ticker": "ZBH",
+"cik": 1136869,
+"set": "sixth",
+"accession": "0001193125-26-446145",
+"filed": "2026-11-04",
+"label": null
+},
+{
+"key": "ACMR",
+"ticker": "ACMR",
+"cik": 1680062,
+"set": "sixth",
+"accession": "0001628280-26-070600",
+"filed": "2026-11-05",
+"label": null,
+"page": true
+},
+{
+"key": "AEIS",
+"ticker": "AEIS",
+"cik": 927003,
+"set": "sixth",
+"accession": "0000927003-26-000037",
+"filed": "2026-11-02",
+"label": [
+710000000.0,
+760000000.0
+]
+},
+{
+"key": "APPN",
+"ticker": "APPN",
+"cik": 1441683,
+"set": "sixth",
+"accession": "0001441683-26-000056",
+"filed": "2026-11-05",
+"label": [
+233000000.0,
+237000000.0
+]
+},
+{
+"key": "AVPT",
+"ticker": "AVPT",
+"cik": 1777921,
+"set": "sixth",
+"accession": "0001171843-26-007179",
+"filed": "2026-11-05",
+"label": [
+138400000.0,
+140400000.0
+]
+},
+{
+"key": "BHE",
+"ticker": "BHE",
+"cik": 863436,
+"set": "sixth",
+"accession": "0001193125-26-436278",
+"filed": "2026-10-28",
+"label": [
+815000000.0,
+855000000.0
+]
+},
+{
+"key": "BLKB",
+"ticker": "BLKB",
+"cik": 1280058,
+"set": "sixth",
+"accession": "0001280058-26-000029",
+"filed": "2026-10-28",
+"label": null
+},
+{
+"key": "CEVA",
+"ticker": "CEVA",
+"cik": 1173489,
+"set": "sixth",
+"accession": "0001437749-26-035705",
+"filed": "2026-11-09",
+"label": null
+},
+{
+"key": "CXM",
+"ticker": "CXM",
+"cik": 1569345,
+"set": "sixth",
+"accession": "0001569345-26-000046",
+"filed": "2026-12-02",
+"label": [
+214000000.0,
+215000000.0
+]
+},
+{
+"key": "DH",
+"ticker": "DH",
+"cik": 1861795,
+"set": "sixth",
+"accession": "0001193125-26-449795",
+"filed": "2026-11-05",
+"label": null
+},
+{
+"key": "EVCM",
+"ticker": "EVCM",
+"cik": 1853145,
+"set": "sixth",
+"accession": "0001853145-26-000044",
+"filed": "2026-11-05",
+"label": null
+},
+{
+"key": "EXFY",
+"ticker": "EXFY",
+"cik": 1476840,
+"set": "sixth",
+"accession": "0001476840-26-000080",
+"filed": "2026-11-05",
+"label": null
+},
+{
+"key": "FLEX",
+"ticker": "FLEX",
+"cik": 866374,
+"set": "sixth",
+"accession": "0000866374-26-000039",
+"filed": "2026-10-28",
+"label": [
+8870000000.0,
+9170000000.0
+]
+},
+{
+"key": "FLYW",
+"ticker": "FLYW",
+"cik": 1580560,
+"set": "sixth",
+"accession": "0001628280-26-069439",
+"filed": "2026-11-03",
+"label": null
+},
+{
+"key": "FROG",
+"ticker": "FROG",
+"cik": 1800667,
+"set": "sixth",
+"accession": "0001193125-26-449797",
+"filed": "2026-11-05",
+"label": [
+183000000.0,
+185000000.0
+]
+},
+{
+"key": "GDRX",
+"ticker": "GDRX",
+"cik": 1809519,
+"set": "sixth",
+"accession": "0001809519-26-000231",
+"filed": "2026-11-24",
+"label": null
+},
+{
+"key": "GDYN",
+"ticker": "GDYN",
+"cik": 1743725,
+"set": "sixth",
+"accession": "0001743725-26-000029",
+"filed": "2026-10-29",
+"label": [
+113500000.0,
+115500000.0
+]
+},
+{
+"key": "INDI",
+"ticker": "INDI",
+"cik": 1841925,
+"set": "sixth",
+"accession": "0001193125-26-449794",
+"filed": "2026-11-05",
+"label": [
+73000000.0,
+81000000.0
+]
+},
+{
+"key": "INTA",
+"ticker": "INTA",
+"cik": 1565687,
+"set": "sixth",
+"accession": "0001565687-26-000125",
+"filed": "2026-10-27",
+"label": [
+158800000.0,
+159800000.0
+]
+},
+{
+"key": "JBL",
+"ticker": "JBL",
+"cik": 898293,
+"set": "sixth",
+"accession": "0001628280-26-079456",
+"filed": "2026-12-16",
+"label": [
+11500000000.0,
+12500000000.0
+]
+},
+{
+"key": "KN",
+"ticker": "KN",
+"cik": 1587523,
+"set": "sixth",
+"accession": "0001587523-26-000033",
+"filed": "2026-10-22",
+"label": [
+180000000.0,
+190000000.0
+]
+},
+{
+"key": "LASR",
+"ticker": "LASR",
+"cik": 1124796,
+"set": "sixth",
+"accession": "0001124796-26-000041",
+"filed": "2026-11-05",
+"label": [
+84000000.0,
+90000000.0
+]
+},
+{
+"key": "LMND",
+"ticker": "LMND",
+"cik": 1691421,
+"set": "sixth",
+"accession": "0001691421-26-000064",
+"filed": "2026-11-05",
+"label": [
+342000000.0,
+346000000.0
+]
+},
+{
+"key": "MGNI",
+"ticker": "MGNI",
+"cik": 1595974,
+"set": "sixth",
+"accession": "0001595974-26-000039",
+"filed": "2026-11-04",
+"label": null
+},
+{
+"key": "NABL",
+"ticker": "NABL",
+"cik": 1834488,
+"set": "sixth",
+"accession": "0001834488-26-000057",
+"filed": "2026-11-05",
+"label": [
+133000000.0,
+134000000.0
+]
+},
+{
+"key": "NVTS",
+"ticker": "NVTS",
+"cik": 1821769,
+"set": "sixth",
+"accession": "0001628280-26-069489",
+"filed": "2026-11-03",
+"label": [
+15500000.0,
+16500000.0
+]
+},
+{
+"key": "OLED",
+"ticker": "OLED",
+"cik": 1005284,
+"set": "sixth",
+"accession": "0001193125-26-436136",
+"filed": "2026-10-28",
+"label": null
+},
+{
+"key": "OSCR",
+"ticker": "OSCR",
+"cik": 1568651,
+"set": "sixth",
+"accession": "0001568651-26-000082",
+"filed": "2026-11-05",
+"label": null
+},
+{
+"key": "PDFS",
+"ticker": "PDFS",
+"cik": 1120914,
+"set": "sixth",
+"accession": "0001437749-26-035288",
+"filed": "2026-11-05",
+"label": null
+},
+{
+"key": "PGY",
+"ticker": "PGY",
+"cik": 1883085,
+"set": "sixth",
+"accession": "0001883085-26-000062",
+"filed": "2026-10-29",
+"label": [
+355000000.0,
+405000000.0
+]
+},
+{
+"key": "PLXS",
+"ticker": "PLXS",
+"cik": 785786,
+"set": "sixth",
+"accession": "0000785786-26-000062",
+"filed": "2026-10-28",
+"label": [
+1410000000.0,
+1460000000.0
+]
+},
+{
+"key": "PRGS",
+"ticker": "PRGS",
+"cik": 876167,
+"set": "sixth",
+"accession": "0000876167-26-000145",
+"filed": "2026-12-17",
+"label": null
+},
+{
+"key": "PUBM",
+"ticker": "PUBM",
+"cik": 1422930,
+"set": "sixth",
+"accession": "0001422930-26-000036",
+"filed": "2026-11-09",
+"label": [
+91000000.0,
+93000000.0
+]
+},
+{
+"key": "ROG",
+"ticker": "ROG",
+"cik": 84748,
+"set": "sixth",
+"accession": "0000084748-26-000055",
+"filed": "2026-10-27",
+"label": [
+215000000.0,
+225000000.0
+]
+},
+{
+"key": "SANM",
+"ticker": "SANM",
+"cik": 897723,
+"set": "sixth",
+"accession": "0000897723-26-000044",
+"filed": "2026-11-09",
+"label": [
+3800000000.0,
+4100000000.0
+]
+},
+{
+"key": "SOUN",
+"ticker": "SOUN",
+"cik": 1840856,
+"set": "sixth",
+"accession": "0001840856-26-000025",
+"filed": "2026-11-05",
+"label": null
+},
+{
+"key": "SPT",
+"ticker": "SPT",
+"cik": 1517375,
+"set": "sixth",
+"accession": "0001517375-26-000067",
+"filed": "2026-11-03",
+"label": [
+124200000.0,
+125200000.0
+]
+},
+{
+"key": "TDOC",
+"ticker": "TDOC",
+"cik": 1477449,
+"set": "sixth",
+"accession": "0001477449-26-000050",
+"filed": "2026-10-28",
+"label": [
+569000000.0,
+615000000.0
+]
+},
+{
+"key": "TTMI",
+"ticker": "TTMI",
+"cik": 1116942,
+"set": "sixth",
+"accession": "0001193125-26-428263",
+"filed": "2026-10-22",
+"label": [
+1420000000.0,
+1440000000.0
+]
+},
+{
+"key": "VECO",
+"ticker": "VECO",
+"cik": 103145,
+"set": "sixth",
+"accession": "0001104659-26-122689",
+"filed": "2026-11-04",
+"label": [
+230000000.0,
+260000000.0
+]
+},
+{
+"key": "VERX",
+"ticker": "VERX",
+"cik": 1806837,
+"set": "sixth",
+"accession": "0001104659-26-122659",
+"filed": "2026-11-04",
+"label": [
+215000000.0,
+217000000.0
+]
+},
+{
+"key": "VICR",
+"ticker": "VICR",
+"cik": 751978,
+"set": "sixth",
+"accession": "0001193125-26-425697",
+"filed": "2026-10-20",
+"label": null
+},
+{
+"key": "ZETA",
+"ticker": "ZETA",
+"cik": 1851003,
+"set": "sixth",
+"accession": "0001193125-26-453558",
+"filed": "2026-11-09",
+"label": [
+521000000.0,
+525000000.0
+]
+},
+{
+"key": "ZIP",
+"ticker": "ZIP",
+"cik": 1617553,
+"set": "sixth",
+"accession": "0001617553-26-000055",
+"filed": "2026-11-09",
+"label": [
+118000000.0,
+122000000.0
+]
+},
+{
+"key": "AN",
+"ticker": "AN",
+"cik": 350698,
+"set": "seventh",
+"accession": "0001628280-26-068426",
+"filed": "2026-10-30",
+"label": null
+},
+{
+"key": "ANGI",
+"ticker": "ANGI",
+"cik": 1705110,
+"set": "seventh",
+"accession": "0001705110-26-000104",
+"filed": "2026-11-03",
+"label": null
+},
+{
+"key": "APH",
+"ticker": "APH",
+"cik": 820313,
+"set": "seventh",
+"accession": "0001104659-26-119421",
+"filed": "2026-10-28",
+"label": [
+10300000000.0,
+10500000000.0
+]
+},
+{
+"key": "ARRY",
+"ticker": "ARRY",
+"cik": 1820721,
+"set": "seventh",
+"accession": "0001193125-26-446212",
+"filed": "2026-11-04",
+"label": [
+445000000.0,
+505000000.0
+]
+},
+{
+"key": "ATRC",
+"ticker": "ATRC",
+"cik": 1323885,
+"set": "seventh",
+"accession": "0001323885-26-000038",
+"filed": "2026-11-03",
+"label": null
+},
+{
+"key": "BE",
+"ticker": "BE",
+"cik": 1664703,
+"set": "seventh",
+"accession": "0001628280-26-066890",
+"filed": "2026-10-22",
+"label": null
+},
+{
+"key": "BLNK",
+"ticker": "BLNK",
+"cik": 1429764,
+"set": "seventh",
+"accession": "0001493152-26-050225",
+"filed": "2026-11-05",
+"label": null
+},
+{
+"key": "BR",
+"ticker": "BR",
+"cik": 1383312,
+"set": "seventh",
+"accession": "0001140361-26-047409",
+"filed": "2026-12-08",
+"label": null
+},
+{
+"key": "BRKR",
+"ticker": "BRKR",
+"cik": 1109354,
+"set": "seventh",
+"accession": "0001193125-26-446176",
+"filed": "2026-11-04",
+"label": null
+},
+{
+"key": "CARG",
+"ticker": "CARG",
+"cik": 1494259,
+"set": "seventh",
+"accession": "0001193125-26-449825",
+"filed": "2026-11-05",
+"label": [
+258500000.0,
+263500000.0
+]
+},
+{
+"key": "CARS",
+"ticker": "CARS",
+"cik": 1683606,
+"set": "seventh",
+"accession": "0001193125-26-448613",
+"filed": "2026-11-05",
+"label": null
+},
+{
+"key": "CHPT",
+"ticker": "CHPT",
+"cik": 1777393,
+"set": "seventh",
+"accession": "0001628280-26-077081",
+"filed": "2026-12-03",
+"label": [
+110000000.0,
+120000000.0
+]
+},
+{
+"key": "DRI",
+"ticker": "DRI",
+"cik": 940944,
+"set": "seventh",
+"accession": "0000940944-26-000079",
+"filed": "2026-12-18",
+"label": null
+},
+{
+"key": "DXC",
+"ticker": "DXC",
+"cik": 1688568,
+"set": "seventh",
+"accession": "0001688568-26-000089",
+"filed": "2026-10-29",
+"label": [
+2980000000.0,
+2980000000.0
+]
+},
+{
+"key": "DXCM",
+"ticker": "DXCM",
+"cik": 1093557,
+"set": "seventh",
+"accession": "0001093557-26-000193",
+"filed": "2026-10-29",
+"label": null
+},
+{
+"key": "EEFT",
+"ticker": "EEFT",
+"cik": 1029199,
+"set": "seventh",
+"accession": "0001554855-26-002206",
+"filed": "2026-10-27",
+"label": null
+},
+{
+"key": "EFX",
+"ticker": "EFX",
+"cik": 33185,
+"set": "seventh",
+"accession": "0000033185-26-000037",
+"filed": "2026-10-20",
+"label": [
+1605000000.0,
+1635000000.0
+]
+},
+{
+"key": "EPAM",
+"ticker": "EPAM",
+"cik": 1352010,
+"set": "seventh",
+"accession": "0001352010-26-000048",
+"filed": "2026-11-05",
+"label": [
+1405000000.0,
+1420000000.0
+],
+"page": true
+},
+{
+"key": "EVGO",
+"ticker": "EVGO",
+"cik": 1821159,
+"set": "seventh",
+"accession": "0001821159-26-000032",
+"filed": "2026-11-09",
+"label": null
+},
+{
+"key": "FCEL",
+"ticker": "FCEL",
+"cik": 886128,
+"set": "seventh",
+"accession": "0001104659-26-138076",
+"filed": "2026-12-17",
+"label": [
+20000000.0,
+24000000.0
+]
+},
+{
+"key": "FICO",
+"ticker": "FICO",
+"cik": 814547,
+"set": "seventh",
+"accession": "0000814547-26-000037",
+"filed": "2026-11-04",
+"label": null
+},
+{
+"key": "FIS",
+"ticker": "FIS",
+"cik": 1136893,
+"set": "seventh",
+"accession": "0001136893-26-000061",
+"filed": "2026-11-04",
+"label": null
+},
+{
+"key": "FISV",
+"ticker": "FISV",
+"cik": 798354,
+"set": "seventh",
+"accession": "0000798354-26-000039",
+"filed": "2026-11-03",
+"label": null
+},
+{
+"key": "FOUR",
+"ticker": "FOUR",
+"cik": 1794669,
+"set": "seventh",
+"accession": "0001794669-26-000049",
+"filed": "2026-11-05",
+"label": null
+},
+{
+"key": "GH",
+"ticker": "GH",
+"cik": 1576280,
+"set": "seventh",
+"accession": "0001576280-26-000043",
+"filed": "2026-11-05",
+"label": null
+},
+{
+"key": "GKOS",
+"ticker": "GKOS",
+"cik": 1192448,
+"set": "seventh",
+"accession": "0001193125-26-436147",
+"filed": "2026-10-28",
+"label": null
+},
+{
+"key": "GLW",
+"ticker": "GLW",
+"cik": 24741,
+"set": "seventh",
+"accession": "0000024741-26-000273",
+"filed": "2026-10-27",
+"label": null
+},
+{
+"key": "GPN",
+"ticker": "GPN",
+"cik": 1123360,
+"set": "seventh",
+"accession": "0001123360-26-000091",
+"filed": "2026-11-05",
+"label": null
+},
+{
+"key": "GRPN",
+"ticker": "GRPN",
+"cik": 1490281,
+"set": "seventh",
+"accession": "0001628280-26-072189",
+"filed": "2026-11-09",
+"label": [
+133000000.0,
+136000000.0
+]
+},
+{
+"key": "IMAX",
+"ticker": "IMAX",
+"cik": 921582,
+"set": "seventh",
+"accession": "0001628280-26-070630",
+"filed": "2026-11-05",
+"label": null
+},
+{
+"key": "INSP",
+"ticker": "INSP",
+"cik": 1609550,
+"set": "seventh",
+"accession": "0001609550-26-000051",
+"filed": "2026-11-02",
+"label": null
+},
+{
+"key": "IRTC",
+"ticker": "IRTC",
+"cik": 1388658,
+"set": "seventh",
+"accession": "0001388658-26-000093",
+"filed": "2026-11-05",
+"label": null
+},
+{
+"key": "JKHY",
+"ticker": "JKHY",
+"cik": 779152,
+"set": "seventh",
+"accession": "0000779152-26-000095",
+"filed": "2026-11-03",
+"label": null
+},
+{
+"key": "KMX",
+"ticker": "KMX",
+"cik": 1170010,
+"set": "seventh",
+"accession": "0001170010-26-000114",
+"filed": "2026-12-17",
+"label": null
+},
+{
+"key": "KOSS",
+"ticker": "KOSS",
+"cik": 56701,
+"set": "seventh",
+"accession": "0000056701-26-000046",
+"filed": "2026-10-29",
+"label": null
+},
+{
+"key": "LAD",
+"ticker": "LAD",
+"cik": 1023128,
+"set": "seventh",
+"accession": "0001023128-26-000057",
+"filed": "2026-10-21",
+"label": null
+},
+{
+"key": "LMAT",
+"ticker": "LMAT",
+"cik": 1158895,
+"set": "seventh",
+"accession": "0001193125-26-447467",
+"filed": "2026-11-04",
+"label": [
+69900000.0,
+71900000.0
+]
+},
+{
+"key": "LYV",
+"ticker": "LYV",
+"cik": 1335258,
+"set": "seventh",
+"accession": "0001335258-26-000052",
+"filed": "2026-11-05",
+"label": null
+},
+{
+"key": "MCO",
+"ticker": "MCO",
+"cik": 1059556,
+"set": "seventh",
+"accession": "0001628280-26-066594",
+"filed": "2026-10-21",
+"label": null
+},
+{
+"key": "MSCI",
+"ticker": "MSCI",
+"cik": 1408198,
+"set": "seventh",
+"accession": "0001408198-26-000054",
+"filed": "2026-10-20",
+"label": null
+},
+{
+"key": "NTGR",
+"ticker": "NTGR",
+"cik": 1122904,
+"set": "seventh",
+"accession": "0001193125-26-447309",
+"filed": "2026-11-04",
+"label": [
+160000000.0,
+175000000.0
+],
+"page": true
+},
+{
+"key": "NTRA",
+"ticker": "NTRA",
+"cik": 1604821,
+"set": "seventh",
+"accession": "0001604821-26-000032",
+"filed": "2026-11-05",
+"label": null
+},
+{
+"key": "NVCR",
+"ticker": "NVCR",
+"cik": 1645113,
+"set": "seventh",
+"accession": "0001645113-26-000081",
+"filed": "2026-10-29",
+"label": null
+},
+{
+"key": "OFIX",
+"ticker": "OFIX",
+"cik": 884624,
+"set": "seventh",
+"accession": "0001193125-26-452696",
+"filed": "2026-11-09",
+"label": null
+},
+{
+"key": "PAYO",
+"ticker": "PAYO",
+"cik": 1845815,
+"set": "seventh",
+"accession": "0001104659-26-123062",
+"filed": "2026-11-05",
+"label": null
+},
+{
+"key": "PBI",
+"ticker": "PBI",
+"cik": 78814,
+"set": "seventh",
+"accession": "0001628280-26-067888",
+"filed": "2026-10-28",
+"label": null
+},
+{
+"key": "PEN",
+"ticker": "PEN",
+"cik": 1321732,
+"set": "seventh",
+"accession": "0001321732-26-000042",
+"filed": "2026-10-29",
+"label": null
+},
+{
+"key": "PHR",
+"ticker": "PHR",
+"cik": 1412408,
+"set": "seventh",
+"accession": "0001412408-26-000269",
+"filed": "2026-12-02",
+"label": null
+},
+{
+"key": "PLTK",
+"ticker": "PLTK",
+"cik": 1828016,
+"set": "seventh",
+"accession": "0001828016-26-000053",
+"filed": "2026-11-05",
+"label": null
+},
+{
+"key": "PODD",
+"ticker": "PODD",
+"cik": 1145197,
+"set": "seventh",
+"accession": "0001145197-26-000190",
+"filed": "2026-11-04",
+"label": null
+},
+{
+"key": "QS",
+"ticker": "QS",
+"cik": 1811414,
+"set": "seventh",
+"accession": "0001193125-26-427862",
+"filed": "2026-10-21",
+"label": null
+},
+{
+"key": "RGEN",
+"ticker": "RGEN",
+"cik": 730272,
+"set": "seventh",
+"accession": "0001628280-26-067405",
+"filed": "2026-10-27",
+"label": null
+},
+{
+"key": "SHAK",
+"ticker": "SHAK",
+"cik": 1620533,
+"set": "seventh",
+"accession": "0001620533-26-000040",
+"filed": "2026-11-05",
+"label": null
+},
+{
+"key": "SHLS",
+"ticker": "SHLS",
+"cik": 1831651,
+"set": "seventh",
+"accession": "0001831651-26-000121",
+"filed": "2026-11-04",
+"label": [
+165000000.0,
+185000000.0
+]
+},
+{
+"key": "SPGI",
+"ticker": "SPGI",
+"cik": 64040,
+"set": "seventh",
+"accession": "0000064040-26-000053",
+"filed": "2026-10-27",
+"label": null
+},
+{
+"key": "STAA",
+"ticker": "STAA",
+"cik": 718937,
+"set": "seventh",
+"accession": "0000718937-26-000040",
+"filed": "2026-11-04",
+"label": null
+},
+{
+"key": "STEM",
+"ticker": "STEM",
+"cik": 1758766,
+"set": "seventh",
+"accession": "0001758766-26-000092",
+"filed": "2026-11-16",
+"label": null
+},
+{
+"key": "TEL",
+"ticker": "TEL",
+"cik": 1385157,
+"set": "seventh",
+"accession": "0001104659-26-119326",
+"filed": "2026-10-28",
+"label": [
+5350000000.0,
+5350000000.0
+],
+"page": true
+},
+{
+"key": "TNDM",
+"ticker": "TNDM",
+"cik": 1438133,
+"set": "seventh",
+"accession": "0001438133-26-000143",
+"filed": "2026-11-05",
+"label": null
+},
+{
+"key": "TRU",
+"ticker": "TRU",
+"cik": 1552033,
+"set": "seventh",
+"accession": "0001552033-26-000056",
+"filed": "2026-10-27",
+"label": [
+1264000000.0,
+1294000000.0
+]
+},
+{
+"key": "TXRH",
+"ticker": "TXRH",
+"cik": 1289460,
+"set": "seventh",
+"accession": "0001628280-26-071018",
+"filed": "2026-11-05",
+"label": null
+},
+{
+"key": "UI",
+"ticker": "UI",
+"cik": 1511737,
+"set": "seventh",
+"accession": "0001511737-26-000076",
+"filed": "2026-11-06",
+"label": null
+},
+{
+"key": "VRSK",
+"ticker": "VRSK",
+"cik": 1442145,
+"set": "seventh",
+"accession": "0001437749-26-035082",
+"filed": "2026-11-05",
+"label": null
+},
+{
+"key": "WEX",
+"ticker": "WEX",
+"cik": 1309108,
+"set": "seventh",
+"accession": "0001309108-26-000039",
+"filed": "2026-10-28",
+"label": [
+760000000.0,
+780000000.0
+]
+},
+{
+"key": "WING",
+"ticker": "WING",
+"cik": 1636222,
+"set": "seventh",
+"accession": "0001628280-26-067723",
+"filed": "2026-10-28",
+"label": null
+},
+{
+"key": "XRX",
+"ticker": "XRX",
+"cik": 1770450,
+"set": "seventh",
+"accession": "0001770450-26-000044",
+"filed": "2026-10-29",
+"label": null
+},
+{
+"key": "YELP",
+"ticker": "YELP",
+"cik": 1345016,
+"set": "seventh",
+"accession": "0001345016-26-000072",
+"filed": "2026-11-05",
+"label": [
+347000000.0,
+352000000.0
+]
+},
+{
+"key": "ZG",
+"ticker": "ZG",
+"cik": 1617640,
+"set": "seventh",
+"accession": "0001617640-26-000068",
+"filed": "2026-11-04",
+"label": [
+635000000.0,
+665000000.0
+],
+"page": true
+}
+]

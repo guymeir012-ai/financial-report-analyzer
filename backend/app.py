@@ -14,6 +14,7 @@ from backend.accounts import UNSET, setup_accounts
 from backend.announced_quarter import build_announced_quarter
 from backend.announcement import build_announcement, pending_announcement
 from backend.conclusions import build_conclusions
+from backend.guidance import build_guidance
 from backend.config import (
     ConfigError, get_finnhub_key, get_price_cache_dir, get_sec_cache_dir, get_sec_user_agent, get_tiingo_key, get_trusted_proxies,
 )
@@ -27,7 +28,7 @@ from backend.sec_client import (
 )
 from backend.valuation import build_valuation
 from backend.views import (
-    build_announcement_view, build_news_view, build_niv_view, build_reaction_view, build_summary,
+    build_announcement_view, build_guidance_view, build_news_view, build_niv_view, build_reaction_view, build_summary,
     build_valuation_view, filing_header,
 )
 
@@ -201,10 +202,10 @@ def create_app(client: SecClient | None = None, finnhub: Any = _UNSET, tiingo: A
             return build_niv_view(None), None, None
 
     def conclusions_for(reading: tuple[dict[str, Any], Any, Any], analysis: dict[str, Any],
-                        valuation: dict[str, Any] | None) -> dict[str, Any] | None:
+                        valuation: dict[str, Any] | None, guidance: dict[str, Any] | None) -> dict[str, Any] | None:
         """The conclusions block; a problem here never takes the page down, the block is simply not shown."""
         try:
-            return build_conclusions(*reading, analysis, valuation)
+            return build_conclusions(*reading, analysis, valuation, guidance=guidance)
         except Exception:  # noqa: BLE001 - logged
             log.exception("Conclusions failed")
             return None
@@ -228,14 +229,35 @@ def create_app(client: SecClient | None = None, finnhub: Any = _UNSET, tiingo: A
             log.exception("Announcement check failed")
             return None
 
-    def reaction_for(loaded: dict[str, Any], filing: dict[str, Any]) -> dict[str, Any] | None:
-        """How the share price reacted to the newest results; a problem here never takes the page down."""
+    def reaction_for(loaded: dict[str, Any], filing: dict[str, Any]) -> tuple[dict[str, Any] | None, Any]:
+        """How the share price reacted to the newest results, as a view and as the result behind it.
+
+        A problem here never takes the page down: the block is simply not shown.
+        """
         try:
             fh, ti = get_price_clients()
-            return build_reaction_view(build_reaction(loaded, filing, ti, fh))
-        except Exception:  # noqa: BLE001 - logged, the block is simply not shown
+            result = build_reaction(loaded, filing, ti, fh)
+        except Exception:  # noqa: BLE001 - logged
             log.exception("Reaction failed")
-            return None
+            return None, None
+        try:
+            return build_reaction_view(result), result
+        except Exception:  # noqa: BLE001 - logged
+            log.exception("Reaction failed")
+            return None, result
+
+    def guidance_for(loaded: dict[str, Any], filing: dict[str, Any], reaction: Any,
+                     reading: tuple[dict[str, Any], Any, Any]) -> tuple[dict[str, Any] | None, Any]:
+        """The company's revenue guidance for the next quarter, as a view and as the result behind it.
+
+        A problem here never takes the page down: the block is simply not shown.
+        """
+        try:
+            result = build_guidance(loaded, filing, get_client(), reaction, reading[1], reading[2])
+            return build_guidance_view(result), result
+        except Exception:  # noqa: BLE001 - logged
+            log.exception("Guidance failed")
+            return None, None
 
     def is_api() -> bool:
         return request.path.startswith("/api/")
@@ -292,8 +314,12 @@ def create_app(client: SecClient | None = None, finnhub: Any = _UNSET, tiingo: A
         n = reading[0]
         w = build_news_view(news_for(loaded, filing))
         a = build_announcement_view(announcement_for(loaded, filing, valuation), analysed=n["announced"])
-        views = {"s": s, "v": v, "n": n, "w": w, "a": a, "k": conclusions_for(reading, analysis, valuation),
-                 "r": reaction_for(loaded, filing)}
+        r, reaction = reaction_for(loaded, filing)
+        g, guidance = guidance_for(loaded, filing, reaction, reading)
+        # the line about the guidance points at the emphasised block: it is written only when the page shows one
+        emphasised = bool(g and (g.get("flag") or (g.get("year_ago") or {}).get("flag")))
+        views = {"s": s, "v": v, "n": n, "w": w, "a": a, "k": conclusions_for(reading, analysis, valuation, guidance if emphasised else None),
+                 "r": r, "g": g}
         save_state = accounts.save(s["ticker"], s["company"], filing, views) if accounts else None
         return render_template("summary.html", **views, save_state=save_state)
 

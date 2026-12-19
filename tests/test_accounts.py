@@ -743,7 +743,7 @@ def test_a_summary_is_saved_for_a_signed_in_user(site):
     (row,) = stub.rows
     assert (row["ticker"], row["company"], row["form"], row["accession"]) == ("NVDA", "NVIDIA CORP", "10-Q", LATEST_ACCN)
     assert (row["report_date"], row["filing_date"]) == ("2026-07-26", "2026-08-26")
-    assert row["snapshot_version"] == acc.SNAPSHOT_VERSION and set(row["snapshot"]) == set(acc.SNAPSHOT_PARTS)
+    assert row["snapshot_version"] == acc.SNAPSHOT_VERSION and set(row["snapshot"]) == {*acc.SNAPSHOT_PARTS, "g"}
     assert row["user_id"] == stub.users[EMAIL]["id"]
     assert_page_rules(resp)
 
