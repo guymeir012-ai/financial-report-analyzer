@@ -24,11 +24,11 @@ announcement to read, whether the figure may be shown, and what it is compared w
    figure that cannot be checked this way, because the revenue of the reported quarter is missing
    ("unchecked").
 6. The growth assumption (lesson 17): a company whose revenue grew by double digits and that guides
-   to less revenue than it has just reported. Niv gave no threshold for the size of the fall. The line
-   drawn here is the company's own: the whole range, its top included, is below the reported quarter.
-   A range that only dips under it at the middle is flat guidance, which most companies give, and is
-   not flagged. Whether a company is a growth company is decided by the growth rate alone; the sector
-   is not looked at.
+   to less revenue than it has just reported: the middle of the range is below the reported quarter,
+   which is Niv's own comparison. Niv gave no threshold for the size of the fall, and none is added
+   ("it is not a matter of much or little", and a move from 40% growth to 1% is the same in his logic),
+   so a range whose top is above the reported quarter is flagged too. Whether a company is a growth
+   company is decided by the growth rate alone; the sector is not looked at.
 
 Nothing is estimated. A figure that was found and is in doubt is not shown, and the page says that
 no clear guidance was found ("unclear"), which is not the same as finding none ("none").
@@ -250,14 +250,14 @@ def read_exhibits(client: Any, cik: Any, accession: str, reported: int | None, p
 
 # ---------- the block ----------
 
-def breaks_growth(growth_pct: Any, top_pct: Any, floor: bool) -> bool:
-    """Lesson 17: a company growing by double digits whose whole guidance is below the revenue it has just reported.
+def breaks_growth(growth_pct: Any, change_pct: Any, floor: bool) -> bool:
+    """Lesson 17: a company growing by double digits whose guidance is below the revenue it has just reported.
 
-    `top_pct` is the top of the range (or the single figure) against the reported quarter, in percent.
+    `change_pct` is the middle of the range (or the single figure) against the reported quarter, in percent.
     """
-    if floor or not _number(growth_pct) or not _number(top_pct):
+    if floor or not _number(growth_pct) or not _number(change_pct):
         return False
-    return round(growth_pct, 1) >= niv.DOUBLE_DIGIT_GROWTH_PCT and round(top_pct, 1) < 0
+    return round(growth_pct, 1) >= niv.DOUBLE_DIGIT_GROWTH_PCT and round(change_pct, 1) < 0
 
 
 def build_guidance(loaded: dict[str, Any], filing: dict[str, Any], client: Any, reaction: dict[str, Any] | None = None,
@@ -314,7 +314,7 @@ def build_guidance(loaded: dict[str, Any], filing: dict[str, Any], client: Any, 
                 "quote": guidance.quote, "exhibit_url": exhibit_url, "year_ago": None,
                 "reported": {"revenue": figures["revenue"], "end": figures["end"]},
                 "change_pct": change, "top_pct": top, "growth_pct": figures["growth_pct"],
-                "breaks_growth": breaks_growth(figures["growth_pct"], top, guidance.floor)})
+                "breaks_growth": breaks_growth(figures["growth_pct"], change, guidance.floor)})
     year_ago_end = _day(figures["year_ago_end"])
     if year_ago_end is not None:
         twin = quarter_after(loaded.get("facts_json"), loaded.get("cik"), figures["concepts"], year_ago_end,

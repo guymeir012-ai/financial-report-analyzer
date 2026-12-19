@@ -115,12 +115,13 @@ def test_guidance_above_the_reported_quarter_is_a_plain_line(nvda_submissions, n
     assert point(html) is None and "צופה ירידה בהכנסות" not in html
 
 
-def test_a_range_that_reaches_the_reported_quarter_is_not_emphasised(nvda_submissions, nvda_facts, nvda_announced):
+def test_a_range_whose_middle_is_under_the_reported_quarter_is_emphasised_even_when_its_top_is_above(
+        nvda_submissions, nvda_facts, nvda_announced):
     html = page(nvda_submissions, nvda_facts, nvda_announced,
                 document=release("Revenue is expected to be $95.0 billion, plus or minus 2%."))
     shown = block(html)
-    assert "data-flag" not in shown and "say-value bad" not in shown and point(html) is None
-    assert re.search(r'say-value neutral"><span class="arrow" aria-hidden="true">▼</span> 1\.3%', shown)
+    assert 'data-flag="yes"' in shown and point(html) is not None and "צופה ירידה בהכנסות" in html
+    assert re.search(r'say-value bad"><span class="arrow" aria-hidden="true">▼</span> 1\.3%', shown)
 
 
 def test_a_single_figure_and_a_floor(nvda_submissions, nvda_facts, nvda_announced):
@@ -453,21 +454,23 @@ def test_a_stored_line_about_the_guidance_is_dropped_with_the_emphasis_it_points
     assert kept(flagged | {"change": {"change": "0.00%", "direction": "down", "arrow": "▼"}}) == ["debt"]
 
 
-def test_a_stored_emphasis_needs_the_whole_stored_range_under_the_reported_quarter():
+def test_a_stored_emphasis_follows_the_middle_of_the_stored_range():
     flagged = json.loads(json.dumps(view_of()))
     assert clean_guidance_view(flagged)["flag"] is True
-    # a top of the range above the reported quarter: the fall of the middle is real, the emphasis is not
-    assert view_of(low=78.4e9, high=101.6e9, middle=90e9, change_pct=-6.47, year_ago=None)["flag"] is False
+    # a top of the range above the reported quarter: the middle is still below it, and that is the comparison
+    assert view_of(low=78.4e9, high=101.6e9, middle=90e9, change_pct=-6.47, year_ago=None)["flag"] is True
     wide = clean_guidance_view(flagged | {"high": "101.6", "middle": "90", "change": {"change": "6.5%", "direction": "down", "arrow": "▼"},
                                           "year_ago": None})
-    assert wide["flag"] is False and wide["change"]["direction"] == "down" and wide["high"] == "101.6"
+    assert wide["flag"] is True and wide["change"]["direction"] == "down" and wide["high"] == "101.6"
+    # a stored fall that the stored amounts do not give is not shown at all, so it cannot carry an emphasis
+    assert clean_guidance_view(flagged | {"high": "121.6", "middle": "100", "year_ago": None})["status"] == "unchecked"
     assert clean_guidance_view(flagged | {"middle": "79"}) is None      # not the middle of 78.4 and 81.6
     assert clean_guidance_view(flagged | {"low": "81.6", "high": "78.4"}) is None
 
 
 def test_the_reported_quarter_is_written_as_finely_as_the_guidance_beside_it():
     view = view_of(low=450e3, high=500e3, middle=475e3, reported={"revenue": 480e3, "end": "2026-07-26"}, change_pct=-1.04, year_ago=None)
-    assert view["flag"] is False                               # the top of the range is above the reported quarter
+    assert view["flag"] is True                                # the middle of the range is below the reported quarter
     assert (view["low"], view["high"], view["middle"], view["reported"]["revenue"]) == ("0.45", "0.5", "0.475", "0.48")
     assert clean_guidance_view(json.loads(json.dumps(view))) == view
     assert view_of()["reported"]["revenue"] == "96.22"

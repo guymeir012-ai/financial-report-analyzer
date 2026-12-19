@@ -156,7 +156,7 @@
   },
   "DDOG": {
    "announcement": "0001628280-26-069792",
-   "breaks_growth": false,
+   "breaks_growth": true,
    "change_pct": -0.2,
    "floor": false,
    "growth_pct": 35.2,
@@ -226,7 +226,7 @@
   },
   "HIMS": {
    "announcement": "0001773751-26-000242",
-   "breaks_growth": false,
+   "breaks_growth": true,
    "change_pct": -0.6,
    "floor": false,
    "growth_pct": 48.6,
@@ -242,7 +242,7 @@
   },
   "HPE": {
    "announcement": "0001645590-26-000097",
-   "breaks_growth": false,
+   "breaks_growth": true,
    "change_pct": -1.7,
    "floor": false,
    "growth_pct": 50.3,
@@ -313,7 +313,7 @@
   "JPM": null,
   "KLIC": {
    "announcement": "0000056978-26-000038",
-   "breaks_growth": false,
+   "breaks_growth": true,
    "change_pct": -0.1,
    "floor": false,
    "growth_pct": 131.1,
@@ -457,7 +457,7 @@
   },
   "TXN": {
    "announcement": "0000097476-26-000165",
-   "breaks_growth": false,
+   "breaks_growth": true,
    "change_pct": -0.1,
    "floor": false,
    "growth_pct": 27.7,

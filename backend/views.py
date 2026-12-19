@@ -1079,8 +1079,7 @@ def build_guidance_view(result: dict[str, Any] | None) -> dict[str, Any] | None:
         "change": _move(change / 100),
     })
     # the emphasis is a statement about a fall: without one on the page it is never shown
-    view["flag"] = (result.get("breaks_growth") is True and view["change"]["direction"] == "down" and not view["floor"]
-                    and high < reported["revenue"])
+    view["flag"] = result.get("breaks_growth") is True and view["change"]["direction"] == "down" and not view["floor"]
     if year_ago and _finite(year_ago.get("revenue")) and _finite(year_ago.get("change_pct")):
         view["year_ago"] = {"revenue": _guidance_amount(year_ago["revenue"], unit, beside), "end": format_date(year_ago.get("end")) or None,
                             **_move(year_ago["change_pct"] / 100)}
@@ -1139,9 +1138,8 @@ def clean_guidance_view(block: Any) -> dict[str, Any] | None:
     view.update(found)
     view["reported"] = {"revenue": revenue, "end": _real_date(_shown(reported.get("end"), _SHOWN_DATE))}
     view["change"] = change
-    # the emphasis says that the whole range is under the reported quarter: the stored amounts must say so too
-    view["flag"] = (block.get("flag") is True and change["direction"] == "down" and not view["floor"]
-                    and _amount_value(high or low) < _amount_value(revenue))
+    # the emphasis is a statement about a fall, and `agrees` has checked the stored fall against the stored amounts
+    view["flag"] = block.get("flag") is True and change["direction"] == "down" and not view["floor"]
     year_ago = block.get("year_ago") if isinstance(block.get("year_ago"), dict) else {}
     year_ago_revenue, year_ago_move = amount(year_ago.get("revenue")), _clean_guidance_move(year_ago)
     if agrees(year_ago_move, year_ago_revenue):

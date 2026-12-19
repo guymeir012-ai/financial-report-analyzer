@@ -89,17 +89,17 @@ def test_a_growth_company_that_guides_below_the_quarter_it_reported():
     assert year_ago["source"]["values"][0]["accession"] == "R-Q3-25"
 
 
-@pytest.mark.parametrize("growth, top, floor, flagged", [
-    (36.2, -7.2, False, True), (10.0, -0.1, False, True), (10.04, -0.06, False, True),
-    (9.94, -7.2, False, False),            # not a double-digit grower
-    (36.2, 0.0, False, False),             # the top of the range reaches the reported quarter: flat guidance
+@pytest.mark.parametrize("growth, change, floor, flagged", [
+    (36.2, -9.2, False, True), (10.0, -0.1, False, True), (10.04, -0.06, False, True),
+    (9.94, -9.2, False, False),            # not a double-digit grower
+    (36.2, 0.0, False, False),             # the middle of the range is the reported quarter: no fall
     (36.2, -0.04, False, False),           # rounds to no change
     (36.2, 4.0, False, False), (-5.0, -20.0, False, False),
-    (36.2, -7.2, True, False),             # "at least": a lower bound says nothing about a fall
-    (None, -7.2, False, False), (36.2, None, False, False), (True, -7.2, False, False), ("36", -7.2, False, False),
+    (36.2, -9.2, True, False),             # "at least": a lower bound says nothing about a fall
+    (None, -9.2, False, False), (36.2, None, False, False), (True, -9.2, False, False), ("36", -9.2, False, False),
 ])
-def test_the_growth_assumption(growth, top, floor, flagged):
-    assert g.breaks_growth(growth, top, floor) is flagged
+def test_the_growth_assumption(growth, change, floor, flagged):
+    assert g.breaks_growth(growth, change, floor) is flagged
 
 
 def test_a_stable_company_that_guides_lower_is_not_flagged():
@@ -107,9 +107,9 @@ def test_a_stable_company_that_guides_lower_is_not_flagged():
     assert out["status"] == "found" and round(out["change_pct"], 1) == -9.2 and out["breaks_growth"] is False
 
 
-def test_a_range_that_only_dips_under_the_reported_quarter_at_its_middle_is_not_flagged():
+def test_a_range_whose_middle_is_under_the_reported_quarter_is_flagged_even_when_its_top_is_above():
     out = build(Sec(document("For the third quarter of 2026, the Company expects revenue of $970 million to $1,000 million.")))
-    assert round(out["change_pct"], 1) == -0.6 and round(out["top_pct"], 1) == 0.9 and out["breaks_growth"] is False
+    assert round(out["change_pct"], 1) == -0.6 and round(out["top_pct"], 1) == 0.9 and out["breaks_growth"] is True
 
 
 def test_a_floor_is_shown_and_never_flagged():

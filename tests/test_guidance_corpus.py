@@ -95,11 +95,12 @@ def test_companies_without_revenue_guidance_say_so(outcomes):
         assert outcomes["pages"][key]["status"] == "none", key
 
 
-def test_the_emphasis_is_only_for_a_growth_company_guiding_wholly_below(outcomes):
-    flagged = {key for key, page in outcomes["pages"].items() if page and page.get("breaks_growth")}
-    for key in flagged:
-        page = outcomes["pages"][key]
-        assert page["growth_pct"] >= 10 and page["top_pct"] < 0 and page["change_pct"] < 0 and not page["floor"], key
+def test_the_emphasis_is_only_for_a_growth_company_guiding_below_the_reported_quarter(outcomes):
+    found = {key: page for key, page in outcomes["pages"].items() if page and page.get("status") == "found"}
+    flagged = {key for key, page in found.items() if page["breaks_growth"]}
+    for key, page in found.items():
+        assert (key in flagged) == (page["growth_pct"] >= 10 and page["change_pct"] < 0 and not page["floor"]), key
+    assert len(flagged) == 12
     assert "SEDG:sedg_q2_2023" in flagged and not any(key.startswith("NVDA") for key in flagged)
 
 
