@@ -124,6 +124,43 @@ def test_a_range_whose_middle_is_under_the_reported_quarter_is_emphasised_even_w
     assert re.search(r'say-value bad"><span class="arrow" aria-hidden="true">▼</span> 1\.3%', shown)
 
 
+def slower(nvda_announced, year_ago_quarter=92e9):
+    """The same fixture with a larger quarter a year earlier: guidance above the reported quarter is then little growth."""
+    recorded = copy.deepcopy(nvda_announced)
+    for entry in recorded["year_ago_facts"]["Revenues"]:
+        if (entry["start"], entry["end"]) == ("2025-07-28", "2025-10-26"):
+            entry["val"] = year_ago_quarter
+    return recorded
+
+
+SLOWER = release("Revenue is expected to be $100.0 billion, plus or minus 2%.")
+
+
+def test_guidance_that_drops_a_growth_company_under_double_digit_growth_is_emphasised(nvda_submissions, nvda_facts, nvda_announced):
+    html = page(nvda_submissions, nvda_facts, slower(nvda_announced), document=SLOWER)
+    shown = block(html)
+    assert 'data-status="found" data-flag="slower"' in shown
+    # the line against the reported quarter is a plain rise; the emphasis is on the line against a year earlier
+    assert re.search(r'say-value neutral"><span class="arrow" aria-hidden="true">▲</span> 3\.9%</bdi><span class="sr-only">עלייה</span>', shown)
+    assert "92 מיליארד דולר ברבעון שהסתיים ב- 26.10.2025" in plain(shown)
+    assert re.search(r'say-value bad"><span class="arrow" aria-hidden="true">▲</span> 8\.7%</bdi><span class="sr-only">עלייה</span>', shown)
+    item = point(html)
+    assert item and '<a class="say-row" href="#guidance">' in item and "צופה האטה בצמיחה" in item
+    said = plain(item)
+    assert "הצפי לרבעון הבא גבוה ב-8.7% מההכנסות של הרבעון המקביל אשתקד." in said
+    assert "ברבעון שדווח ההכנסות יותר מהוכפלו, ולחברה שצומחת בקצב כזה מעבר לצמיחה חד-ספרתית שובר את הנחת הצמיחה." in said
+    assert "צופה ירידה בהכנסות" not in html
+    for word in FORBIDDEN_WORDS:
+        assert word not in html, word
+    assert "—" not in shown and "—" not in item
+
+
+def test_guidance_that_keeps_double_digit_growth_over_a_year_earlier_is_a_plain_line(nvda_submissions, nvda_facts, nvda_announced):
+    html = page(nvda_submissions, nvda_facts, slower(nvda_announced, 90e9), document=SLOWER)       # up 11.1% on a year earlier
+    shown = block(html)
+    assert "data-flag" not in shown and "say-value bad" not in shown and point(html) is None
+
+
 def test_a_single_figure_and_a_floor(nvda_submissions, nvda_facts, nvda_announced):
     single = block(page(nvda_submissions, nvda_facts, nvda_announced,
                         document=release("Revenue is expected to be approximately $101.5 billion.")))
@@ -466,6 +503,56 @@ def test_a_stored_emphasis_follows_the_middle_of_the_stored_range():
     assert clean_guidance_view(flagged | {"high": "121.6", "middle": "100", "year_ago": None})["status"] == "unchecked"
     assert clean_guidance_view(flagged | {"middle": "79"}) is None      # not the middle of 78.4 and 81.6
     assert clean_guidance_view(flagged | {"low": "81.6", "high": "78.4"}) is None
+
+
+SLOWER_RESULT = {"low": 98e9, "high": 102e9, "middle": 100e9, "change_pct": 3.93, "breaks_growth": False, "slows_growth": True,
+                 "year_ago": {"revenue": 92e9, "end": "2025-10-26", "change_pct": 8.7}}
+
+
+def test_the_second_emphasis_is_on_the_line_against_a_year_earlier():
+    view = view_of(**SLOWER_RESULT)
+    assert view["flag"] is False and view["year_ago"]["flag"] is True and view["year_ago"]["change"] == "8.7%"
+    assert clean_guidance_view(json.loads(json.dumps(view))) == view
+    # without the rule, with a fall, as a floor or with double-digit growth it is never on
+    assert view_of(**SLOWER_RESULT | {"slows_growth": False})["year_ago"]["flag"] is False
+    assert view_of()["year_ago"]["flag"] is False and view_of(slows_growth=True)["year_ago"]["flag"] is False
+    assert view_of(**SLOWER_RESULT | {"year_ago": {"revenue": 90e9, "end": "2025-10-26", "change_pct": 11.1}})["year_ago"]["flag"] is False
+    floor = view_of(low=100e9, high=100e9, middle=100e9, floor=True, change_pct=3.93, breaks_growth=False, slows_growth=True,
+                    year_ago={"revenue": 92e9, "end": "2025-10-26", "change_pct": 8.7})
+    assert floor["floor"] is True and floor["year_ago"]["flag"] is False
+
+
+def test_a_stored_second_emphasis_is_restored_only_when_the_stored_figures_still_say_it():
+    slower = json.loads(json.dumps(view_of(**SLOWER_RESULT)))
+    assert clean_guidance_view(slower)["year_ago"]["flag"] is True
+    for value in ("yes", 1, None):
+        assert clean_guidance_view(slower | {"year_ago": slower["year_ago"] | {"flag": value}})["year_ago"]["flag"] is False
+    # a stored block that grows by double digits over a year earlier, or falls from the reported quarter, cannot carry it
+    plain_rise = json.loads(json.dumps(view_of(change_pct=14.3, reported={"revenue": 70e9, "end": "2026-07-26"}, breaks_growth=False)))
+    plain_rise["year_ago"]["flag"] = True
+    assert clean_guidance_view(plain_rise)["year_ago"]["flag"] is False
+    falling = json.loads(json.dumps(view_of(year_ago={"revenue": 75e9, "end": "2025-10-26", "change_pct": 6.67})))
+    falling["year_ago"]["flag"] = True
+    cleaned = clean_guidance_view(falling)
+    assert cleaned["flag"] is True and cleaned["year_ago"]["flag"] is False
+    # a change the stored amounts do not give removes the line, and the emphasis with it
+    assert clean_guidance_view(slower | {"year_ago": slower["year_ago"] | {"change": "2.0%"}})["year_ago"] is None
+
+
+def test_a_stored_line_about_the_guidance_is_kept_with_the_second_emphasis():
+    line = {"key": "guidance", "title": "צופה האטה בצמיחה", "text": "הצפי לרבעון הבא גבוה ב-8.7%.", "to": "guidance", "tone": "bad",
+            "value": "+8.7%", "arrow": "▲"}
+    k = {"lead": "שורה פותחת.", "traits": None, "count": None, "strong": [], "check": [line]}
+    base = {"s": {"latest": {}, "rows": []}, "v": {}, "n": {}, "w": {}, "a": None, "k": k}
+
+    def kept(g):
+        views = unpack_snapshot({"snapshot_version": 1, "snapshot": json.loads(json.dumps(base | {"g": g}))})
+        return [item["key"] for item in views["k"]["check"]]
+
+    slower = json.loads(json.dumps(view_of(**SLOWER_RESULT)))
+    assert kept(slower) == ["guidance"]
+    assert kept(slower | {"year_ago": slower["year_ago"] | {"flag": False}}) == []
+    assert kept(slower | {"year_ago": None}) == []
 
 
 def test_the_reported_quarter_is_written_as_finely_as_the_guidance_beside_it():

@@ -93,6 +93,8 @@ def _guidance(guidance: dict[str, Any] | None) -> tuple[str, dict[str, Any]] | N
     """
     guidance = guidance or {}
     growth, change = guidance.get("growth_pct"), guidance.get("change_pct")
+    if guidance.get("status") == "found" and guidance.get("slows_growth") is True and guidance.get("breaks_growth") is not True:
+        return _slower_guidance(growth, change, (guidance.get("year_ago") or {}).get("change_pct"))
     if guidance.get("status") != "found" or guidance.get("breaks_growth") is not True:
         return None
     if not _finite(growth) or not _finite(change) or round(change, 1) >= 0:
@@ -102,6 +104,28 @@ def _guidance(guidance: dict[str, Any] | None) -> tuple[str, dict[str, Any]] | N
     text = (f"הצפי לרבעון הבא נמוך ב-{fall}% מההכנסות של הרבעון שדווח. "
             f"{grew} {_AGAINST_HE['quarter']}, ולחברה שצומחת בקצב כזה צפי לירידה שובר את הנחת הצמיחה.")
     return "check", _item("guidance", "צופה ירידה בהכנסות", text, "guidance", "bad", f"-{fall}%", "▼")
+
+
+def _slower_guidance(growth: Any, change: Any, year_ago: Any) -> tuple[str, dict[str, Any]] | None:
+    """The same assumption without a fall: guidance that is under double-digit growth over the same quarter a year earlier.
+
+    The rule itself is `guidance.slows_growth`; here it is only put into words.
+    """
+    if not _finite(growth) or not _finite(change) or not _finite(year_ago):
+        return None
+    shown, limit = round(year_ago, 1), DOUBLE_DIGIT_GROWTH_PCT
+    if round(growth, 1) < limit or round(change, 1) < 0 or shown >= limit:
+        return None
+    pace = "ההכנסות יותר מהוכפלו" if round(growth, 1) > 100 else f"הקצב היה {_number(round(growth, 1))}%"
+    twin = "מההכנסות של הרבעון המקביל אשתקד"
+    if shown > 0:
+        text, tail, arrow = f"הצפי לרבעון הבא גבוה ב-{_number(shown)}% {twin}.", "מעבר לצמיחה חד-ספרתית שובר", "▲"
+    elif shown == 0:
+        text, tail, arrow = "הצפי לרבעון הבא זהה להכנסות של הרבעון המקביל אשתקד.", "עצירה בצמיחה שוברת", ""
+    else:
+        text, tail, arrow = f"הצפי לרבעון הבא נמוך ב-{_number(shown)}% {twin}.", "ירידה מול אשתקד שוברת", "▼"
+    text += f" ברבעון שדווח {pace}, ולחברה שצומחת בקצב כזה {tail} את הנחת הצמיחה."
+    return "check", _item("guidance", "צופה האטה בצמיחה", text, "guidance", "bad", f"{shown:+,.1f}%" if shown else None, arrow)
 
 
 def _efficiency(c: dict[str, Any]) -> tuple[str, dict[str, Any]] | None:

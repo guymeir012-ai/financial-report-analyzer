@@ -101,6 +101,13 @@ def test_the_emphasis_is_only_for_a_growth_company_guiding_below_the_reported_qu
     for key, page in found.items():
         assert (key in flagged) == (page["growth_pct"] >= 10 and page["change_pct"] < 0 and not page["floor"]), key
     assert len(flagged) == 12
+    # the second emphasis: no fall from the reported quarter, and under double-digit growth over a year earlier
+    slower = {key for key, page in found.items() if page["slows_growth"]}
+    for key, page in found.items():
+        expected = (page["growth_pct"] >= 10 and page["change_pct"] >= 0 and not page["floor"]
+                    and page["year_ago_pct"] is not None and page["year_ago_pct"] < 10)
+        assert (key in slower) == expected, key
+    assert slower == {"INTU"} and not slower & flagged
     assert "SEDG:sedg_q2_2023" in flagged and not any(key.startswith("NVDA") for key in flagged)
 
 

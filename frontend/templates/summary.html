@@ -156,7 +156,7 @@
 {% endmacro %}
 
 {% macro guidance_block(g) %}
-<div class="guide" id="guidance" data-status="{{ g.status }}"{% if g.flag %} data-flag="yes"{% endif %}>
+<div class="guide" id="guidance" data-status="{{ g.status }}"{% if g.flag %} data-flag="yes"{% elif g.year_ago and g.year_ago.flag %} data-flag="slower"{% endif %}>
   <h3>צפי החברה לרבעון הבא</h3>
   {% if g.status == 'found' %}
   <ul class="say-list react-list">
@@ -172,7 +172,7 @@
       <div class="say-row">
         <span class="say-body"><strong class="say-title">מול הרבעון המקביל אשתקד</strong>
           <span class="say-text"><bdi dir="ltr" class="num">{{ g.year_ago.revenue }}</bdi> {{ g.unit_he }}{% if g.year_ago.end %} ברבעון שהסתיים ב-<bdi dir="ltr" class="num">{{ g.year_ago.end }}</bdi>{% endif %}</span></span>
-        <bdi dir="ltr" class="num say-value neutral">{% if g.year_ago.arrow %}<span class="arrow" aria-hidden="true">{{ g.year_ago.arrow }}</span> {% endif %}{{ g.year_ago.change }}</bdi>{% if g.year_ago.direction != "flat" %}<span class="sr-only">{{ "עלייה" if g.year_ago.direction == "up" else "ירידה" }}</span>{% endif %}
+        <bdi dir="ltr" class="num say-value {{ 'bad' if g.year_ago.flag else 'neutral' }}">{% if g.year_ago.arrow %}<span class="arrow" aria-hidden="true">{{ g.year_ago.arrow }}</span> {% endif %}{{ g.year_ago.change }}</bdi>{% if g.year_ago.direction != "flat" %}<span class="sr-only">{{ "עלייה" if g.year_ago.direction == "up" else "ירידה" }}</span>{% endif %}
       </div>
     </li>
     {% endif %}

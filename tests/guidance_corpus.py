@@ -123,6 +123,7 @@ def page_outcome(guidance: dict[str, Any] | None) -> dict[str, Any] | None:
         "top_pct": _tenth(guidance["top_pct"]), "growth_pct": _tenth(guidance["growth_pct"]),
         "year_ago_revenue": year_ago.get("revenue"), "year_ago_end": year_ago.get("end"),
         "year_ago_pct": _tenth(year_ago.get("change_pct")), "breaks_growth": guidance["breaks_growth"],
+        "slows_growth": guidance["slows_growth"],
     }
 
 

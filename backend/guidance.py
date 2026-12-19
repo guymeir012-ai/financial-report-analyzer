@@ -29,6 +29,11 @@ announcement to read, whether the figure may be shown, and what it is compared w
    ("it is not a matter of much or little", and a move from 40% growth to 1% is the same in his logic),
    so a range whose top is above the reported quarter is flagged too. Whether a company is a growth
    company is decided by the growth rate alone; the sector is not looked at.
+7. The same assumption without a fall (our inference from the lesson, approved by Guy on 19.12.2026):
+   a company whose revenue grew by double digits, whose guidance is not below the reported quarter,
+   and whose guidance is less than double-digit growth over the same quarter a year earlier. The
+   threshold is the one Niv uses for a growth company (`niv_method.DOUBLE_DIGIT_GROWTH_PCT`); the
+   comparison with a year earlier is ours.
 
 Nothing is estimated. A figure that was found and is in doubt is not shown, and the page says that
 no clear guidance was found ("unclear"), which is not the same as finding none ("none").
@@ -260,6 +265,19 @@ def breaks_growth(growth_pct: Any, change_pct: Any, floor: bool) -> bool:
     return round(growth_pct, 1) >= niv.DOUBLE_DIGIT_GROWTH_PCT and round(change_pct, 1) < 0
 
 
+def slows_growth(growth_pct: Any, change_pct: Any, year_ago_pct: Any, floor: bool) -> bool:
+    """A double-digit grower whose guidance is no fall from the reported quarter, and is under double-digit growth
+    over the same quarter a year earlier.
+
+    `year_ago_pct` is the middle of the range (or the single figure) against that quarter, in percent.
+    A fall from the reported quarter is `breaks_growth`, and the two are never both true.
+    """
+    if floor or not all(_number(value) for value in (growth_pct, change_pct, year_ago_pct)):
+        return False
+    return (round(growth_pct, 1) >= niv.DOUBLE_DIGIT_GROWTH_PCT and round(change_pct, 1) >= 0
+            and round(year_ago_pct, 1) < niv.DOUBLE_DIGIT_GROWTH_PCT)
+
+
 def build_guidance(loaded: dict[str, Any], filing: dict[str, Any], client: Any, reaction: dict[str, Any] | None = None,
                    result: dict[str, Any] | None = None,
                    announced: dict[str, Any] | None = None) -> dict[str, Any] | None:
@@ -314,11 +332,12 @@ def build_guidance(loaded: dict[str, Any], filing: dict[str, Any], client: Any, 
                 "quote": guidance.quote, "exhibit_url": exhibit_url, "year_ago": None,
                 "reported": {"revenue": figures["revenue"], "end": figures["end"]},
                 "change_pct": change, "top_pct": top, "growth_pct": figures["growth_pct"],
-                "breaks_growth": breaks_growth(figures["growth_pct"], change, guidance.floor)})
+                "breaks_growth": breaks_growth(figures["growth_pct"], change, guidance.floor), "slows_growth": False})
     year_ago_end = _day(figures["year_ago_end"])
     if year_ago_end is not None:
         twin = quarter_after(loaded.get("facts_json"), loaded.get("cik"), figures["concepts"], year_ago_end,
                              announcement.get("filing_date") or "")
         if twin and twin["revenue"] > 0:
             out["year_ago"] = {**twin, "change_pct": niv.revenue_growth_pct(middle, twin["revenue"])}
+            out["slows_growth"] = slows_growth(figures["growth_pct"], change, out["year_ago"]["change_pct"], guidance.floor)
     return out

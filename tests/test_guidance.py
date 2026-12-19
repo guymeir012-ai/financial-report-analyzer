@@ -112,6 +112,67 @@ def test_a_range_whose_middle_is_under_the_reported_quarter_is_flagged_even_when
     assert round(out["change_pct"], 1) == -0.6 and round(out["top_pct"], 1) == 0.9 and out["breaks_growth"] is True
 
 
+# ---------- the same assumption without a fall: growth that drops under double digits ----------
+
+@pytest.mark.parametrize("growth, change, year_ago, floor, flagged", [
+    (12.1, 13.5, 6.3, False, True),        # up on the reported quarter, single-digit growth over a year earlier
+    (36.2, 0.0, 9.94, False, True), (36.2, 1.9, 0.0, False, True), (36.2, 1.9, -3.0, False, True),
+    (36.2, 1.9, 10.0, False, False), (36.2, 1.9, 9.96, False, False),      # still double-digit growth
+    (36.2, -9.2, 7.6, False, False),       # a fall from the reported quarter is the other emphasis
+    (9.94, 1.9, 6.3, False, False),        # not a double-digit grower
+    (36.2, 1.9, 6.3, True, False),         # "at least": a lower bound says nothing about the pace
+    (36.2, 1.9, None, False, False), (None, 1.9, 6.3, False, False), (36.2, None, 6.3, False, False),
+    (36.2, 1.9, True, False, False), (36.2, 1.9, "6.3", False, False),
+])
+def test_growth_that_drops_under_double_digits(growth, change, year_ago, floor, flagged):
+    assert g.slows_growth(growth, change, year_ago, floor) is flagged
+
+
+def slower_company(year_ago_quarter=950 * M):
+    facts = {"facts": {"us-gaap": {"Revenues": {"units": {"USD": [
+        dict(entry, val=year_ago_quarter) if (entry["start"], entry["end"]) == ("2025-07-01", "2025-09-30") else entry
+        for entry in FACTS["facts"]["us-gaap"]["Revenues"]["units"]["USD"]]}}}}}
+    return company(facts_json=facts)
+
+
+HIGHER_THAN_REPORTED = document("For the third quarter of 2026, the Company expects revenue of $1,000 million to $1,020 million.")
+
+
+def test_a_growth_company_that_guides_to_single_digit_growth_over_a_year_earlier():
+    out = build(Sec(HIGHER_THAN_REPORTED), loaded=slower_company())
+    assert out["status"] == "found" and round(out["change_pct"], 1) == 1.9 and round(out["year_ago"]["change_pct"], 1) == 6.3
+    assert out["growth_pct"] == 36.2 and out["breaks_growth"] is False and out["slows_growth"] is True
+
+
+def test_the_two_emphases_are_never_both_on():
+    lesson = build(Sec(LESSON))                    # down 9.2% on the reported quarter, up 7.6% on a year earlier
+    assert lesson["breaks_growth"] is True and lesson["slows_growth"] is False
+
+
+def test_guidance_that_keeps_double_digit_growth_is_not_flagged():
+    out = build(Sec(HIGHER_THAN_REPORTED))         # a year earlier: 836.7, so 1,010 is up 20.7%
+    assert round(out["year_ago"]["change_pct"], 1) == 20.7 and out["breaks_growth"] is False and out["slows_growth"] is False
+
+
+def test_a_stable_company_that_guides_to_little_growth_is_not_flagged():
+    out = build(Sec(HIGHER_THAN_REPORTED), loaded=slower_company(), result={"comparisons": {"quarter": comparison(growth=4.0)}})
+    assert round(out["year_ago"]["change_pct"], 1) == 6.3 and out["slows_growth"] is False
+
+
+def test_without_the_quarter_a_year_earlier_nothing_is_said_about_the_pace():
+    facts = {"facts": {"us-gaap": {"Revenues": {"units": {"USD": [
+        entry for entry in FACTS["facts"]["us-gaap"]["Revenues"]["units"]["USD"] if entry["accn"] == "R-Q2"]}}}}}
+    out = build(Sec(HIGHER_THAN_REPORTED), loaded=company(facts_json=facts))
+    assert out["status"] == "found" and out["year_ago"] is None and out["slows_growth"] is False
+
+
+def test_a_floor_says_nothing_about_the_pace():
+    floor = document("Third Quarter 2026 Outlook").replace("</body>", "<p>Revenue at least $1,050 million</p></body>")
+    out = build(Sec(floor), loaded=slower_company(1000 * M))
+    assert (out["status"], out["floor"]) == ("found", True) and round(out["year_ago"]["change_pct"], 1) == 5.0
+    assert out["slows_growth"] is False
+
+
 def test_a_floor_is_shown_and_never_flagged():
     out = build(Sec(document("Third Quarter 2026 Outlook") .replace("</body>", "<p>Revenue at least $900 million</p></body>")))
     assert (out["status"], out["floor"], out["low"], out["breaks_growth"]) == ("found", True, 900 * M, False)

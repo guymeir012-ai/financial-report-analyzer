@@ -7,7 +7,7 @@ from zoneinfo import ZoneInfo
 
 from backend import filings as f
 from backend.news import calls_for_action
-from backend.niv_method import ROLE_PERIOD_HE
+from backend.niv_method import DOUBLE_DIGIT_GROWTH_PCT, ROLE_PERIOD_HE
 from backend.ratios import ITEMS_HE, UNAVAILABLE_HE
 from backend.valuation import relative
 
@@ -1083,6 +1083,10 @@ def build_guidance_view(result: dict[str, Any] | None) -> dict[str, Any] | None:
     if year_ago and _finite(year_ago.get("revenue")) and _finite(year_ago.get("change_pct")):
         view["year_ago"] = {"revenue": _guidance_amount(year_ago["revenue"], unit, beside), "end": format_date(year_ago.get("end")) or None,
                             **_move(year_ago["change_pct"] / 100)}
+        # the second emphasis: no fall from the reported quarter, and under double-digit growth over a year earlier
+        view["year_ago"]["flag"] = (result.get("slows_growth") is True and not view["flag"] and not view["floor"]
+                                    and view["change"]["direction"] != "down"
+                                    and round(year_ago["change_pct"], 1) < DOUBLE_DIGIT_GROWTH_PCT)
     return view
 
 
@@ -1144,4 +1148,8 @@ def clean_guidance_view(block: Any) -> dict[str, Any] | None:
     year_ago_revenue, year_ago_move = amount(year_ago.get("revenue")), _clean_guidance_move(year_ago)
     if agrees(year_ago_move, year_ago_revenue):
         view["year_ago"] = {"revenue": year_ago_revenue, "end": _real_date(_shown(year_ago.get("end"), _SHOWN_DATE)), **year_ago_move}
+        # the second emphasis is restored only when the stored figures still say what it says
+        shown = _amount_value(year_ago_move["change"].rstrip("%")) * {"up": 1, "down": -1, "flat": 0}[year_ago_move["direction"]]
+        view["year_ago"]["flag"] = (year_ago.get("flag") is True and not view["flag"] and not view["floor"]
+                                    and change["direction"] != "down" and shown < DOUBLE_DIGIT_GROWTH_PCT)
     return view
