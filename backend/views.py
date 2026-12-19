@@ -6,6 +6,7 @@ from typing import Any
 from zoneinfo import ZoneInfo
 
 from backend import filings as f
+from backend.news import calls_for_action
 from backend.niv_method import ROLE_PERIOD_HE
 from backend.ratios import ITEMS_HE, UNAVAILABLE_HE
 from backend.valuation import relative
@@ -973,4 +974,176 @@ def clean_reaction_view(block: Any) -> dict[str, Any] | None:
         "before": before, "high": {**high, "since": since}, "history_from": since,
         "chart": _clean_chart(block.get("chart")),
     })
+    return view
+
+
+# ---- the company's revenue guidance for the next quarter ----
+
+GUIDANCE_STATUSES = frozenset({"found", "none", "unclear", "unchecked", "no_announcement", "unavailable"})
+GUIDANCE_UNITS_HE = ("מיליון דולר", "מיליארד דולר")
+MAX_GUIDANCE_QUOTE = 300
+MAX_SHOWN_AMOUNT_CHARS = 12          # "999,999.99": the unit keeps every amount under a thousand
+LAST_LATIN_LETTER = 0x024F           # letters past Latin Extended-B are another alphabet
+SHOWN_CHANGE_SLACK = 1.5             # points between a stored change and the one its own amounts give
+_QUOTE_CONTACT = re.compile(r"https?:|www\.|@|[A-Za-z0-9-]+\.[A-Za-z]{2,}(?![A-Za-z])|\d{3}[-.\s]\d{3}[-.\s]\d{4}")
+_FILING_ADDRESS = re.compile(r"https://www\.sec\.gov/Archives/edgar/data/[0-9]{1,10}/[0-9]{18}(?:/[A-Za-z0-9_.-]{1,120})?")
+_QUOTE_EDGE = " \t•●○◦■▪·*-"
+
+
+def _guidance_unit(values: list[float]) -> int:
+    """0 for millions, 1 for billions: billions only when every amount is written exactly with two decimals."""
+    exact = all(abs(v / 1e7 - round(v / 1e7)) < 1e-6 for v in values)
+    return 1 if max(values) >= 1e9 and exact else 0
+
+
+MAX_WRITTEN_DECIMALS = 3             # "12.325": the middle of 12.25 and 12.40
+
+
+def _written_decimals(value: float, unit: int) -> int | None:
+    """How many decimals write `value` exactly in its unit; None when it takes more than the page shows."""
+    scaled = value / (1e9 if unit == 1 else 1e6)
+    return next((places for places in range(MAX_WRITTEN_DECIMALS + 1)
+                 if abs(scaled * 10 ** places - round(scaled * 10 ** places)) < 1e-6), None)
+
+
+def _guidance_amount(value: float, unit: int, places: int | None = None) -> str:
+    """An amount in the unit of the guidance. The company's own figures are written with `places`
+    decimals, exactly as it gave them; a figure from the filings is rounded: 2 decimals in billions, 1 in millions."""
+    most = places if places is not None else 2 if unit == 1 else 1
+    text = f"{value / (1e9 if unit == 1 else 1e6):,.{most}f}"
+    return text.rstrip("0").rstrip(".") if "." in text else text
+
+
+def _guidance_quote(text: Any) -> str | None:
+    """The quoted place in the announcement: the company's own words, shown as they are or not at all."""
+    if not isinstance(text, str):
+        return None
+    quote = " ".join(text.split()).strip(_QUOTE_EDGE)[:MAX_GUIDANCE_QUOTE].rstrip(" ;,:")
+    if not quote or not quote.isprintable() or calls_for_action(quote) or _QUOTE_CONTACT.search(quote):
+        return None
+    if any(ch.isalpha() and ord(ch) > LAST_LATIN_LETTER for ch in quote):
+        return None
+    return quote
+
+
+def _guidance_source_url(url: Any) -> str | None:
+    """The link under the block: a document or the folder of one filing on www.sec.gov, nothing else there."""
+    return url if isinstance(url, str) and _FILING_ADDRESS.fullmatch(url) else None
+
+
+def _real_date(shown: str | None) -> str | None:
+    """A date as the page writes it (DD.MM.YYYY), when it is a day that exists."""
+    try:
+        return shown if shown and datetime.strptime(shown, "%d.%m.%Y") else None
+    except ValueError:
+        return None
+
+
+def _amount_value(shown: str | None) -> float | None:
+    return float(shown.replace(",", "")) if shown else None
+
+
+def build_guidance_view(result: dict[str, Any] | None) -> dict[str, Any] | None:
+    """View model of the "guidance for the next quarter" block; `result` is `guidance.build_guidance()` output or None."""
+    if not result or _one_of(result.get("status"), GUIDANCE_STATUSES) is None:
+        return None
+    filing = result.get("filing") or {}
+    view: dict[str, Any] = {"status": result["status"], "source": {
+        "date": format_date(filing.get("filing_date")) or None,
+        "url": _guidance_source_url(result.get("exhibit_url")) or _guidance_source_url(filing.get("url")),
+        "quote": _guidance_quote(result.get("quote")),
+    }}
+    if result["status"] != "found":
+        return view
+    low, high, middle = result["low"], result["high"], result["middle"]
+    if not all(_finite(v) and v > 0 for v in (low, high, middle)):
+        return None
+    amounts = [low, high, middle]
+    unit = _guidance_unit(amounts)
+    is_range = high > low
+    reported, year_ago = result.get("reported"), result.get("year_ago")
+    change = result.get("change_pct")
+    places = [_written_decimals(value, unit) for value in amounts]
+    if None in places[:2]:
+        return view | {"status": "unclear"}                  # an amount the page cannot write exactly is not shown
+    if not reported or not _finite(reported.get("revenue")) or reported["revenue"] <= 0 or not _finite(change):
+        return view | {"status": "unchecked"}                # nothing to check the figure against
+    # the figures from the filings are written no more coarsely than the guidance they stand beside
+    beside = max(2 if unit == 1 else 1, places[0], places[1])
+    view.update({
+        "low": _guidance_amount(low, unit, places[0]), "high": _guidance_amount(high, unit, places[1]) if is_range else None,
+        "middle": _guidance_amount(middle, unit, places[2] if places[2] is not None else MAX_WRITTEN_DECIMALS) if is_range else None,
+        "unit_he": GUIDANCE_UNITS_HE[unit],
+        "floor": result.get("floor") is True and not is_range, "year_ago": None,
+        "reported": {"revenue": _guidance_amount(reported["revenue"], unit, beside), "end": format_date(reported.get("end")) or None},
+        "change": _move(change / 100),
+    })
+    # the emphasis is a statement about a fall: without one on the page it is never shown
+    view["flag"] = (result.get("breaks_growth") is True and view["change"]["direction"] == "down" and not view["floor"]
+                    and high < reported["revenue"])
+    if year_ago and _finite(year_ago.get("revenue")) and _finite(year_ago.get("change_pct")):
+        view["year_ago"] = {"revenue": _guidance_amount(year_ago["revenue"], unit, beside), "end": format_date(year_ago.get("end")) or None,
+                            **_move(year_ago["change_pct"] / 100)}
+    return view
+
+
+_SHOWN_AMOUNT = re.compile(r"[0-9]{1,3}(,[0-9]{3})*(\.[0-9]{1,3})?")
+
+
+def _clean_guidance_move(block: Any) -> dict[str, Any] | None:
+    if not isinstance(block, dict):
+        return None
+    change, direction = _shown(block.get("change"), _SHOWN_MOVE), _one_of(block.get("direction"), _DIRECTIONS)
+    if change is None or direction is None:
+        return None
+    return {"change": change, "direction": direction, "arrow": _ARROWS[direction]}
+
+
+def clean_guidance_view(block: Any) -> dict[str, Any] | None:
+    """A block read back from a saved analysis, in the exact shape the template expects, or None."""
+    if not isinstance(block, dict) or _one_of(block.get("status"), GUIDANCE_STATUSES) is None:
+        return None
+    stored = block.get("source") if isinstance(block.get("source"), dict) else {}
+    view: dict[str, Any] = {"status": block["status"], "source": {
+        "date": _real_date(_shown(stored.get("date"), _SHOWN_DATE)), "url": _guidance_source_url(stored.get("url")),
+        "quote": _guidance_quote(stored.get("quote")),
+    }}
+    if block["status"] != "found":
+        return view
+    def amount(value: Any) -> str | None:
+        shown = _shown(value, _SHOWN_AMOUNT)
+        return shown if shown and len(shown) <= MAX_SHOWN_AMOUNT_CHARS and _amount_value(shown) > 0 else None
+
+    low, unit = amount(block.get("low")), block.get("unit_he")
+    high, middle = amount(block.get("high")), amount(block.get("middle"))
+    if low is None or unit not in GUIDANCE_UNITS_HE or (high is None) != (middle is None):
+        return None
+    if high is not None and (not _amount_value(low) < _amount_value(high)
+                             or abs(_amount_value(middle) - (_amount_value(low) + _amount_value(high)) / 2) > 0.00051):
+        return None                                          # a middle that is not the middle of its own range
+    found = {"low": low, "high": high, "middle": middle, "unit_he": unit,
+             "floor": block.get("floor") is True and high is None, "year_ago": None}
+    reported = block.get("reported") if isinstance(block.get("reported"), dict) else {}
+    centre = _amount_value(middle or low)
+
+    def agrees(move: dict[str, Any] | None, against: str | None) -> bool:
+        """The stored change is the one the stored amounts give: a block edited by hand says nothing else."""
+        if move is None or against is None:
+            return False
+        signed = _amount_value(move["change"].rstrip("%")) * {"up": 1, "down": -1, "flat": 0}[move["direction"]]
+        return abs((centre / _amount_value(against) - 1) * 100 - signed) <= SHOWN_CHANGE_SLACK
+
+    revenue, change = amount(reported.get("revenue")), _clean_guidance_move(block.get("change"))
+    if not agrees(change, revenue):
+        return view | {"status": "unchecked"}                # a figure without the quarter it is checked against is not shown
+    view.update(found)
+    view["reported"] = {"revenue": revenue, "end": _real_date(_shown(reported.get("end"), _SHOWN_DATE))}
+    view["change"] = change
+    # the emphasis says that the whole range is under the reported quarter: the stored amounts must say so too
+    view["flag"] = (block.get("flag") is True and change["direction"] == "down" and not view["floor"]
+                    and _amount_value(high or low) < _amount_value(revenue))
+    year_ago = block.get("year_ago") if isinstance(block.get("year_ago"), dict) else {}
+    year_ago_revenue, year_ago_move = amount(year_ago.get("revenue")), _clean_guidance_move(year_ago)
+    if agrees(year_ago_move, year_ago_revenue):
+        view["year_ago"] = {"revenue": year_ago_revenue, "end": _real_date(_shown(year_ago.get("end"), _SHOWN_DATE)), **year_ago_move}
     return view

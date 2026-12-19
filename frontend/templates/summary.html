@@ -142,17 +142,57 @@
   {% for it in items %}
   {% set tone = it.tone if it.tone in ("good", "bad") else "neutral" %}
   <li class="say-item" data-point="{{ it.key }}">
-    {% if it.to in ("reading", "ratios", "valuation") %}<a class="say-row" href="#{{ it.to }}">{% else %}<div class="say-row">{% endif %}
+    {% if it.to in ("reading", "ratios", "valuation", "guidance") %}<a class="say-row" href="#{{ it.to }}">{% else %}<div class="say-row">{% endif %}
       <span class="say-mark" aria-hidden="true">{{ mark }}</span>
       <span class="say-body"><strong class="say-title">{{ it.title }}</strong> <span class="say-text">{{ it.text }}</span></span>
       {% if it.value %}<bdi dir="ltr" class="num say-value {{ tone }}">{% if it.arrow in ("▲", "▼") %}<span class="arrow" aria-hidden="true">{{ it.arrow }}</span> {% endif %}{{ it.value }}</bdi>{% if tone != "neutral" %}<span class="sr-only">{{ "לטובה" if tone == "good" else "לרעה" }}</span>{% endif %}{% endif %}
-    {% if it.to in ("reading", "ratios", "valuation") %}</a>{% else %}</div>{% endif %}
+    {% if it.to in ("reading", "ratios", "valuation", "guidance") %}</a>{% else %}</div>{% endif %}
   </li>
   {% endfor %}
 </ul>
 {% else %}
 <p class="status say-empty">{{ empty }}</p>
 {% endif %}
+{% endmacro %}
+
+{% macro guidance_block(g) %}
+<div class="guide" id="guidance" data-status="{{ g.status }}"{% if g.flag %} data-flag="yes"{% endif %}>
+  <h3>צפי החברה לרבעון הבא</h3>
+  {% if g.status == 'found' %}
+  <ul class="say-list react-list">
+    <li class="say-item" data-line="guidance">
+      <div class="say-row">
+        <span class="say-body"><strong class="say-title">הכנסות של {% if g.floor %}לפחות {% endif %}<bdi dir="ltr" class="num">{{ g.low }}</bdi>{% if g.high %} עד <bdi dir="ltr" class="num">{{ g.high }}</bdi>{% endif %} {{ g.unit_he }}</strong>
+          <span class="say-text">{% if g.middle %}אמצע הטווח <bdi dir="ltr" class="num">{{ g.middle }}</bdi> {{ g.unit_he }}, מול{% else %}מול{% endif %} <bdi dir="ltr" class="num">{{ g.reported.revenue }}</bdi> {{ g.unit_he }} ברבעון שדווח</span></span>
+        <bdi dir="ltr" class="num say-value {{ 'bad' if g.flag else 'neutral' }}">{% if g.change.arrow %}<span class="arrow" aria-hidden="true">{{ g.change.arrow }}</span> {% endif %}{{ g.change.change }}</bdi>{% if g.change.direction != "flat" %}<span class="sr-only">{{ "עלייה" if g.change.direction == "up" else "ירידה" }}</span>{% endif %}
+      </div>
+    </li>
+    {% if g.year_ago %}
+    <li class="say-item" data-line="year_ago">
+      <div class="say-row">
+        <span class="say-body"><strong class="say-title">מול הרבעון המקביל אשתקד</strong>
+          <span class="say-text"><bdi dir="ltr" class="num">{{ g.year_ago.revenue }}</bdi> {{ g.unit_he }}{% if g.year_ago.end %} ברבעון שהסתיים ב-<bdi dir="ltr" class="num">{{ g.year_ago.end }}</bdi>{% endif %}</span></span>
+        <bdi dir="ltr" class="num say-value neutral">{% if g.year_ago.arrow %}<span class="arrow" aria-hidden="true">{{ g.year_ago.arrow }}</span> {% endif %}{{ g.year_ago.change }}</bdi>{% if g.year_ago.direction != "flat" %}<span class="sr-only">{{ "עלייה" if g.year_ago.direction == "up" else "ירידה" }}</span>{% endif %}
+      </div>
+    </li>
+    {% endif %}
+  </ul>
+  {% elif g.status == 'unavailable' %}
+  <p class="status react-state">לא זמין כרגע</p>
+  {% elif g.status == 'unclear' %}
+  <p class="react-state">לא נמצא צפי חד-משמעי להכנסות של הרבעון הבא, ולכן לא מוצג מספר.</p>
+  {% elif g.status == 'unchecked' %}
+  <p class="react-state">חסרות ההכנסות של הרבעון שדווח, ולכן הצפי לא מוצג.</p>
+  {% elif g.status == 'no_announcement' %}
+  <p class="react-state">לא נמצאה הודעת תוצאות ב-SEC, ולכן הצפי לא מוצג.</p>
+  {% else %}
+  <p class="react-state">לא נמצא צפי להכנסות של הרבעון הבא.</p>
+  {% endif %}
+  {% if g.source.date and g.status in ('found', 'none', 'unclear', 'unchecked') %}
+  {% if g.status == 'found' and g.source.quote %}<q class="guide-quote" dir="ltr" lang="en">{{ g.source.quote }}</q>{% endif %}
+  <p class="react-source">{% if g.status == 'found' %}מתוך הודעת התוצאות שהוגשה ל-SEC ב-<bdi dir="ltr" class="num">{{ g.source.date }}</bdi>.{% else %}נבדקה הודעת התוצאות שהוגשה ל-SEC ב-<bdi dir="ltr" class="num">{{ g.source.date }}</bdi>.{% endif %}{% if g.source.url %} <a href="{{ g.source.url }}" target="_blank" rel="noopener noreferrer">הודעת התוצאות באתר SEC ↗</a>{% endif %}</p>
+  {% endif %}
+</div>
 {% endmacro %}
 
 {% block content %}
@@ -281,6 +321,7 @@
 <section class="panel conclusions" id="conclusions">
   <h2 class="say-label">המסקנות</h2>
   <p class="say-lead">{{ k.lead|replace("שלב ", "שלב ") }}{% if k.traits %}: <mark>{{ k.traits }}</mark>{% endif %}.{% if k.count %} {{ k.count }}{% endif %}</p>
+  {% if g %}{{ guidance_block(g) }}{% endif %}
   <div class="say-sides">
     <div class="say-side say-strong" data-side="strong">
       <h3>מה חזק</h3>

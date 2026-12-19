@@ -40,7 +40,9 @@ from backend.supabase_client import (
     EmailNotConfirmed, InvalidCredentials, InvalidInput, RateLimited, SessionExpired, SignupClosed,
     SupabaseClient, SupabaseError, UserExists, WeakPassword, is_uuid,
 )
-from backend.views import ISRAEL_CLOCK_HE, clean_reaction_view, format_date, format_israel_time, safe_sec_url
+from backend.views import (
+    ISRAEL_CLOCK_HE, clean_guidance_view, clean_reaction_view, format_date, format_israel_time, safe_sec_url,
+)
 
 log = logging.getLogger(__name__)
 
@@ -56,7 +58,7 @@ SIGNUPS, SIGNUP_WINDOW = 5, 3600     # sign-ups per address, per hour (an addres
 
 SNAPSHOT_VERSION = 1
 SNAPSHOT_PARTS = ("s", "v", "n", "w", "a", "k")   # "k", the conclusions, came later and may be missing
-OPTIONAL_PARTS = ("r",)            # the market reaction: stored when the page showed it
+OPTIONAL_PARTS = ("r", "g")        # the market reaction and the guidance: stored when the page showed them
 MAX_SNAPSHOT_BYTES = 256_000        # a real page is 50 to 130 KB; the table refuses more than 300 KB
 MAX_SNAPSHOT_DEPTH = 40
 MAX_SNAPSHOT_NODES = 15_000         # values of any kind in a stored snapshot; a real page has 2,000 to 6,000
@@ -205,8 +207,11 @@ def unpack_snapshot(row: dict[str, Any]) -> dict[str, Any] | None:
             _recheck_links(snapshot.get(name), name == "w", budget)
     except (ValueError, RecursionError):
         return None
-    return {"s": s, "v": v, "n": n, "w": w, "a": a, "k": clean_conclusions(snapshot.get("k")),
-            "r": clean_reaction_view(snapshot.get("r"))}
+    k, g = clean_conclusions(snapshot.get("k")), clean_guidance_view(snapshot.get("g"))
+    if k and not (g and g.get("flag")):
+        # the line about the guidance points at the emphasised block: without that block it says nothing
+        k = k | {"check": [item for item in k["check"] if item.get("key") != "guidance"]}
+    return {"s": s, "v": v, "n": n, "w": w, "a": a, "k": k, "r": clean_reaction_view(snapshot.get("r")), "g": g}
 
 
 def own_navigation() -> bool:

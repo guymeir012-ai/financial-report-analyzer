@@ -468,3 +468,22 @@ def test_the_exchange_calendar_matches_two_years_of_real_trading_days(providers)
     while day <= last:
         assert market_calendar.is_trading_day(day) == (day.isoformat() in days), day
         day += timedelta(days=1)
+
+
+def test_the_recorded_solaredge_guidance_still_reads_the_same_from_sec(client):
+    """Lesson 17, step 2: the announcement of 1.8.2023 on SEC today gives the recorded 880 to 920 million."""
+    from backend.guidance_reader import Guidance, read_guidance
+
+    exhibits = client.results_exhibits(1419612, "0001178913-23-002658")
+    readings = [read_guidance(client.filing_document(exhibit["url"]), 2) for exhibit in exhibits]
+    found = [r for r in readings if isinstance(r, Guidance)]
+    assert [(r.low, r.high, r.floor) for r in found] == [(880e6, 920e6, False)]
+
+
+def test_summary_page_shows_the_guidance_live(client, providers):
+    from backend.app import create_app
+
+    finnhub, tiingo = providers
+    html = create_app(client, finnhub=finnhub, tiingo=tiingo).test_client().get("/summary/NVDA").get_data(as_text=True)
+    assert 'id="guidance"' in html and "צפי החברה לרבעון הבא" in html
+    assert html.index('id="reaction"') < html.index('id="guidance"') < html.index('id="reading"')
