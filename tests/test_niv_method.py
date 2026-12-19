@@ -164,7 +164,8 @@ def test_filing_without_facts_gives_empty_periods():
 def test_unknown_growth_and_efficiency_are_not_called_weak():
     s = classify_transition(p(None, None, None, 10), p(100, None, None, 20))
     assert s["to_stage"] == 7
-    assert s["notes_he"] == ["אין נתון צמיחה בהכנסות, אי אפשר לבדוק את תנאי השלב.",
+    assert s["notes_he"] == ["אין נתון רווח תפעולי, אי אפשר לבדוק שהרווח הנקי מגיע מהפעילות.",
+                             "אין נתון צמיחה בהכנסות, אי אפשר לבדוק את תנאי השלב.",
                              "אין נתון התייעלות, אי אפשר לבדוק את תנאי השלב."]
 
 
@@ -688,3 +689,104 @@ def test_nflx_numbers_alone_do_not_carry_the_joker(nflx):
     assert nflx["highlights"] == []
     for comparison in nflx["comparisons"].values():
         assert comparison["stage"]["joker_checked"] is False
+
+
+# ---------- stages 6 and 7 need an operating profit as well (Niv, lesson 16; the rule itself is our inference) ----------
+
+SIDE_PROFIT = "יש רווח נקי, אבל בשורה התפעולית החברה עדיין מפסידה. השלב נקבע לפי ההפסד התפעולי."
+PRIOR_SIDE_PROFIT = "בתקופה המקבילה היה רווח נקי עם הפסד תפעולי, ולכן היא נספרת בשלב 4."
+NO_OPERATING_LINE = "אין נתון רווח תפעולי, אי אפשר לבדוק שהרווח הנקי מגיע מהפעילות."
+
+
+def test_a_net_profit_over_an_operating_loss_is_not_stage_6():
+    assert stage_position(p(100, 120, -20, 15)) == 4
+    assert stage_position(p(100, 100, 0, 15)) == 4          # no operating profit is not an operating profit
+    s = classify_transition(p(100, 120, -20, -25), p(120, 125, -5, 8))
+    assert (s["from_stage"], s["to_stage"]) == (4, 4)
+    assert s["notes_he"] == [SIDE_PROFIT]
+    assert s["verdict_he"].startswith("ירידה או עמידה באותו שלב")
+
+
+def test_a_net_profit_over_an_operating_loss_follows_the_rule_of_an_operating_loss():
+    # the same rule every operating loss gets: stage 4 only with better efficiency, otherwise stage 3
+    s = classify_transition(p(100, 110, -10, -25), p(120, 140, -20, 8))
+    assert (s["from_stage"], s["to_stage"]) == (4, 3) and s["notes_he"] == [SIDE_PROFIT]
+
+
+def test_a_growing_net_profit_over_an_operating_loss_is_not_stage_7():
+    s = classify_transition(p(100, 80, 20, 10), p(120, 125, -5, 20))
+    assert s["from_stage"] == 6 and s["to_stage"] < 6 and SIDE_PROFIT in s["notes_he"]
+    assert "לא מעניינת ללונג" in s["verdict_he"]
+
+
+def test_from_a_net_profit_over_an_operating_loss_to_both_profits_is_a_jump_to_stage_6():
+    # the net profit is lower than before, and it is still the first period with both profits
+    s = classify_transition(p(100, 105, -5, 8), p(120, 100, 20, 6))
+    assert (s["from_stage"], s["to_stage"]) == (4, 6)
+    assert s["verdict_he"] == "קפיצה של 2 שלבים בבת אחת."
+    assert s["notes_he"] == [PRIOR_SIDE_PROFIT]
+
+
+def test_without_an_operating_line_the_stage_stays_and_the_page_says_it_was_not_checked():
+    assert stage_position(p(100, None, None, 15)) == 6
+    turn = classify_transition(p(100, None, None, -5), p(120, None, None, 8))
+    assert (turn["from_stage"], turn["to_stage"]) == (4, 6) and turn["notes_he"][0] == NO_OPERATING_LINE
+    grew = classify_transition(p(100, None, None, 10), p(120, None, None, 20))
+    assert (grew["from_stage"], grew["to_stage"]) == (6, 7) and grew["notes_he"][0] == NO_OPERATING_LINE
+    assert NO_OPERATING_LINE not in classify_transition(p(100, 80, 20, 10), p(120, 90, 30, 20))["notes_he"]
+    # a loss needs no such check
+    assert NO_OPERATING_LINE not in classify_transition(p(100, None, None, -5), p(120, None, None, -2))["notes_he"]
+
+
+# ---------- golden test: Palantir, a net profit over an operating loss in Q4 2022 (Niv, lesson 16) ----------
+
+PLTR_10K_2022 = ("10-K", "0001321655-23-000011", "2022-12-31", "2023-02-21", "pltr-20221231.htm")
+PLTR_10Q_Q1_2023 = ("10-Q", "0001321655-23-000044", "2023-03-31", "2023-05-09", "pltr-20230331.htm")
+PLTR_10K_2023 = ("10-K", "0001321655-24-000022", "2023-12-31", "2024-02-20", "pltr-20231231.htm")
+
+
+@pytest.fixture(scope="module")
+def pltr():
+    facts = json.loads((FIXTURES / "pltr_fy2022_fy2023_companyfacts_min.json").read_text())
+
+    def periods(form, accession, report_date, filing_date, doc):
+        return filing_periods(facts, make_filing(form=form, accession=accession, report_date=report_date,
+                                                 filing_date=filing_date, cik=1321655, doc=doc))
+    return {"k22": periods(*PLTR_10K_2022), "q1": periods(*PLTR_10Q_Q1_2023), "k23": periods(*PLTR_10K_2023)}
+
+
+def test_pltr_q4_2022_has_a_net_profit_and_an_operating_loss(pltr):
+    quarter = pltr["k22"]["quarter"][1]
+    # full year minus nine months: -161.2 - (-143.4) and -371.1 - (-404.6), in millions
+    assert round(quarter.operating_income / 1e6, 1) == -17.8
+    assert round(quarter.net_income / 1e6, 1) == 33.5
+
+
+def test_pltr_q4_2022_stays_at_stage_4(pltr):
+    stage = report_analysis(pltr["k22"])["comparisons"]["quarter"]["stage"]
+    assert (stage["from_stage"], stage["to_stage"]) == (4, 4)
+    assert SIDE_PROFIT in stage["notes_he"]
+    assert stage["verdict_he"].startswith("ירידה או עמידה באותו שלב")
+
+
+def test_pltr_from_q4_2022_to_q1_2023_is_a_jump_from_4_to_6(pltr):
+    # the comparison Niv made in class: the quarter right before the homework quarter
+    s = classify_transition(pltr["k22"]["quarter"][1], pltr["q1"]["quarter"][1])
+    assert (s["from_stage"], s["to_stage"]) == (4, 6)
+    assert s["verdict_he"] == "קפיצה של 2 שלבים בבת אחת."
+    assert PRIOR_SIDE_PROFIT in s["notes_he"]
+
+
+def test_pltr_q4_2023_against_q4_2022_is_a_jump_from_4_to_6(pltr):
+    stage = report_analysis(pltr["k23"])["comparisons"]["quarter"]["stage"]
+    assert (stage["from_stage"], stage["to_stage"]) == (4, 6)
+    assert stage["notes_he"] == [PRIOR_SIDE_PROFIT]
+
+
+def test_pltr_comparisons_with_both_lines_on_the_same_side_are_unchanged(pltr):
+    homework = report_analysis(pltr["q1"])["comparisons"]["quarter"]["stage"]      # the homework: against Q1 2022
+    assert (homework["from_stage"], homework["to_stage"], homework["notes_he"]) == (4, 6, [])
+    year_2022 = report_analysis(pltr["k22"])["comparisons"]["annual"]["stage"]
+    assert (year_2022["from_stage"], year_2022["to_stage"], year_2022["notes_he"]) == (4, 4, [])
+    year_2023 = report_analysis(pltr["k23"])["comparisons"]["annual"]["stage"]
+    assert (year_2023["from_stage"], year_2023["to_stage"], year_2023["notes_he"]) == (4, 6, [])

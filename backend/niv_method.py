@@ -23,6 +23,13 @@ OPERATING_EXPENSES_TAGS = ("OperatingExpenses",)
 DOUBLE_DIGIT_GROWTH_PCT = 10.0
 # Niv (lesson 14, confirmed 1.12.2026): growth that falls below double digits takes a company down from stage 7.
 SLOWED_GROWTH_HE = "הרווח הנקי גדל, אבל הצמיחה בהכנסות אינה דו-ספרתית: שלב 6 ולא שלב 7."
+# Niv (lesson 16): a net profit does not promise an operating profit (it can come from a tax credit or an
+# outside investment), and his stage 6 is an operating profit and a net profit together. Leaving a net profit
+# over an operating loss where the operating loss puts it is our inference from those definitions, not a
+# sentence of his.
+SIDE_PROFIT_HE = "יש רווח נקי, אבל בשורה התפעולית החברה עדיין מפסידה. השלב נקבע לפי ההפסד התפעולי."
+PRIOR_SIDE_PROFIT_HE = "בתקופה המקבילה היה רווח נקי עם הפסד תפעולי, ולכן היא נספרת בשלב 4."
+NO_OPERATING_LINE_HE = "אין נתון רווח תפעולי, אי אפשר לבדוק שהרווח הנקי מגיע מהפעילות."
 
 STAGES_HE = {
     1: "אין מוצר פעיל שמכניס כסף. מחפשים עדכונים על אבני דרך עסקיות.",
@@ -104,13 +111,24 @@ class PeriodPL:
     end: str | None = None
 
 
+def net_profit_over_operating_loss(p: PeriodPL) -> bool:
+    """A net profit while the operating line shows no profit: the profit did not come from the business itself."""
+    return (p.net_income is not None and p.net_income > 0
+            and p.operating_income is not None and p.operating_income <= 0)
+
+
+def _profitable(p: PeriodPL) -> bool:
+    """A net profit that the operating line does not contradict. Without an operating line nothing is guessed."""
+    return p.net_income is not None and p.net_income > 0 and not net_profit_over_operating_loss(p)
+
+
 def stage_position(p: PeriodPL) -> int | None:
     """Where a single period sits, from its own P&L only (no comparison)."""
     if p.revenue is None:
         return None
     if p.revenue <= 0:
         return 1
-    if p.net_income is not None and p.net_income > 0:
+    if _profitable(p):
         return 6
     if p.operating_income is not None and p.operating_income > 0:
         return 5
@@ -136,16 +154,25 @@ def classify_transition(prior: PeriodPL, current: PeriodPL) -> dict[str, Any]:
         notes.append("לפני הכנסות: שלבים 1 עד 3 נקבעים לפי עדכונים עסקיים, לא לפי רווח והפסד.")
     else:
         net_p, net_c = prior.net_income, current.net_income
-        op_p, op_c = prior.operating_income, current.operating_income
-        if net_c is not None and net_c > 0 and net_p is not None and net_p <= 0:
+        op_c = current.operating_income
+        profitable = _profitable(current)
+        prior_side_profit = net_profit_over_operating_loss(prior)
+        if net_profit_over_operating_loss(current):
+            notes.append(SIDE_PROFIT_HE)
+        elif profitable and op_c is None:
+            notes.append(NO_OPERATING_LINE_HE)
+        if prior_side_profit:
+            notes.append(PRIOR_SIDE_PROFIT_HE)
+        if profitable and net_p is not None and (net_p <= 0 or prior_side_profit):
+            # the first period with both profits, also when a net profit alone was there before
             to_stage = 6
-        elif net_c is not None and net_c > 0 and net_p is not None and net_c > net_p:
+        elif profitable and net_p is not None and net_c > net_p:
             # stage 7 needs double-digit growth; guidance never changes a stage (Niv, 1.12.2026)
             slowed = growth is not None and not double_digit
             to_stage = 6 if slowed else 7
             if slowed:
                 notes.append(SLOWED_GROWTH_HE)
-        elif net_c is not None and net_c > 0:
+        elif profitable:
             to_stage = 6
             notes.append("יש רווח נקי, אבל הוא לא גדל לעומת התקופה המקבילה.")
         elif op_c is not None and op_c > 0:

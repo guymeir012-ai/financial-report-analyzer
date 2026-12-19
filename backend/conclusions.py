@@ -105,6 +105,13 @@ def _efficiency(c: dict[str, Any]) -> tuple[str, dict[str, Any]] | None:
 def _net_income(c: dict[str, Any]) -> tuple[str, dict[str, Any]] | None:
     """Amounts only, as in the method: net profit is never written as a percentage."""
     prior, current = (c.get("values") or {}).get("net_income") or (None, None)
+    operating = ((c.get("values") or {}).get("operating_income") or (None, None))[1]
+    if _finite(current) and current > 0 and _finite(operating) and operating <= 0:
+        # Niv (lesson 16): a net profit beside an operating loss did not come from the business itself.
+        # The line needs no earlier period, so it is written also when that one is missing.
+        beside = (f"לצד הפסד תפעולי של {format_usd_he(operating)}" if operating < 0 else "בלי רווח תפעולי")
+        return "check", _item("net_income", "רווח נקי בלי רווח תפעולי",
+                              f"רווח נקי של {format_usd_he(current)}, {beside}.", "reading", "neutral")
     if not _finite(prior) or not _finite(current):
         return None
     was, now = format_usd_he(prior), format_usd_he(current)
@@ -319,7 +326,9 @@ def _lead(basis: str | None, c: dict[str, Any] | None) -> tuple[str, str | None]
     if _finite(prior_eff) and _finite(current_eff) and round(current_eff * 100, 1) < round(prior_eff * 100, 1):
         traits.append("מתייעלת")
     prior_net, current_net = (c.get("values") or {}).get("net_income") or (None, None)
-    if _finite(prior_net) and _finite(current_net) and current_net > 0:
+    operating = ((c.get("values") or {}).get("operating_income") or (None, None))[1]
+    from_the_business = not (_finite(operating) and operating <= 0)
+    if _finite(prior_net) and _finite(current_net) and current_net > 0 and from_the_business:
         if prior_net <= 0:
             traits.append("עברה לרווח")
         elif current_net > prior_net:
