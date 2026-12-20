@@ -379,6 +379,12 @@ def _lead(basis: str | None, c: dict[str, Any] | None) -> tuple[str, str | None]
     return move, _join_he(traits) or None
 
 
+def primary_comparison(reading_view: dict[str, Any] | None, result: dict[str, Any] | None,
+                       announced: dict[str, Any] | None) -> tuple[str | None, dict[str, Any] | None]:
+    """(basis, comparison) of the comparison the page shows first, for a module that must speak about the same one."""
+    return _primary(reading_view, result, announced)
+
+
 def _primary(reading_view: dict[str, Any] | None, result: dict[str, Any] | None,
              announced: dict[str, Any] | None) -> tuple[str | None, dict[str, Any] | None]:
     """The comparison the page shows first: the block always speaks about the same one."""

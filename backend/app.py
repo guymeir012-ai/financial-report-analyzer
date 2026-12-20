@@ -23,6 +23,7 @@ from backend.prices import FinnhubClient, TiingoClient
 from backend.niv_method import filing_periods, report_analysis
 from backend.ratios import analyze, load_company
 from backend.reaction import build_reaction
+from backend.short_candidate import build_candidate, build_candidate_view, clean_candidate_view
 from backend.sec_client import (
     InvalidTicker, SecClient, SecError, TickerNotFound,
 )
@@ -259,6 +260,20 @@ def create_app(client: SecClient | None = None, finnhub: Any = _UNSET, tiingo: A
             log.exception("Guidance failed")
             return None, None
 
+    def candidate_for(reaction: Any, guidance: Any, reading: tuple[dict[str, Any], Any, Any], filing: dict[str, Any],
+                      r: dict[str, Any] | None, g: dict[str, Any] | None) -> dict[str, Any] | None:
+        """The line that sets the report against the market reaction; a problem here never takes the page down.
+
+        `r` and `g` are the reaction and guidance blocks as the page shows them: the line is written only
+        when it agrees with both, by the same check that a saved analysis goes through.
+        """
+        try:
+            view = build_candidate_view(build_candidate(reaction, guidance, g, reading[0], reading[1], reading[2], filing))
+            return clean_candidate_view(view, r, g, reading[0])
+        except Exception:  # noqa: BLE001 - logged
+            log.exception("The cross-check of the report with the reaction failed")
+            return None
+
     def is_api() -> bool:
         return request.path.startswith("/api/")
 
@@ -319,7 +334,7 @@ def create_app(client: SecClient | None = None, finnhub: Any = _UNSET, tiingo: A
         # the line about the guidance points at the emphasised block: it is written only when the page shows one
         emphasised = bool(g and (g.get("flag") or (g.get("year_ago") or {}).get("flag")))
         views = {"s": s, "v": v, "n": n, "w": w, "a": a, "k": conclusions_for(reading, analysis, valuation, guidance if emphasised else None),
-                 "r": r, "g": g}
+                 "r": r, "g": g, "c": candidate_for(reaction, guidance, reading, filing, r, g)}
         save_state = accounts.save(s["ticker"], s["company"], filing, views) if accounts else None
         return render_template("summary.html", **views, save_state=save_state)
 

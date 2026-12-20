@@ -36,6 +36,7 @@ from backend.config import (
 from backend.conclusions import clean_conclusions
 from backend.filings import PERIODIC_FORMS
 from backend.news import safe_news_url
+from backend.short_candidate import clean_candidate_view
 from backend.supabase_client import (
     EmailNotConfirmed, InvalidCredentials, InvalidInput, RateLimited, SessionExpired, SignupClosed,
     SupabaseClient, SupabaseError, UserExists, WeakPassword, is_uuid,
@@ -58,7 +59,7 @@ SIGNUPS, SIGNUP_WINDOW = 5, 3600     # sign-ups per address, per hour (an addres
 
 SNAPSHOT_VERSION = 1
 SNAPSHOT_PARTS = ("s", "v", "n", "w", "a", "k")   # "k", the conclusions, came later and may be missing
-OPTIONAL_PARTS = ("r", "g")        # the market reaction and the guidance: stored when the page showed them
+OPTIONAL_PARTS = ("r", "g", "c")   # the market reaction, the guidance and the line that sets them against the report: stored when shown
 MAX_SNAPSHOT_BYTES = 256_000        # a real page is 50 to 130 KB; the table refuses more than 300 KB
 MAX_SNAPSHOT_DEPTH = 40
 MAX_SNAPSHOT_NODES = 15_000         # values of any kind in a stored snapshot; a real page has 2,000 to 6,000
@@ -211,7 +212,9 @@ def unpack_snapshot(row: dict[str, Any]) -> dict[str, Any] | None:
     if k and not (g and (g.get("flag") or (g.get("year_ago") or {}).get("flag"))):
         # the line about the guidance points at the emphasised block: without that block it says nothing
         k = k | {"check": [item for item in k["check"] if item.get("key") != "guidance"]}
-    return {"s": s, "v": v, "n": n, "w": w, "a": a, "k": k, "r": clean_reaction_view(snapshot.get("r")), "g": g}
+    r = clean_reaction_view(snapshot.get("r"))
+    return {"s": s, "v": v, "n": n, "w": w, "a": a, "k": k, "r": r, "g": g,
+            "c": clean_candidate_view(snapshot.get("c"), r, g, n)}
 
 
 def own_navigation() -> bool:

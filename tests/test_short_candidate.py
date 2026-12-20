@@ -1,0 +1,764 @@
+"""Lesson 17, step 3: the report set against the market reaction, and the short candidate of type 1.
+
+Three layers. The known quarters of the lesson, replayed from the recorded prices, filings, XBRL
+facts and announcements (SolarEdge must come out type 1 because of its guidance, Nvidia must not be
+a candidate, AMC and Rivian get no line here: they belong to type 2). The rules one by one, on
+small hand-made comparisons. And the line on the page and in a saved analysis.
+"""
+import copy
+import re
+from datetime import date
+
+import pytest
+
+from backend import guidance as g
+from backend import niv_method as niv
+from backend import short_candidate as sc
+from backend.app import create_app
+from backend.reaction import build_reaction
+from backend.sec_client import SecClient
+from backend.views import build_guidance_view, build_niv_view, format_move
+from tests import guidance_corpus as corpus
+from tests.conftest import TEST_UA
+from tests.test_accounts import main_of, saved_page
+from tests.test_guidance_page import HIGHER, LOWER, SLOWER, page, release, signed_in, site, slower
+from tests.test_pages import FORBIDDEN_WORDS, LEAKS, text_of
+from tests.test_reaction import CASES, FAR_FUTURE, Bars
+from tests.test_reaction_page import Finnhub, Tiingo, bars, frozen_today  # noqa: F401
+
+HOSTILE = '<img src=x onerror=alert(1)>'
+
+
+# ---------- the quarters of the lesson, from recorded data ----------
+
+@pytest.fixture(scope="module")
+def recorded():
+    announcements = corpus.load_announcements()
+    return corpus.RecordedSec(announcements), corpus.load_companies()
+
+
+def lesson_quarter(recorded, name):
+    """(candidate, reaction, guidance) of one recorded quarter, put together the way the summary page does."""
+    sec, companies = recorded
+    ticker = CASES[name]["ticker"]
+    company = companies[f"{ticker}:{name}"]
+    loaded = corpus.loaded_of(company)
+    report = next(x for x in loaded["periodic"] if x.accession == company["report_accession"])
+    filing = report.to_dict()
+    reaction = build_reaction(loaded, filing, Bars(CASES[name]["bars"]), today=FAR_FUTURE)
+    result = niv.report_analysis(niv.filing_periods(loaded["facts_json"], report))
+    guidance = g.build_guidance(loaded, filing, sec, reaction, result, None)
+    shown = build_guidance_view(guidance)
+    return sc.build_candidate(reaction, guidance, shown, build_niv_view(result), result, None, filing), reaction, guidance
+
+
+def test_solaredge_q2_2023_is_type_1_and_the_reason_is_the_guidance(recorded):
+    candidate, reaction, guidance = lesson_quarter(recorded, "sedg_q2_2023")
+    assert reaction["day"] == "2023-08-02" and round(reaction["change"] * 100, 1) == -18.4
+    assert (candidate["status"], candidate["reason"]) == (sc.TYPE_1, sc.GUIDANCE_FALL)
+    assert round(candidate["fall_pct"], 1) == -9.2 and candidate["strong_report"] is True   # a report that looks great, and is not the story
+    view = sc.build_candidate_view(candidate)
+    assert view["lead"] == "הצפי שובר את הנחת הצמיחה" and view["title"] == "מועמדת לשורט, סוג 1"
+    assert view["text"] == ("המניה ירדה 18.4% אחרי דוח שנראה חזק, והצפי לרבעון הבא נמוך ב-9.2% מההכנסות של הרבעון שדווח. "
+                            "ברבעון הקודם המניה ירדה 13.2%, ובשנה האחרונה ירדה 33.2%.")
+    assert view["note"] == "סיווג בלבד, לא כניסה לעסקה. כשדוח או צפי מחזירים את הצמיחה הוא מתבטל."
+    # the same number, written the same way, as the guidance block beside it
+    assert build_guidance_view(guidance)["change"]["change"] == view["fall"] == "9.2%"
+
+
+def test_nvidia_q1_fiscal_2024_is_not_a_candidate_because_the_guidance_explains_the_rise(recorded):
+    candidate, reaction, guidance = lesson_quarter(recorded, "nvda_q1_fy2024")
+    assert reaction["day"] == "2023-05-25" and round(reaction["change"] * 100, 1) == 24.4
+    assert (candidate["status"], candidate["reason"]) == (sc.NOT_A_CANDIDATE, sc.GUIDANCE_EXPLAINS)
+    assert candidate["weak"] == {"reason": sc.REVENUE_FELL, "fall_pct": 13.2} and round(candidate["rise_pct"], 1) == 52.9
+    view = sc.build_candidate_view(candidate)
+    assert view["lead"] == "הצפי מסביר את העלייה" and view["title"] == "לא מועמדת לשורט" and view["note"] is None
+    assert view["text"].startswith("המניה עלתה 24.4% ביום התגובה למרות ירידה של 13.2% בהכנסות מול הרבעון המקביל אשתקד, "
+                                   "והצפי לרבעון הבא גבוה ב-52.9% מההכנסות של הרבעון שדווח.")
+
+
+@pytest.mark.parametrize("name, moved", [("amc_q1_2021", 5.7), ("rivn_q3_2021", -10.3)])
+def test_amc_and_rivian_get_no_line_here(recorded, name, moved):
+    # AMC is a run with nothing behind it and Rivian is priced on expectations: both are type 2, which is not built yet
+    candidate, reaction, guidance = lesson_quarter(recorded, name)
+    assert round(reaction["change"] * 100, 1) == moved and guidance["status"] == g.NONE
+    assert candidate is None
+
+
+def test_a_fall_after_a_strong_report_with_nothing_behind_it_is_left_undecided(recorded):
+    # Nvidia, second quarter of fiscal 2025: revenue more than doubled, guidance above the quarter, and the share fell 6.4%
+    candidate, _, guidance = lesson_quarter(recorded, "nvda_q2_fy2025_after_split")
+    assert guidance["status"] == g.FOUND and not guidance["breaks_growth"] and not guidance["slows_growth"]
+    assert (candidate["status"], candidate["reason"], candidate["guidance"]) == (sc.UNDECIDED, sc.NONE_FOUND, sc.READ)
+    view = sc.build_candidate_view(candidate)
+    assert view["lead"] == "לא נמצאה סיבה לירידה בדוח או בצפי" and view["title"] == "אי אפשר להכריע"
+    assert view["text"] == "המניה ירדה 6.4% אחרי דוח שנראה חזק. ברבעון הקודם המניה עלתה 10.3%, ובשנה האחרונה עלתה 168.2%."
+    assert view["note"] == sc.AFTER_A_RISE_HE       # it had climbed before: taking a profit is one of the readings
+
+
+# ---------- the rules, one by one ----------
+
+FILING = {"report_date": "2026-07-26", "filing_date": "2026-08-26"}
+READING = {"comparisons": [{"basis": "quarter"}]}
+DEFAULT = object()
+
+
+def comparison(start=6, end=7, growth=30.0, net=(100.0, 150.0), efficiency=(0.80, 0.70)):
+    return {"stage": {"from_stage": start, "to_stage": end}, "revenue_growth_pct": growth,
+            "values": {"net_income": net}, "efficiency_prior": efficiency[0], "efficiency_current": efficiency[1]}
+
+
+def reaction_of(change=-0.12, quarter=0.03, year=-0.20, **extra):
+    before = [{"key": key, "change": value} for key, value in (("month", 0.01), ("quarter", quarter), ("year", year))
+              if value is not None]
+    return {"status": "ok", "basis": "announcement", "change": change, "before": before,
+            "filing": {"filing_date": "2026-08-25"}} | extra
+
+
+def guidance_of(change=5.0, growth=30.0, breaks=False, slows=False, year_ago=40.0, **extra):
+    return {"status": g.FOUND, "change_pct": change, "growth_pct": growth, "breaks_growth": breaks, "slows_growth": slows,
+            "year_ago": None if year_ago is None else {"change_pct": year_ago}} | extra
+
+
+def shown_of(guidance):
+    """The guidance block as the page shows this result (for a real one, what `build_guidance_view` gives)."""
+    if not guidance:
+        return None
+    if guidance.get("status") != g.FOUND:
+        return {"status": "none" if guidance.get("status") == g.NONE else "unclear"}
+    change, floor = guidance["change_pct"], guidance.get("floor") is True
+    if change != change:
+        return {"status": "unchecked"}
+    size, direction = format_move(change / 100)
+    view = {"status": "found", "floor": floor, "change": {"change": size, "direction": direction}, "year_ago": None,
+            "flag": guidance.get("breaks_growth") is True and round(change, 1) < 0 and not floor}
+    year_ago = (guidance.get("year_ago") or {}).get("change_pct")
+    if year_ago is not None:
+        twin, twin_direction = format_move(year_ago / 100)
+        view["year_ago"] = {"change": twin, "direction": twin_direction,
+                            "flag": guidance.get("slows_growth") is True and not view["flag"] and not floor
+                            and direction != "down" and year_ago < 10}
+    return view
+
+
+def reading_of(c, basis="quarter"):
+    """The report reading as the page stores it: which comparison comes first, and its stage."""
+    stage = (c or {}).get("stage") or {}
+    return {"comparisons": [{"basis": basis, "stage": {"from": stage.get("from_stage"), "to": stage.get("to_stage")}}]}
+
+
+def candidate(c, reaction=DEFAULT, guidance=None, shown=DEFAULT, reading=READING, announced=None, filing=FILING):
+    basis = reading["comparisons"][0]["basis"]
+    result = {"comparisons": {basis: c}} if basis != "announced" else {"comparisons": {}}
+    return sc.build_candidate(reaction_of() if reaction is DEFAULT else reaction, guidance,
+                              shown_of(guidance) if shown is DEFAULT else shown, reading, result, announced, filing)
+
+
+@pytest.mark.parametrize("c, reason, extra", [
+    (comparison(start=6, end=5, growth=12.0, net=(50.0, -10.0)), sc.STAGE_DROP, {"from": 6, "to": 5}),
+    (comparison(start=6, end=6, growth=-4.26), sc.REVENUE_FELL, {"fall_pct": 4.3}),
+    (comparison(start=None, end=4, growth=3.0, net=(20.0, -5.0)), sc.TURNED_TO_LOSS, {}),
+])
+def test_a_weak_report_and_a_fall_is_type_1_and_the_report_is_the_reason(c, reason, extra):
+    out = candidate(c)
+    assert (out["status"], out["reason"], out["strong_report"]) == (sc.TYPE_1, reason, False)
+    assert {key: out[key] for key in extra} == extra
+
+
+def test_the_three_signs_of_a_weak_report_and_nothing_else():
+    assert sc.weak_report(comparison()) is None
+    assert sc.weak_report(comparison(start=6, end=6, growth=2.0)) is None                    # standing still is not a fall
+    assert sc.weak_report(comparison(growth=-0.04)) is None                                  # rounds to no fall at all
+    assert sc.weak_report(comparison(growth=None, net=(None, -5.0))) is None                 # a missing number is not a sign
+    assert sc.weak_report(comparison(start=4, end=4, net=(-10.0, -30.0), efficiency=(1.1, 1.4))) is None   # a deeper loss alone
+    assert sc.weak_report(comparison(start=7, end=6, growth=-8.0))["reason"] == sc.STAGE_DROP   # the stage comes first
+
+
+def test_a_strong_report_and_a_fall_goes_to_the_guidance_and_a_forecast_fall_is_the_reason():
+    out = candidate(comparison(), guidance=guidance_of(change=-9.21, breaks=True))
+    assert (out["status"], out["reason"], out["fall_pct"], out["strong_report"]) == (sc.TYPE_1, sc.GUIDANCE_FALL, -9.21, True)
+
+
+def test_guidance_that_only_slows_a_growth_company_is_the_reason_too():
+    out = candidate(comparison(), guidance=guidance_of(change=4.0, slows=True, year_ago=6.3, growth=36.2))
+    assert (out["status"], out["reason"]) == (sc.TYPE_1, sc.GUIDANCE_SLOWER)
+    view = sc.build_candidate_view(out)
+    assert "והצפי לרבעון הבא גבוה רק ב-6.3% מההכנסות של הרבעון המקביל אשתקד, אחרי צמיחה של 36.2% ברבעון שדווח." in view["text"]
+
+
+@pytest.mark.parametrize("year_ago, growth, said", [
+    (0.0, 20.0, "והצפי לרבעון הבא זהה להכנסות של הרבעון המקביל אשתקד, אחרי צמיחה של 20.0% ברבעון שדווח."),
+    (-3.4, 122.4, "והצפי לרבעון הבא נמוך ב-3.4% מההכנסות של הרבעון המקביל אשתקד, אחרי שההכנסות יותר מהוכפלו ברבעון שדווח."),
+])
+def test_the_slower_guidance_is_written_as_what_it_is(year_ago, growth, said):
+    view = sc.build_candidate_view(candidate(comparison(), guidance=guidance_of(slows=True, year_ago=year_ago, growth=growth)))
+    assert said in view["text"]
+
+
+@pytest.mark.parametrize("growth, said", [
+    (5.0, " ההכנסות גדלו ב-5.0% מול הרבעון המקביל אשתקד, פחות מצמיחה דו-ספרתית."),
+    (-2.5, " ההכנסות ירדו ב-2.5% מול הרבעון המקביל אשתקד."),
+    (-0.04, " ההכנסות כמעט לא השתנו מול הרבעון המקביל אשתקד."),
+    (None, ""),
+])
+def test_guidance_under_the_quarter_of_a_company_that_is_not_growing_is_written_and_decides_nothing(growth, said):
+    # the growth-assumption test is for growth companies; the line still never says "no reason in the guidance" beside a fall in it
+    out = candidate(comparison(start=5, end=6, growth=5.0), guidance=guidance_of(change=-9.04, growth=growth))
+    assert (out["status"], out["reason"], out["fall_pct"]) == (sc.UNDECIDED, sc.GUIDANCE_LOWER, -9.04)
+    view = sc.build_candidate_view(out)
+    assert view["lead"] == "הצפי נמוך מהרבעון שדווח, וזה לבדו לא מכריע" and view["title"] == "אי אפשר להכריע"
+    assert view["text"].startswith("המניה ירדה 12.0% אחרי דוח שנראה חזק, והצפי לרבעון הבא נמוך ב-9.0% מההכנסות של הרבעון שדווח." + said)
+    assert view["note"] == sc.LOWER_AFTER_A_RISE_HE and "לא רואים במספרים" not in view["note"]
+    fell_before = sc.build_candidate_view(candidate(comparison(growth=5.0), reaction=reaction_of(quarter=-0.1, year=-0.3),
+                                                    guidance=guidance_of(change=-9.04, growth=growth)))
+    assert fell_before["note"] == sc.LOWER_HE
+    # it decides nothing, so it never hides expenses that rose: more bad news is not a weaker answer
+    both = candidate(comparison(growth=5.0, efficiency=(0.7, 0.9)), guidance=guidance_of(change=-9.0, growth=5.0))
+    assert (both["status"], both["reason"]) == (sc.TYPE_1, sc.EXPENSES_ROSE)
+
+
+def test_a_floor_under_the_quarter_is_not_a_guidance_that_fell():
+    out = candidate(comparison(), guidance=guidance_of(change=-9.0, growth=5.0, floor=True))
+    assert (out["status"], out["reason"], out["guidance"]) == (sc.UNDECIDED, sc.NONE_FOUND, sc.READ)
+
+
+def test_guidance_in_order_and_expenses_that_rose_faster_than_revenue():
+    out = candidate(comparison(start=5, end=6, efficiency=(0.8012, 0.8449)), guidance=guidance_of())
+    assert (out["status"], out["reason"], out["was"], out["now"]) == (sc.TYPE_1, sc.EXPENSES_ROSE, 80.1, 84.5)
+    view = sc.build_candidate_view(out)
+    assert view["lead"] == "ההוצאות עלו מהר יותר מההכנסות"
+    assert "וההוצאות עלו מ-80.1 ל-84.5 דולר על כל 100 דולר הכנסות." in view["text"]
+    assert view["note"] == "סיווג בלבד, לא כניסה לעסקה. כשדוח מראה שההוצאות חזרו לרדת מול ההכנסות הוא מתבטל."
+    # expenses that rounded to the same figure did not rise
+    assert candidate(comparison(efficiency=(0.8012, 0.8014)), guidance=guidance_of())["status"] == sc.UNDECIDED
+    assert candidate(comparison(efficiency=(None, 0.9)), guidance=guidance_of())["status"] == sc.UNDECIDED
+
+
+@pytest.mark.parametrize("guidance, state, lead", [
+    (guidance_of(), sc.READ, "לא נמצאה סיבה לירידה בדוח או בצפי"),
+    ({"status": g.NONE}, sc.NOT_GIVEN, "לא נמצאה סיבה לירידה בדוח, ולא נמצא צפי לרבעון הבא"),
+    (None, sc.NOT_CHECKED, "לא נמצאה סיבה לירידה בדוח, והצפי לרבעון הבא לא נבדק"),      # a bank: nothing is read
+    ({"status": g.UNCLEAR}, sc.NOT_CHECKED, "לא נמצאה סיבה לירידה בדוח, והצפי לרבעון הבא לא נבדק"),
+    ({"status": g.UNAVAILABLE}, sc.NOT_CHECKED, "לא נמצאה סיבה לירידה בדוח, והצפי לרבעון הבא לא נבדק"),
+    ({"status": g.UNCHECKED, "change_pct": -9.0, "breaks_growth": True}, sc.NOT_CHECKED,
+     "לא נמצאה סיבה לירידה בדוח, והצפי לרבעון הבא לא נבדק"),
+])
+def test_no_reason_found_is_said_and_no_reason_is_made_up(guidance, state, lead):
+    out = candidate(comparison(), guidance=guidance)
+    assert (out["status"], out["reason"], out["guidance"]) == (sc.UNDECIDED, sc.NONE_FOUND, state)
+    view = sc.build_candidate_view(out)
+    assert view["title"] == "אי אפשר להכריע" and view["lead"] == lead
+
+
+@pytest.mark.parametrize("shown", [None, {"status": "unclear"}, {"status": "unchecked"}, {"status": "none"}, "found",
+                                    {"status": "found", "flag": False, "change": {"change": "9.2%", "direction": "down"}}])
+def test_a_figure_the_guidance_block_does_not_show_is_never_the_reason(shown):
+    # the result says "9.2% lower, breaks the growth", and the block on the page could not write it or does not emphasise it
+    broken = guidance_of(change=-9.21, breaks=True)
+    out = candidate(comparison(), guidance=broken, shown=shown)
+    assert (out["status"], out["reason"], out["guidance"]) == (sc.UNDECIDED, sc.NONE_FOUND, sc.NOT_CHECKED)
+    weak = comparison(start=6, end=6, growth=-13.2)
+    assert candidate(weak, reaction=reaction_of(change=0.2), guidance=guidance_of(change=52.9), shown=shown) is None
+
+
+def test_the_note_of_an_undecided_fall_names_profit_taking_only_after_a_climb():
+    fell_before = sc.build_candidate_view(candidate(comparison(), reaction=reaction_of(quarter=-0.05, year=-0.30)))
+    rose_before = sc.build_candidate_view(candidate(comparison(), reaction=reaction_of(quarter=-0.05, year=0.004)))
+    assert fell_before["note"] == sc.UNDECIDED_HE and "מימוש" not in fell_before["note"]
+    assert rose_before["note"] == sc.AFTER_A_RISE_HE      # any climb, there is no threshold
+
+
+def test_a_weak_report_and_a_rise_is_not_a_candidate_only_when_the_guidance_is_above_the_quarter():
+    weak = comparison(start=6, end=6, growth=-13.2)
+    out = candidate(weak, reaction=reaction_of(change=0.244), guidance=guidance_of(change=52.95, growth=-13.2))
+    assert (out["status"], out["reason"], out["rise_pct"]) == (sc.NOT_A_CANDIDATE, sc.GUIDANCE_EXPLAINS, 52.95)
+    # Lululemon, December 2026: the holiday quarter guided 31.4% above the autumn one and 15.4% under last year's
+    seasonal = guidance_of(change=31.4, growth=-8.7, year_ago=-15.4)
+    for guidance in (None, {"status": g.NONE}, guidance_of(change=-3.0), guidance_of(change=0.04), seasonal,
+                     guidance_of(change=31.4, year_ago=None), guidance_of(change=31.4, year_ago=0.0),
+                     guidance_of(change=31.4, floor=True),
+                     guidance_of(change=6.0, slows=True, year_ago=2.0, growth=30.0)):
+        assert candidate(weak, reaction=reaction_of(change=0.244), guidance=guidance) is None   # that is the test of step 4
+
+
+def test_a_rise_after_a_report_that_is_not_weak_and_an_unchanged_close_say_nothing():
+    assert candidate(comparison(), reaction=reaction_of(change=0.07), guidance=guidance_of(change=-9.0, breaks=True)) is None
+    assert candidate(comparison(), reaction=reaction_of(change=0.0)) is None
+    assert candidate(comparison(), reaction=reaction_of(change=0.00001)) is None             # shown as 0.0%: no direction
+    assert candidate(comparison(start=6, end=5), reaction=reaction_of(change=-0.00001)) is None
+
+
+def test_there_is_no_threshold_for_the_size_of_the_fall():
+    out = candidate(comparison(), reaction=reaction_of(change=-0.003), guidance=guidance_of(change=-1.0, breaks=True))
+    assert out["status"] == sc.TYPE_1
+    assert sc.build_candidate_view(out)["text"].startswith("המניה ירדה 0.3% אחרי דוח שנראה חזק")
+
+
+@pytest.mark.parametrize("end", [1, 2, 3])
+def test_a_company_valued_on_expectations_is_type_1_only_through_its_own_guidance(end):
+    early = comparison(start=end, end=end, growth=80.0, net=(-10.0, -40.0), efficiency=(2.0, 3.0))
+    assert candidate(early) is None                                             # a deeper loss and rising expenses are not a weak report
+    assert candidate(early, guidance=guidance_of()) is None                     # nor is it left "undecided": it goes on to step 4
+    assert candidate(comparison(start=None, end=end, growth=-20.0)) is None
+    assert candidate(early, reaction=reaction_of(change=0.3), guidance=guidance_of(change=50.0)) is None
+    assert candidate(early, reaction=reaction_of(change=0.3), guidance=guidance_of(change=-12.0, breaks=True)) is None
+    out = candidate(early, guidance=guidance_of(change=-12.0, breaks=True, growth=80.0))
+    assert (out["status"], out["reason"], out["strong_report"]) == (sc.TYPE_1, sc.GUIDANCE_FALL, False)
+    # before revenue, or with too little of it to measure growth: a guidance under the quarter is written, and nothing is decided
+    lower = candidate(early, guidance=guidance_of(change=-20.0, growth=None))
+    assert (lower["status"], lower["reason"], lower["growth_pct"]) == (sc.UNDECIDED, sc.GUIDANCE_LOWER, None)
+
+
+def test_a_company_that_fell_to_an_early_stage_is_not_at_the_start_of_its_road():
+    # Hims and Hers, November 2026: from stage 6 to stage 3. The report is the reason, before any guidance is read
+    fell = comparison(start=6, end=3, growth=40.0, net=(50.0, -20.0))
+    out = candidate(fell, guidance=guidance_of(change=-0.6, breaks=True))
+    assert (out["status"], out["reason"], out["from"], out["to"]) == (sc.TYPE_1, sc.STAGE_DROP, 6, 3)
+    assert candidate(comparison(start=4, end=3, growth=-84.2, net=(-2176.0, -567.0)))["reason"] == sc.STAGE_DROP
+    # and when it rose after such a report (AMC, May 2021) there is no line: that is the test of step 4
+    assert candidate(comparison(start=4, end=3, growth=-84.2), reaction=reaction_of(change=0.057), guidance={"status": g.NONE}) is None
+
+
+def test_a_report_that_cannot_be_placed_says_nothing_unless_it_shows_a_plain_sign():
+    unplaced = comparison(start=None, end=None, growth=25.0)
+    assert candidate(unplaced, guidance=guidance_of(change=-9.0, breaks=True)) is None
+    assert candidate(comparison(start=None, end=None, growth=-25.0))["reason"] == sc.REVENUE_FELL
+
+
+def test_a_report_that_stood_still_is_never_called_strong():
+    out = candidate(comparison(start=6, end=6, growth=4.0), guidance=guidance_of(change=-2.0, growth=12.0, breaks=True))
+    assert out["status"] == sc.TYPE_1 and out["strong_report"] is False
+    assert sc.build_candidate_view(out)["text"].startswith("המניה ירדה 12.0% ביום התגובה, והצפי")
+    assert candidate(comparison(start=7, end=7))["strong_report"] is True
+    assert candidate(comparison(start=None, end=6))["strong_report"] is False
+
+
+@pytest.mark.parametrize("reaction", [
+    None, {}, {"status": "waiting"}, {"status": "no_prices"}, {"status": "disputed"}, {"status": "ok"},
+    {"status": "ok", "change": None}, {"status": "ok", "change": float("nan")}, {"status": "ok", "change": "-0.2"},
+    {"status": "ok", "change": True}, {"status": "ok", "change": -0.2},                       # no filing: which results is it about?
+    {"status": "ok", "change": -0.2, "filing": "x"},
+])
+def test_without_a_measured_reaction_there_is_no_line(reaction):
+    assert candidate(comparison(start=6, end=5), reaction=reaction) is None
+
+
+def test_the_reaction_and_the_report_must_be_about_the_same_results():
+    weak = comparison(start=6, end=5)
+    # the reaction was measured on an announcement of the next quarter, and the page still reads the older report
+    newer = reaction_of(filing={"filing_date": "2026-11-20"})
+    assert candidate(weak, reaction=newer) is None
+    announced = {"comparison": weak}
+    first = {"comparisons": [{"basis": "announced"}, {"basis": "quarter"}]}
+    out = candidate(None, reaction=newer, reading=first, announced=announced)
+    assert (out["status"], out["basis"]) == (sc.TYPE_1, "announced")
+    # the page reads the announced quarter, and the reaction is still of the older results
+    assert candidate(None, reaction=reaction_of(), reading=first, announced=announced) is None
+    # a reaction measured from the report itself is about that report
+    assert candidate(weak, reaction=reaction_of(basis="report", filing={"filing_date": "2026-11-20"}))["status"] == sc.TYPE_1
+
+
+def test_the_page_must_show_a_comparison():
+    weak = comparison(start=6, end=5)
+    assert sc.build_candidate(reaction_of(), None, None, None, None, None, FILING) is None
+    assert sc.build_candidate(reaction_of(), None, None, {"comparisons": []}, {"comparisons": {"quarter": weak}}, None, FILING) is None
+    assert sc.build_candidate(reaction_of(), None, None, READING, {"comparisons": {}}, None, FILING) is None
+
+
+@pytest.mark.parametrize("guidance", [
+    guidance_of(change=float("nan"), breaks=True), guidance_of(change=3.0, breaks=True),     # a flag its own number does not carry
+    guidance_of(slows=True, year_ago=None), guidance_of(slows=True, year_ago=14.0),
+])
+def test_guidance_is_a_reason_only_when_its_own_numbers_say_so(guidance):
+    out = candidate(comparison(), guidance=guidance)
+    assert (out["status"], out["reason"]) == (sc.UNDECIDED, sc.NONE_FOUND)
+
+
+def test_a_bank_has_no_guidance_block_and_the_report_still_speaks():
+    assert candidate(comparison(start=7, end=6), guidance=None)["reason"] == sc.STAGE_DROP
+
+
+# ---------- the words ----------
+
+def view_of(c=None, **kwargs):
+    return sc.build_candidate_view(candidate(comparison() if c is None else c, **kwargs))
+
+
+def test_the_sentence_of_each_report_reason_and_what_cancels_it():
+    stage = view_of(comparison(start=6, end=5, growth=12.0))
+    assert stage["lead"] == "הדוח מסביר את הירידה" and stage["title"] == "מועמדת לשורט, סוג 1"
+    assert stage["text"].startswith("המניה ירדה 12.0% ביום התגובה, והחברה ירדה משלב 6 לשלב 5.")
+    assert stage["note"] == "סיווג בלבד, לא כניסה לעסקה. כשדוח מחזיר את החברה לשלב שממנו ירדה הוא מתבטל."
+    revenue = view_of(comparison(start=6, end=6, growth=-4.26))
+    assert revenue["text"].startswith("המניה ירדה 12.0% ביום התגובה, וההכנסות ירדו ב-4.3% מול הרבעון המקביל אשתקד.")
+    assert revenue["note"] == "סיווג בלבד, לא כניסה לעסקה. כשדוח או צפי מחזירים את הצמיחה הוא מתבטל."
+    loss = view_of(comparison(start=None, end=4, net=(20.0, -5.0)))
+    assert loss["text"].startswith("המניה ירדה 12.0% ביום התגובה, והחברה עברה מרווח נקי להפסד נקי.")
+    assert loss["note"] == "סיווג בלבד, לא כניסה לעסקה. כשדוח מחזיר את החברה לרווח נקי הוא מתבטל."
+
+
+@pytest.mark.parametrize("basis, against", [("year_to_date", "מול התקופה המקבילה אשתקד"), ("annual", "מול השנה הקודמת")])
+def test_the_comparison_is_named_as_the_page_names_it(basis, against):
+    view = view_of(comparison(start=6, end=6, growth=-7.0), reading={"comparisons": [{"basis": basis}]})
+    assert f"וההכנסות ירדו ב-7.0% {against}." in view["text"]
+
+
+def test_results_that_were_only_announced_are_called_results():
+    newer, first = reaction_of(filing={"filing_date": "2026-11-20"}), {"comparisons": [{"basis": "announced"}]}
+    weak = view_of(None, reaction=newer, reading=first, announced={"comparison": comparison(start=6, end=5)})
+    assert weak["lead"] == "התוצאות מסבירות את הירידה"
+    strong = view_of(None, reaction=newer, reading=first, announced={"comparison": comparison()})
+    assert strong["lead"] == "לא נמצאה סיבה לירידה בתוצאות, והצפי לרבעון הבא לא נבדק"
+    assert strong["text"].startswith("המניה ירדה 12.0% אחרי תוצאות שנראות חזקות.")
+
+
+@pytest.mark.parametrize("quarter, year, said", [
+    (0.031, -0.2, " ברבעון הקודם המניה עלתה 3.1%, ובשנה האחרונה ירדה 20.0%."),
+    (0.0, 1.296, " ברבעון הקודם המניה כמעט לא זזה, ובשנה האחרונה עלתה 129.6%."),
+    (None, 0.5, " בשנה האחרונה המניה עלתה 50.0%."),
+    (-0.1, None, " ברבעון הקודם המניה ירדה 10.0%."),
+    (None, None, ""),
+])
+def test_what_came_before_the_reaction_is_always_beside_it(quarter, year, said):
+    view = view_of(comparison(start=6, end=5), reaction=reaction_of(quarter=quarter, year=year))
+    assert view["text"] == "המניה ירדה 12.0% ביום התגובה, והחברה ירדה משלב 6 לשלב 5." + said
+
+
+WEAK = comparison(start=6, end=6, growth=-13.2)
+# every kind of line: (the comparison, the guidance, the reaction)
+KINDS = {
+    "stage": (comparison(start=6, end=5), None, reaction_of()),
+    "revenue": (comparison(start=6, end=6, growth=-4.26), None, reaction_of()),
+    "loss": (comparison(start=None, end=4, net=(20.0, -5.0)), None, reaction_of()),
+    "fall": (comparison(), guidance_of(change=-9.21, breaks=True), reaction_of()),
+    "slower": (comparison(), guidance_of(change=4.0, slows=True, year_ago=6.3, growth=36.2), reaction_of()),
+    "lower": (comparison(start=5, end=6, growth=5.0), guidance_of(change=-9.0, growth=5.0), reaction_of()),
+    "lower_unknown": (comparison(start=2, end=3), guidance_of(change=-9.0, growth=None), reaction_of()),
+    "expenses": (comparison(efficiency=(0.7, 0.9)), guidance_of(), reaction_of()),
+    "expenses_lower": (comparison(growth=5.0, efficiency=(0.7, 0.9)), guidance_of(change=-9.0, growth=5.0), reaction_of()),
+    "expenses_floor": (comparison(efficiency=(0.7, 0.9)), guidance_of(change=-5.0, floor=True), reaction_of()),
+    "expenses_hair": (comparison(efficiency=(0.7, 0.9)), guidance_of(change=-0.047), reaction_of()),
+    "undecided_hair": (comparison(), guidance_of(change=-0.047), reaction_of()),
+    "lower_flat": (comparison(start=5, end=6, growth=5.0), guidance_of(change=-9.0, growth=-0.04), reaction_of()),
+    "undecided": (comparison(), guidance_of(), reaction_of()),
+    "no_guidance": (comparison(), {"status": g.NONE}, reaction_of()),
+    "unchecked": (comparison(start=6, end=6, growth=3.0), None, reaction_of()),
+    "explains": (WEAK, guidance_of(change=52.9, growth=-13.2), reaction_of(change=0.2)),
+}
+
+
+def kind(name):
+    """(the line, the reaction block, the guidance block, the report reading) of one kind, as they stand on a page."""
+    c, guidance, reaction = KINDS[name]
+    view = view_of(c, guidance=guidance, reaction=reaction)
+    size, direction = format_move(reaction["change"])
+    shown_reaction = {"status": "ok", "change": size, "direction": direction,
+                      "before": [{"key": w["key"], **dict(zip(("change", "direction"), format_move(w["change"])))}
+                                 for w in reaction["before"]]}
+    return view, shown_reaction, shown_of(guidance), reading_of(c)
+
+
+def test_the_words_keep_the_rules_of_the_page():
+    views = [kind(name)[0] for name in KINDS]
+    assert {v["status"] for v in views} == sc.STATUSES
+    assert {v["reason"] for v in views} == set().union(*sc.REASONS.values())
+    for view in views:
+        said = " ".join(str(view[key]) for key in ("title", "lead", "text", "note") if view[key])
+        assert not any(word in said for word in FORBIDDEN_WORDS)       # a classification by the method, never advice
+        assert "—" not in said and "–" not in said and "להיכנס" not in said and "None" not in said
+        assert not view["lead"].endswith(".") and not view["title"].endswith(".") and view["text"].endswith(".")
+        assert "מועמדת לשורט" in view["title"] or view["status"] == sc.UNDECIDED
+        # what cancels it comes with every type 1, and with nothing else
+        cancels = (view["note"] or "").startswith(sc.NOT_AN_ENTRY_HE + " כש") and view["note"].endswith(" הוא מתבטל.")
+        assert cancels == (view["status"] == sc.TYPE_1)
+
+
+def test_type_2_and_type_3_have_a_place_and_nothing_computes_them():
+    assert sc.TYPES == ("type1", "type2", "type3")
+    assert not {"type2", "type3"} & sc.STATUSES and all(kind(name)[0]["status"] not in ("type2", "type3") for name in KINDS)
+
+
+@pytest.mark.parametrize("result", [None, {}, {"status": "type2", "reason": "x"}, {"status": sc.TYPE_1, "reason": sc.NONE_FOUND},
+                                    {"status": sc.TYPE_1, "reason": sc.STAGE_DROP, "basis": "quarter", "reaction": 0.0},
+                                    {"status": sc.TYPE_1, "reason": sc.STAGE_DROP, "basis": "other", "reaction": -0.1},
+                                    {"status": sc.NOT_A_CANDIDATE, "reason": sc.GUIDANCE_EXPLAINS, "basis": "quarter",
+                                     "reaction": 0.1, "rise_pct": 5.0, "weak": {}}])
+def test_nothing_to_show_is_no_line(result):
+    assert sc.build_candidate_view(result) is None
+
+
+# ---------- the last check: the line against the blocks beside it (and a line read back from a saved analysis) ----------
+
+@pytest.mark.parametrize("name", sorted(KINDS))
+def test_a_line_comes_back_exactly_as_it_was_written(name):
+    view, reaction, guidance, reading = kind(name)
+    assert sc.clean_candidate_view(copy.deepcopy(view), reaction, guidance, reading) == view
+
+
+@pytest.mark.parametrize("name", sorted(KINDS))
+def test_the_stored_sentences_are_never_printed_they_are_written_again(name):
+    view, reaction, guidance, reading = kind(name)
+    stored = copy.deepcopy(view) | {"title": HOSTILE, "lead": "Sell everything", "text": "<script>alert(1)</script>", "note": HOSTILE,
+                                    "extra": HOSTILE}
+    assert sc.clean_candidate_view(stored, reaction, guidance, reading) == view
+
+
+@pytest.mark.parametrize("change", [
+    lambda v: v.update(status="type2"), lambda v: v.update(status=["type1"]), lambda v: v.update(reason=sc.NONE_FOUND),
+    lambda v: v.update(basis="x"), lambda v: v.update(basis="annual"),             # not the comparison the page shows first
+    lambda v: v.update(reaction={"change": HOSTILE, "direction": "down"}),
+    lambda v: v.update(reaction={"change": "12.0%", "direction": "up"}), lambda v: v.update(reaction="12.0%"),
+    lambda v: v.update(reaction={"change": "13.0%", "direction": "down"}),            # not the reaction of the block above
+    lambda v: v.update(before="x"), lambda v: v.update(before=[{"key": "quarter", "change": HOSTILE, "direction": "up"}]),
+    lambda v: v.update(before=[{"key": "quarter", "change": "99.0%", "direction": "up"}]),   # not what the block above says
+    lambda v: v.update(before=[{"key": "month", "change": "1.0%", "direction": "up"}]),
+    lambda v: v.update(before=[v["before"][0], v["before"][0]]), lambda v: v.update(before=v["before"] * 2),
+    lambda v: v.update(before=[]), lambda v: v.update(before=v["before"][:1]),        # the climb before it may not be left out
+    lambda v: v.update({"from": 5, "to": 6}), lambda v: v.update({"from": 9}), lambda v: v.update({"to": True}),
+    lambda v: v.update({"from": "6"}), lambda v: v.update({"from": 7, "to": 1}),      # not the stages the page shows
+])
+def test_a_line_that_was_changed_is_not_shown(change):
+    view, reaction, guidance, reading = kind("stage")
+    stored = copy.deepcopy(view)
+    change(stored)
+    assert sc.clean_candidate_view(stored, reaction, guidance, reading) is None
+
+
+@pytest.mark.parametrize("block", [None, "x", 7, [], {}, {"status": "type1"}])
+def test_anything_that_is_not_a_line_is_not_shown(block):
+    _, reaction, guidance, reading = kind("fall")
+    assert sc.clean_candidate_view(block, reaction, guidance, reading) is None
+
+
+def test_looks_strong_is_read_from_the_page_never_from_the_stored_line():
+    view, reaction, guidance, reading = kind("stage")
+    assert sc.clean_candidate_view(copy.deepcopy(view) | {"strong_report": True}, reaction, guidance, reading) == view
+    view, reaction, guidance, reading = kind("unchecked")              # a report that stood still at stage 6
+    stored = copy.deepcopy(view) | {"strong_report": True}
+    assert sc.clean_candidate_view(stored, reaction, guidance, reading) == view and "נראה חזק" not in view["text"]
+    view, reaction, guidance, reading = kind("fall")                   # from stage 6 to 7
+    assert sc.clean_candidate_view(copy.deepcopy(view) | {"strong_report": False}, reaction, guidance, reading) == view
+    assert "אחרי דוח שנראה חזק" in view["text"]
+
+
+@pytest.mark.parametrize("reading", [None, "x", {}, {"comparisons": []}, {"comparisons": ["quarter"]},
+                                     {"comparisons": [{"basis": "announced", "stage": {"from": 6, "to": 5}}]}])
+def test_without_the_report_reading_beside_it_the_line_is_not_shown(reading):
+    view, reaction, guidance, _ = kind("stage")
+    assert sc.clean_candidate_view(copy.deepcopy(view), reaction, guidance, reading) is None
+
+
+def found(change, direction, flag=False, year_ago=("40.0%", "up"), slower=False, floor=False):
+    return {"status": "found", "flag": flag, "floor": floor, "change": {"change": change, "direction": direction},
+            "year_ago": None if year_ago is None else {"change": year_ago[0], "direction": year_ago[1], "flag": slower}}
+
+
+def test_a_line_about_the_guidance_needs_the_same_guidance_beside_it():
+    view, reaction, _, reading = kind("fall")
+    for guidance in (None, {"status": "none"}, {"status": "unchecked"}, found("9.2%", "down"), found("9.3%", "down", True),
+                     found("9.2%", "up", True)):
+        assert sc.clean_candidate_view(copy.deepcopy(view), reaction, guidance, reading) is None
+    view, reaction, beside, reading = kind("slower")
+    for guidance in (None, found("4.0%", "up", year_ago=("6.3%", "up")), found("4.0%", "up", year_ago=("6.4%", "up"), slower=True)):
+        assert sc.clean_candidate_view(copy.deepcopy(view), reaction, guidance, reading) is None
+    for edit in ({"growth": "9.9%"}, {"growth": HOSTILE}, {"year_ago": "6.4%"}, {"year_ago_direction": "down"}):
+        assert sc.clean_candidate_view(copy.deepcopy(view) | edit, reaction, beside, reading) is None
+    view, reaction, beside, reading = kind("lower")
+    for guidance in (None, found("9.0%", "down", True), found("9.1%", "down"), found("9.0%", "down", floor=True)):
+        assert sc.clean_candidate_view(copy.deepcopy(view), reaction, guidance, reading) is None
+    for edit in ({"growth": "10.0%"}, {"growth": HOSTILE}, {"growth_direction": "flat"}, {"growth": None}):
+        assert sc.clean_candidate_view(copy.deepcopy(view) | edit, reaction, beside, reading) is None
+
+
+def test_a_line_that_found_no_reason_is_dropped_when_the_guidance_beside_it_speaks():
+    view, reaction, beside, reading = kind("undecided")
+    for guidance in (found("9.2%", "down", True), found("9.2%", "down"), found("4.0%", "up", year_ago=("6.3%", "up"), slower=True),
+                     {"status": "none"}, None):
+        assert sc.clean_candidate_view(copy.deepcopy(view), reaction, guidance, reading) is None
+    assert sc.clean_candidate_view(copy.deepcopy(view), reaction, found("9.2%", "down", floor=True), reading) == view
+    for state in ("none", "unchecked", "x", None):
+        assert sc.clean_candidate_view(copy.deepcopy(view) | {"guidance": state}, reaction, beside, reading) is None
+    view, reaction, beside, reading = kind("no_guidance")
+    assert sc.clean_candidate_view(copy.deepcopy(view), reaction, {"status": "unclear"}, reading) is None
+    view, reaction, beside, reading = kind("expenses")
+    for guidance in (found("9.2%", "down", True), found("4.0%", "up", year_ago=("6.3%", "up"), slower=True)):
+        assert sc.clean_candidate_view(copy.deepcopy(view), reaction, guidance, reading) is None
+    for edit in ({"was": "90.0", "now": "70.0"}, {"was": HOSTILE}, {"now": "x"}):
+        assert sc.clean_candidate_view(copy.deepcopy(view) | edit, reaction, beside, reading) is None
+
+
+def test_a_stored_not_a_candidate_line_needs_the_guidance_that_explains_beside_it():
+    view, reaction, beside, reading = kind("explains")
+    fell = reaction | {"change": "12.0%", "direction": "down"}
+    assert sc.clean_candidate_view(copy.deepcopy(view), fell, beside, reading) is None
+    for guidance in (found("52.9%", "down"), found("52.9%", "up", year_ago=("15.4%", "down")),      # the seasonal case
+                     found("52.9%", "up", year_ago=None), found("52.9%", "up", floor=True), found("52.8%", "up"),
+                     found("52.9%", "up", year_ago=("6.0%", "up"), slower=True), None):
+        assert sc.clean_candidate_view(copy.deepcopy(view), reaction, guidance, reading) is None
+
+
+@pytest.mark.parametrize("name, stage", [
+    ("undecided", (6, 5)), ("expenses", (6, 5)), ("revenue", (7, 6)), ("fall", (6, 5)), ("lower", (6, 5)),   # a stage drop says it all
+    ("undecided", (2, 2)), ("expenses", (2, 3)), ("revenue", (None, 3)), ("loss", (1, 2)), ("explains", (3, 3)),  # the start of the road
+    ("undecided", (None, None)), ("expenses", (6, None)), ("fall", (None, None)), ("stage", (6, 6)), ("stage", (5, 6)),
+])
+def test_a_stored_line_must_be_one_the_rules_give_at_the_stage_on_the_page(name, stage):
+    view, reaction, guidance, _ = kind(name)
+    reading = {"comparisons": [{"basis": "quarter", "stage": {"from": stage[0], "to": stage[1]}}]}
+    assert sc.clean_candidate_view(copy.deepcopy(view), reaction, guidance, reading) is None
+
+
+def test_without_the_reaction_block_the_line_is_not_shown():
+    view, _, guidance, reading = kind("stage")
+    for reaction in (None, {"status": "waiting"}, "x", {"status": "ok"}):
+        assert sc.clean_candidate_view(copy.deepcopy(view), reaction, guidance, reading) is None
+
+
+# ---------- the line on the page ----------
+
+def cross(html: str) -> str | None:
+    found = re.search(r'<section class="panel cross" id="candidate".*?</section>', html, re.S)
+    return found.group(0) if found else None
+
+
+def plain(html: str) -> str:
+    return " ".join(re.sub(r"<[^>]+>", " ", html).split())
+
+
+def test_the_line_stands_between_the_reaction_and_the_conclusions(nvda_submissions, nvda_facts, nvda_announced, frozen_today):  # noqa: F811
+    html = page(nvda_submissions, nvda_facts, nvda_announced, document=LOWER)
+    shown = cross(html)
+    assert 'data-status="type1" data-reason="guidance_fall"' in shown
+    assert '<h2 class="say-label">הדוח מול תגובת השוק</h2>' in shown
+    assert '<p class="say-lead">הצפי שובר את הנחת הצמיחה: <mark>מועמדת לשורט, סוג 1</mark></p>' in shown
+    assert ("המניה ירדה 10.0% אחרי דוח שנראה חזק, והצפי לרבעון הבא נמוך ב-16.9% מההכנסות של הרבעון שדווח. "
+            "ברבעון הקודם המניה עלתה 25.0%, ובשנה האחרונה עלתה 25.0%.") in plain(shown)
+    assert f'<p class="cross-note">{sc.NOT_AN_ENTRY_HE} {sc.RESTORES_GROWTH_HE}</p>' in shown and "<a " not in shown
+    assert html.index('id="reaction"') < html.index('id="candidate"') < html.index('id="conclusions"') < html.index('id="reading"')
+    # the report lines are still there, in full: the strong report is not erased, it is just not the story
+    assert 'data-point="guidance"' in html and 'data-side="strong"' in html
+
+
+def test_guidance_that_slows_the_growth_is_the_reason_on_the_page(nvda_submissions, nvda_facts, nvda_announced, frozen_today):  # noqa: F811
+    shown = cross(page(nvda_submissions, nvda_facts, slower(nvda_announced), document=SLOWER))
+    assert 'data-status="type1" data-reason="guidance_slower"' in shown
+    assert "והצפי לרבעון הבא גבוה רק ב-8.7% מההכנסות של הרבעון המקביל אשתקד, אחרי שההכנסות יותר מהוכפלו ברבעון שדווח." in plain(shown)
+
+
+@pytest.mark.parametrize("document, lead", [
+    (HIGHER, "לא נמצאה סיבה לירידה בדוח או בצפי"),
+    (release("Gross margin is expected to be 72.0%."), "לא נמצאה סיבה לירידה בדוח, ולא נמצא צפי לרבעון הבא"),
+])
+def test_a_fall_with_no_reason_is_left_undecided_and_points_at_the_news(nvda_submissions, nvda_facts, nvda_announced,
+                                                                         frozen_today, document, lead):  # noqa: F811
+    html = page(nvda_submissions, nvda_facts, nvda_announced, document=document)
+    shown = cross(html)
+    assert 'data-status="undecided" data-reason="none_found"' in shown
+    assert f'<p class="say-lead">{lead}: <mark>אי אפשר להכריע</mark></p>' in shown
+    assert f'<p class="cross-note">{sc.AFTER_A_RISE_HE} <a href="#news">לחדשות על החברה</a></p>' in shown
+    assert 'id="news"' in html
+
+
+def test_a_rise_after_a_strong_report_leaves_the_page_as_it_was(nvda_submissions, nvda_facts, nvda_announced, frozen_today):  # noqa: F811
+    with_fall = page(nvda_submissions, nvda_facts, nvda_announced, document=LOWER)
+    _, session = site(nvda_submissions, nvda_facts, nvda_announced, document=LOWER)
+    rising = create_app(SecClient(TEST_UA, session=session, min_interval=0), finnhub=Finnhub(),
+                        tiingo=Tiingo(bars(reaction_close=230.0)))
+    html = text_of(rising.test_client().get("/summary/NVDA"))
+    assert cross(with_fall) is not None and cross(html) is None and 'id="candidate"' not in html
+    assert "המניה עלתה" in html and 'data-point="guidance"' in html          # the reaction and the guidance are still shown
+
+
+def test_without_a_reaction_number_there_is_no_line(nvda_submissions, nvda_facts, nvda_announced, frozen_today):  # noqa: F811
+    frozen_today(date(2026, 8, 25))                    # the reaction day has not closed yet
+    html = page(nvda_submissions, nvda_facts, nvda_announced, document=LOWER)
+    assert 'data-status="waiting"' in html and cross(html) is None
+
+
+def test_a_crash_in_the_cross_check_never_breaks_the_page(nvda_submissions, nvda_facts, nvda_announced, frozen_today,  # noqa: F811
+                                                           monkeypatch, caplog):
+    import backend.app as app_module
+
+    def boom(*args, **kwargs):
+        raise RuntimeError("secret detail")
+    monkeypatch.setattr(app_module, "build_candidate", boom)
+    html = page(nvda_submissions, nvda_facts, nvda_announced, document=LOWER)
+    assert cross(html) is None and 'id="reaction"' in html and 'id="conclusions"' in html
+    assert "secret detail" not in html and not any(leak in html for leak in LEAKS)
+    assert "The cross-check of the report with the reaction failed" in caplog.text
+
+
+@pytest.mark.parametrize("document", [LOWER, HIGHER])
+def test_the_page_keeps_its_rules_with_the_line_on_it(nvda_submissions, nvda_facts, nvda_announced, frozen_today, document):  # noqa: F811
+    app, _ = site(nvda_submissions, nvda_facts, nvda_announced, document=document)
+    resp = app.test_client().get("/summary/NVDA")
+    html = text_of(resp)
+    shown = cross(html)
+    assert shown and "style=" not in shown and "<script" not in html
+    assert "script-src 'none'" in resp.headers["Content-Security-Policy"]
+    assert not any(word in html for word in FORBIDDEN_WORDS) and not any(leak in html for leak in LEAKS)
+    assert "—" not in shown and "–" not in shown
+    assert all(href == "#news" for href in re.findall(r'href="([^"]+)"', shown))     # no link out of the page
+
+
+# ---------- the line in a saved analysis ----------
+
+@pytest.mark.parametrize("document, status", [(LOWER, "type1"), (HIGHER, "undecided")])
+def test_a_saved_page_shows_the_line_exactly_as_it_was_seen(nvda_submissions, nvda_facts, nvda_announced, frozen_today,  # noqa: F811
+                                                             document, status):
+    http, stub = signed_in(nvda_submissions, nvda_facts, nvda_announced, document=document)
+    seen = text_of(http.get("/summary/NVDA"))
+    assert stub.rows[0]["snapshot"]["c"]["status"] == status
+    resp = saved_page(http, stub)
+    saved = main_of(text_of(resp))
+    assert resp.status_code == 200 and cross(saved) == cross(seen) and cross(saved) is not None
+
+
+def test_a_page_without_a_line_stores_none(nvda_submissions, nvda_facts, nvda_announced, frozen_today):  # noqa: F811
+    frozen_today(date(2026, 8, 25))
+    http, stub = signed_in(nvda_submissions, nvda_facts, nvda_announced, document=LOWER)
+    http.get("/summary/NVDA")
+    assert "c" not in stub.rows[0]["snapshot"]
+    assert cross(main_of(text_of(saved_page(http, stub)))) is None
+
+
+def test_a_hostile_stored_line_cannot_reach_the_page(nvda_submissions, nvda_facts, nvda_announced, frozen_today):  # noqa: F811
+    http, stub = signed_in(nvda_submissions, nvda_facts, nvda_announced, document=LOWER)
+    seen = text_of(http.get("/summary/NVDA"))
+    stored = stub.rows[0]["snapshot"]["c"]
+    stored.update(title=HOSTILE, lead="Sell everything now", text="<script>alert(1)</script>", note=f"{HOSTILE} קנייה",
+                  url="https://evil.example/", href="javascript:alert(1)")
+    html = main_of(text_of(saved_page(http, stub)))
+    assert "onerror" not in html and "evil.example" not in html and "<script" not in html and "javascript:" not in html
+    assert not any(word in html for word in FORBIDDEN_WORDS)
+    assert cross(html) == cross(seen)                                       # the line is written again from its checked parts
+    stored["fall"] = HOSTILE
+    assert cross(main_of(text_of(saved_page(http, stub)))) is None
+
+
+@pytest.mark.parametrize("change", [
+    lambda snap: snap.pop("r"),                                              # no reaction block: nothing to set the report against
+    lambda snap: snap["r"].update(change="55.0%"),                           # a reaction that is no longer the one the line names
+    lambda snap: snap["g"].update(flag=False),                               # the guidance beside it no longer says it
+    lambda snap: snap.pop("g"),
+    lambda snap: snap["n"]["comparisons"][0].update(basis="annual"),         # the report reading beside it is another comparison
+    lambda snap: snap.update(c="type1"), lambda snap: snap.update(c=["type1"]),
+    lambda snap: snap["c"].update(status="type3"),
+])
+def test_a_stored_line_that_lost_its_ground_is_dropped_and_the_page_stands(nvda_submissions, nvda_facts, nvda_announced,
+                                                                           frozen_today, change):  # noqa: F811
+    http, stub = signed_in(nvda_submissions, nvda_facts, nvda_announced, document=LOWER)
+    http.get("/summary/NVDA")
+    change(stub.rows[0]["snapshot"])
+    resp = saved_page(http, stub)
+    html = main_of(text_of(resp))
+    assert resp.status_code == 200 and cross(html) is None and 'id="conclusions"' in html
+
+
+def test_an_older_saved_analysis_without_the_line_still_opens(nvda_submissions, nvda_facts, nvda_announced, frozen_today):  # noqa: F811
+    http, stub = signed_in(nvda_submissions, nvda_facts, nvda_announced, document=LOWER)
+    http.get("/summary/NVDA")
+    stub.rows[0]["snapshot"].pop("c")
+    resp = saved_page(http, stub)
+    html = main_of(text_of(resp))
+    assert resp.status_code == 200 and cross(html) is None and 'id="reaction"' in html and 'id="guidance"' in html
