@@ -54,8 +54,8 @@ REPORT_REASONS = frozenset({STAGE_DROP, REVENUE_FELL, TURNED_TO_LOSS})
 GUIDANCE_FALL, GUIDANCE_SLOWER, EXPENSES_ROSE = "guidance_fall", "guidance_slower", "efficiency"
 NONE_FOUND, GUIDANCE_LOWER, GUIDANCE_EXPLAINS = "none_found", "guidance_lower", "guidance_explains"
 REASONS = {
-    TYPE_1: REPORT_REASONS | {GUIDANCE_FALL, GUIDANCE_SLOWER, EXPENSES_ROSE},
-    UNDECIDED: frozenset({NONE_FOUND, GUIDANCE_LOWER}),
+    TYPE_1: REPORT_REASONS | {GUIDANCE_FALL, GUIDANCE_SLOWER},
+    UNDECIDED: frozenset({NONE_FOUND, GUIDANCE_LOWER, EXPENSES_ROSE}),
     NOT_A_CANDIDATE: frozenset({GUIDANCE_EXPLAINS}),
 }
 READ, NOT_GIVEN, NOT_CHECKED = "read", "none", "unchecked"     # what became of the guidance when no reason was found
@@ -228,7 +228,8 @@ def build_candidate(reaction: dict[str, Any] | None, guidance: dict[str, Any] | 
         return out | {"status": TYPE_1, **broken}
     expenses = _expenses_rose(comparison)
     if expenses:
-        return out | {"status": TYPE_1, **expenses}
+        # written, and decides nothing (Guy, 20.12.2026): one quarter of expenses does not tell a decline from a habit
+        return out | {"status": UNDECIDED, **expenses}
     if lower:
         return out | {"status": UNDECIDED, **lower}     # written, and decides nothing
     return out | {"status": UNDECIDED, "reason": NONE_FOUND, "guidance": state}
@@ -247,7 +248,6 @@ NOT_AN_ENTRY_HE = "סיווג בלבד, לא כניסה לעסקה."
 CANCELS_HE = {
     STAGE_DROP: "כשדוח מחזיר את החברה לשלב שממנו ירדה הוא מתבטל.",
     TURNED_TO_LOSS: "כשדוח מחזיר את החברה לרווח נקי הוא מתבטל.",
-    EXPENSES_ROSE: "כשדוח מראה שההוצאות חזרו לרדת מול ההכנסות הוא מתבטל.",
 }
 RESTORES_GROWTH_HE = "כשדוח או צפי מחזירים את הצמיחה הוא מתבטל."
 UNDECIDED_HE = "זו יכולה להיות הזדמנות, או בעיה שלא רואים במספרים. ייתכן שהסיבה בחדשות או בשיחת המשקיעים."
@@ -259,7 +259,7 @@ LOWER_AFTER_A_RISE_HE = "זה יכול להיות גם מימוש רווחים �
 _NO_REASON_HE = {READ: "לא נמצאה סיבה לירידה {where} או בצפי",
                  NOT_GIVEN: "לא נמצאה סיבה לירידה {where}, ולא נמצא צפי לרבעון הבא",
                  NOT_CHECKED: "לא נמצאה סיבה לירידה {where}, והצפי לרבעון הבא לא נבדק"}
-_BEFORE_HE = {"quarter": "ברבעון הקודם", "year": "בשנה האחרונה"}
+_BEFORE_HE = {"quarter": "ברבעון הקודם", "year": "ב-12 החודשים האחרונים"}
 _MOVED_HE = {"up": "עלתה", "down": "ירדה"}
 _DIRECTIONS = frozenset({"up", "down", "flat"})
 _SHOWN_PCT = re.compile(r"[0-9]{1,3}(,[0-9]{3})*\.[0-9]%")
@@ -319,7 +319,7 @@ def words(view: dict[str, Any]) -> dict[str, str | None]:
     """The sentences of a view whose parts are already in the shapes the page prints.
 
     `lead` is the reason and `title` is the classification: the page writes them as one line that
-    opens with the reason. `text` is the reaction, the numbers behind the reason and what came before.
+    opens with the reason, with `join` between them (a colon, or a space after "ולכן": the verdict is said once). `text` is the reaction, the numbers behind the reason and what came before.
     """
     who, against = _WHO[view["basis"] == "announced"], _AGAINST[view["basis"]]
     status, reason = view["status"], view["reason"]
@@ -334,24 +334,25 @@ def words(view: dict[str, Any]) -> dict[str, str | None]:
         lead = _NO_REASON_HE[view["guidance"]].format(where=who["in"])
         text = f"{opening}."
     elif reason == GUIDANCE_LOWER:
-        lead = "הצפי נמוך מהרבעון שדווח, וזה לבדו לא מכריע"
+        lead = "הצפי נמוך מהרבעון שדווח, ולכן"
         text = f"{opening}, {lower}.{_growth_words(view)}"
     elif reason in REPORT_REASONS:
         lead = f"{who['explains']} את הירידה"
         text = f"{opening}, ו{_weak_words(view, against, as_noun=False)}."
     elif reason == EXPENSES_ROSE:
-        lead = "ההוצאות עלו מהר יותר מההכנסות"
+        lead = "ההוצאות עלו מהר יותר מההכנסות, ולכן"
         text = f"{opening}, וההוצאות עלו מ-{view['was']} ל-{view['now']} דולר על כל 100 דולר הכנסות."
     else:
         lead = "הצפי שובר את הנחת הצמיחה"
         text = f"{opening}, {lower if reason == GUIDANCE_FALL else _slower_words(view)}."
     rose_before = any(window["direction"] == "up" for window in view["before"])
-    if reason == GUIDANCE_LOWER:
+    if reason in (GUIDANCE_LOWER, EXPENSES_ROSE):
         undecided = LOWER_AFTER_A_RISE_HE if rose_before else LOWER_HE
     else:
         undecided = AFTER_A_RISE_HE if rose_before else UNDECIDED_HE
     note = {TYPE_1: cancel_note(reason), UNDECIDED: undecided}.get(status)
-    return {"title": TITLES[status], "lead": lead, "text": text + _before_words(view["before"]), "note": note}
+    return {"title": TITLES[status], "lead": lead, "join": " " if lead.endswith("ולכן") else ": ",
+            "text": text + _before_words(view["before"]), "note": note}
 
 
 # ---------- the view, and the view read back from a saved analysis ----------

@@ -60,7 +60,7 @@ def test_solaredge_q2_2023_is_type_1_and_the_reason_is_the_guidance(recorded):
     view = sc.build_candidate_view(candidate)
     assert view["lead"] == "הצפי שובר את הנחת הצמיחה" and view["title"] == "מועמדת לשורט, סוג 1"
     assert view["text"] == ("המניה ירדה 18.4% אחרי דוח שנראה חזק, והצפי לרבעון הבא נמוך ב-9.2% מההכנסות של הרבעון שדווח. "
-                            "ברבעון הקודם המניה ירדה 13.2%, ובשנה האחרונה ירדה 33.2%.")
+                            "ברבעון הקודם המניה ירדה 13.2%, וב-12 החודשים האחרונים ירדה 33.2%.")
     assert view["note"] == "סיווג בלבד, לא כניסה לעסקה. כשדוח או צפי מחזירים את הצמיחה הוא מתבטל."
     # the same number, written the same way, as the guidance block beside it
     assert build_guidance_view(guidance)["change"]["change"] == view["fall"] == "9.2%"
@@ -92,7 +92,7 @@ def test_a_fall_after_a_strong_report_with_nothing_behind_it_is_left_undecided(r
     assert (candidate["status"], candidate["reason"], candidate["guidance"]) == (sc.UNDECIDED, sc.NONE_FOUND, sc.READ)
     view = sc.build_candidate_view(candidate)
     assert view["lead"] == "לא נמצאה סיבה לירידה בדוח או בצפי" and view["title"] == "אי אפשר להכריע"
-    assert view["text"] == "המניה ירדה 6.4% אחרי דוח שנראה חזק. ברבעון הקודם המניה עלתה 10.3%, ובשנה האחרונה עלתה 168.2%."
+    assert view["text"] == "המניה ירדה 6.4% אחרי דוח שנראה חזק. ברבעון הקודם המניה עלתה 10.3%, וב-12 החודשים האחרונים עלתה 168.2%."
     assert view["note"] == sc.AFTER_A_RISE_HE       # it had climbed before: taking a profit is one of the readings
 
 
@@ -206,7 +206,7 @@ def test_guidance_under_the_quarter_of_a_company_that_is_not_growing_is_written_
     out = candidate(comparison(start=5, end=6, growth=5.0), guidance=guidance_of(change=-9.04, growth=growth))
     assert (out["status"], out["reason"], out["fall_pct"]) == (sc.UNDECIDED, sc.GUIDANCE_LOWER, -9.04)
     view = sc.build_candidate_view(out)
-    assert view["lead"] == "הצפי נמוך מהרבעון שדווח, וזה לבדו לא מכריע" and view["title"] == "אי אפשר להכריע"
+    assert view["lead"] + view["join"] + view["title"] == "הצפי נמוך מהרבעון שדווח, ולכן אי אפשר להכריע"
     assert view["text"].startswith("המניה ירדה 12.0% אחרי דוח שנראה חזק, והצפי לרבעון הבא נמוך ב-9.0% מההכנסות של הרבעון שדווח." + said)
     assert view["note"] == sc.LOWER_AFTER_A_RISE_HE and "לא רואים במספרים" not in view["note"]
     fell_before = sc.build_candidate_view(candidate(comparison(growth=5.0), reaction=reaction_of(quarter=-0.1, year=-0.3),
@@ -214,7 +214,7 @@ def test_guidance_under_the_quarter_of_a_company_that_is_not_growing_is_written_
     assert fell_before["note"] == sc.LOWER_HE
     # it decides nothing, so it never hides expenses that rose: more bad news is not a weaker answer
     both = candidate(comparison(growth=5.0, efficiency=(0.7, 0.9)), guidance=guidance_of(change=-9.0, growth=5.0))
-    assert (both["status"], both["reason"]) == (sc.TYPE_1, sc.EXPENSES_ROSE)
+    assert (both["status"], both["reason"]) == (sc.UNDECIDED, sc.EXPENSES_ROSE)
 
 
 def test_a_floor_under_the_quarter_is_not_a_guidance_that_fell():
@@ -224,14 +224,20 @@ def test_a_floor_under_the_quarter_is_not_a_guidance_that_fell():
 
 def test_guidance_in_order_and_expenses_that_rose_faster_than_revenue():
     out = candidate(comparison(start=5, end=6, efficiency=(0.8012, 0.8449)), guidance=guidance_of())
-    assert (out["status"], out["reason"], out["was"], out["now"]) == (sc.TYPE_1, sc.EXPENSES_ROSE, 80.1, 84.5)
+    assert (out["status"], out["reason"], out["was"], out["now"]) == (sc.UNDECIDED, sc.EXPENSES_ROSE, 80.1, 84.5)
     view = sc.build_candidate_view(out)
-    assert view["lead"] == "ההוצאות עלו מהר יותר מההכנסות"
+    assert view["lead"] + view["join"] + view["title"] == "ההוצאות עלו מהר יותר מההכנסות, ולכן אי אפשר להכריע"
     assert "וההוצאות עלו מ-80.1 ל-84.5 דולר על כל 100 דולר הכנסות." in view["text"]
-    assert view["note"] == "סיווג בלבד, לא כניסה לעסקה. כשדוח מראה שההוצאות חזרו לרדת מול ההכנסות הוא מתבטל."
+    assert view["note"] == "זה יכול להיות גם מימוש רווחים אחרי העלייה. ייתכן שיש סיבה נוספת בחדשות או בשיחת המשקיעים."
+    after_a_fall = sc.build_candidate_view(candidate(comparison(start=5, end=6, efficiency=(0.8012, 0.8449)),
+                                                     reaction=reaction_of(quarter=-0.05, year=-0.20), guidance=guidance_of()))
+    assert after_a_fall["note"] == "ייתכן שיש סיבה נוספת בחדשות או בשיחת המשקיעים."
+    # expenses alone never make a short candidate (Guy, 20.12.2026), however far they rose
+    far = candidate(comparison(efficiency=(0.5, 0.95)), guidance=guidance_of())
+    assert (far["status"], far["reason"]) == (sc.UNDECIDED, sc.EXPENSES_ROSE)
     # expenses that rounded to the same figure did not rise
-    assert candidate(comparison(efficiency=(0.8012, 0.8014)), guidance=guidance_of())["status"] == sc.UNDECIDED
-    assert candidate(comparison(efficiency=(None, 0.9)), guidance=guidance_of())["status"] == sc.UNDECIDED
+    assert candidate(comparison(efficiency=(0.8012, 0.8014)), guidance=guidance_of())["reason"] == sc.NONE_FOUND
+    assert candidate(comparison(efficiency=(None, 0.9)), guidance=guidance_of())["reason"] == sc.NONE_FOUND
 
 
 @pytest.mark.parametrize("guidance, state, lead", [
@@ -413,9 +419,9 @@ def test_results_that_were_only_announced_are_called_results():
 
 
 @pytest.mark.parametrize("quarter, year, said", [
-    (0.031, -0.2, " ברבעון הקודם המניה עלתה 3.1%, ובשנה האחרונה ירדה 20.0%."),
-    (0.0, 1.296, " ברבעון הקודם המניה כמעט לא זזה, ובשנה האחרונה עלתה 129.6%."),
-    (None, 0.5, " בשנה האחרונה המניה עלתה 50.0%."),
+    (0.031, -0.2, " ברבעון הקודם המניה עלתה 3.1%, וב-12 החודשים האחרונים ירדה 20.0%."),
+    (0.0, 1.296, " ברבעון הקודם המניה כמעט לא זזה, וב-12 החודשים האחרונים עלתה 129.6%."),
+    (None, 0.5, " ב-12 החודשים האחרונים המניה עלתה 50.0%."),
     (-0.1, None, " ברבעון הקודם המניה ירדה 10.0%."),
     (None, None, ""),
 ])
@@ -632,7 +638,7 @@ def test_the_line_stands_between_the_reaction_and_the_conclusions(nvda_submissio
     assert '<h2 class="say-label">הדוח מול תגובת השוק</h2>' in shown
     assert '<p class="say-lead">הצפי שובר את הנחת הצמיחה: <mark>מועמדת לשורט, סוג 1</mark></p>' in shown
     assert ("המניה ירדה 10.0% אחרי דוח שנראה חזק, והצפי לרבעון הבא נמוך ב-16.9% מההכנסות של הרבעון שדווח. "
-            "ברבעון הקודם המניה עלתה 25.0%, ובשנה האחרונה עלתה 25.0%.") in plain(shown)
+            "ברבעון הקודם המניה עלתה 25.0%, וב-12 החודשים האחרונים עלתה 25.0%.") in plain(shown)
     assert f'<p class="cross-note">{sc.NOT_AN_ENTRY_HE} {sc.RESTORES_GROWTH_HE}</p>' in shown and "<a " not in shown
     assert html.index('id="reaction"') < html.index('id="candidate"') < html.index('id="conclusions"') < html.index('id="reading"')
     # the report lines are still there, in full: the strong report is not erased, it is just not the story
@@ -657,6 +663,16 @@ def test_a_fall_with_no_reason_is_left_undecided_and_points_at_the_news(nvda_sub
     assert f'<p class="say-lead">{lead}: <mark>אי אפשר להכריע</mark></p>' in shown
     assert f'<p class="cross-note">{sc.AFTER_A_RISE_HE} <a href="#news">לחדשות על החברה</a></p>' in shown
     assert 'id="news"' in html
+
+
+def test_expenses_that_rose_say_the_verdict_once_on_the_page(nvda_submissions, nvda_facts, nvda_announced, frozen_today,  # noqa: F811
+                                                             monkeypatch):
+    monkeypatch.setattr(sc, "_expenses_rose", lambda comparison: {"reason": sc.EXPENSES_ROSE, "was": 80.1, "now": 84.5})
+    shown = cross(page(nvda_submissions, nvda_facts, nvda_announced, document=HIGHER))
+    assert 'data-status="undecided" data-reason="efficiency"' in shown
+    assert '<p class="say-lead">ההוצאות עלו מהר יותר מההכנסות, ולכן <mark>אי אפשר להכריע</mark></p>' in shown
+    assert plain(shown).count("להכריע") == 1 and "לבדו" not in shown
+    assert "וההוצאות עלו מ-80.1 ל-84.5 דולר על כל 100 דולר הכנסות." in plain(shown)
 
 
 def test_a_rise_after_a_strong_report_leaves_the_page_as_it_was(nvda_submissions, nvda_facts, nvda_announced, frozen_today):  # noqa: F811

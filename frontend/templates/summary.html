@@ -320,7 +320,7 @@
 {% if c and r and r.status == 'ok' %}
 <section class="panel cross" id="candidate" data-status="{{ c.status }}" data-reason="{{ c.reason }}">
   <h2 class="say-label">{{ "התוצאות" if c.basis == "announced" else "הדוח" }} מול תגובת השוק</h2>
-  <p class="say-lead">{{ c.lead }}: <mark>{{ c.title }}</mark></p>
+  <p class="say-lead">{{ c.lead }}{{ c.join }}<mark>{{ c.title }}</mark></p>
   <p class="cross-text">{{ c.text }}</p>
   {% if c.note %}<p class="cross-note">{{ c.note }}{% if c.status == 'undecided' %} <a href="#news">לחדשות על החברה</a>{% endif %}</p>{% endif %}
 </section>
