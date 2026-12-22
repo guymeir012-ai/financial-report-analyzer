@@ -25,6 +25,7 @@ from typing import Any
 
 from backend import filings as f
 from backend import niv_method as niv
+from backend import stage_history
 from backend.announcement import announced_revenue
 from backend.announcement_reader import LINE_KEYS, Reading, Refusal, read_announcement
 from backend.sec_client import SecError
@@ -59,6 +60,7 @@ class Official:
     last_report_end: date | None                               # period of the last filed report
     previous_year_to_date: dict[str, f.SourcedValue] | None    # by line; None when not applicable
     previous_quarter: dict[str, Any] | None                    # revenue of the quarter right before
+    history: dict[str, Any] | None = None                      # `stage_history.announced_history()`; None = not looked for
 
 
 @dataclass(frozen=True)
@@ -118,7 +120,12 @@ def official_figures(facts_json: dict[str, Any], periodic: list[f.Filing], readi
         if quarter and quarter[1].revenue is not None and quarter[1].sources.get("revenue"):
             previous_quarter = {"revenue": quarter[1].revenue, "end": quarter[1].end,
                                 "source": quarter[1].sources["revenue"]}
-    return Official(year_ago, last_end, previous_ytd, previous_quarter)
+    try:
+        history = stage_history.announced_history(facts_json, periodic, reading.year_ago_end, reading.quarter_end)
+    except Exception:  # noqa: BLE001 - logged; the stage the company came from is then written as not known
+        log.exception("Stage history of the announced quarter failed")
+        history = {"then": None, "between": None}
+    return Official(year_ago, last_end, previous_ytd, previous_quarter, history)
 
 
 def check_gates(reading: Reading, official: Official, announced: date | None,
@@ -211,7 +218,10 @@ def assemble(reading: Reading, official: Official, verdict: Verdict, announcemen
     prior = _period("prior", reading.year_ago, reading.year_ago_end, verdict.lines, announcement, exhibit_url,
                     official=official.year_ago)
     current = _period("current", reading.current, reading.quarter_end, verdict.lines, announcement, exhibit_url)
-    comparison = niv.compare(prior, current)
+    history = official.history
+    comparison = niv.compare(prior, current,
+                             niv.ALONE if history is None else niv.origin_stage(prior, history.get("then")))
+    niv.note_between(comparison["stage"], (history or {}).get("between"))
     if official.previous_quarter:
         comparison["previous_quarter"] = {
             **official.previous_quarter,

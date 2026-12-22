@@ -374,10 +374,16 @@
         <div class="stage-say">
           {% if not c.stage.known %}
           <p class="stage-move status">אין נתונים למיקום במודל</p>
+          {% elif c.stage.moved and c.stage.to < c.stage.from %}
+          <p class="stage-move">משלב <bdi dir="ltr" class="num">{{ c.stage.from }}</bdi> ירידה ל-<bdi dir="ltr" class="num">{{ c.stage.to }}</bdi></p>
           {% elif c.stage.moved %}
           <p class="stage-move">משלב <bdi dir="ltr" class="num">{{ c.stage.from }}</bdi> לשלב <bdi dir="ltr" class="num">{{ c.stage.to }}</bdi></p>
           {% elif c.stage.from is none %}
           <p class="stage-move">שלב <bdi dir="ltr" class="num">{{ c.stage.to }}</bdi></p>
+          {% elif c.stage.returned is true %}
+          <p class="stage-move">חזרה לשלב <bdi dir="ltr" class="num">{{ c.stage.to }}</bdi></p>
+          {% elif c.stage.fell_back is true %}
+          <p class="stage-move">שוב בשלב <bdi dir="ltr" class="num">{{ c.stage.to }}</bdi></p>
           {% else %}
           <p class="stage-move">נשארה בשלב <bdi dir="ltr" class="num">{{ c.stage.to }}</bdi></p>
           {% endif %}

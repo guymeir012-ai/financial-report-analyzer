@@ -91,13 +91,24 @@ def weak_report(comparison: dict[str, Any]) -> dict[str, Any] | None:
 
 
 def looks_strong(start: Any, end: Any) -> bool:
-    """Said only of a report that climbed a stage, or that stayed at the top one."""
-    return _whole(start) and _whole(end) and (end > start or end == start == TOP_STAGE)
+    """Said only of a report that climbed a stage, or that stayed at the top one.
+
+    A report at the top stage is one of the two wherever the company came from, also when that is not known.
+    """
+    if not _whole(end):
+        return False
+    return end == TOP_STAGE if not _whole(start) else end > start or end == start == TOP_STAGE
 
 
-def at_the_start(start: Any, end: Any) -> bool:
-    """A company whose value rests on expectations: at stages 1 to 3, and not one that fell there from a higher stage."""
-    return _whole(end) and end in EXPECTATION_STAGES and not (_whole(start) and start > max(EXPECTATION_STAGES))
+def at_the_start(start: Any, end: Any, floor: Any = None) -> bool:
+    """A company whose value rests on expectations: at stages 1 to 3, and not one that fell there from a higher stage.
+
+    `floor` is what is known of the stage it came from when that stage itself is not (`from_at_least` of
+    the method): a company that made a profit a year ago was above these stages, whichever of them it was at.
+    """
+    higher = max(EXPECTATION_STAGES)
+    fell = (_whole(start) and start > higher) or (not _whole(start) and _whole(floor) and floor > higher)
+    return _whole(end) and end in EXPECTATION_STAGES and not fell
 
 
 def _expenses_rose(comparison: dict[str, Any]) -> dict[str, Any] | None:
@@ -203,12 +214,12 @@ def build_candidate(reaction: dict[str, Any] | None, guidance: dict[str, Any] | 
     before = {w["key"]: w["change"] for w in reaction.get("before") or []
               if isinstance(w, dict) and w.get("key") in BEFORE_WINDOWS and _finite(w.get("change"))}
     stage = comparison.get("stage") or {}
-    start, end = stage.get("from_stage"), stage.get("to_stage")
+    start, end, floor = stage.get("from_stage"), stage.get("to_stage"), stage.get("from_at_least")
     out = {"basis": basis, "reaction": reaction["change"], "before": before, "strong_report": False}
     state, read, shown = _read_guidance(guidance, shown_guidance)
     broken = _broken_assumption(read, shown) if state == READ else None
     lower = _lower_without_growth(read, shown) if state == READ else None
-    if at_the_start(start, end):
+    if at_the_start(start, end, floor):
         # losses and rising expenses are not a weak report here; only the company's own guidance can be the reason
         if direction != "down":
             return None
@@ -442,11 +453,11 @@ def _counts(move: Any) -> bool:
     return isinstance(move, dict) and _shown(move.get("change"), _SHOWN_PCT) is not None and move.get("direction") != "flat"
 
 
-def _may_stand(status: str, reason: str, weak: Any, stage: tuple[Any, Any]) -> bool:
+def _may_stand(status: str, reason: str, weak: Any, stage: tuple[Any, Any], floor: Any = None) -> bool:
     """The reason is one that the rules give for a report at the stage the page shows."""
     start, end = stage
     told = weak.get("reason") if status == NOT_A_CANDIDATE and isinstance(weak, dict) else reason
-    if at_the_start(start, end):
+    if at_the_start(start, end, floor):
         return reason in (GUIDANCE_FALL, GUIDANCE_SLOWER, GUIDANCE_LOWER)
     if _whole(start) and _whole(end) and end < start:
         return told == STAGE_DROP                       # a fall of a stage is the first sign: nothing else is said of it
@@ -459,12 +470,12 @@ def _percent(shown: str) -> float:
     return float(shown.rstrip("%").replace(",", ""))
 
 
-def _first_comparison(reading_view: Any) -> tuple[str | None, tuple[Any, Any]]:
-    """(basis, (from stage, to stage)) of the comparison the stored page shows first."""
+def _first_comparison(reading_view: Any) -> tuple[str | None, tuple[Any, Any], Any]:
+    """(basis, (from stage, to stage), the least the stage it came from can be) of the comparison the stored page shows first."""
     shown = reading_view.get("comparisons") if isinstance(reading_view, dict) else None
     first = shown[0] if isinstance(shown, list) and shown and isinstance(shown[0], dict) else {}
     stage = first.get("stage") if isinstance(first.get("stage"), dict) else {}
-    return _one_of(first.get("basis"), BASES), (stage.get("from"), stage.get("to"))
+    return _one_of(first.get("basis"), BASES), (stage.get("from"), stage.get("to")), stage.get("from_min")
 
 
 def clean_candidate_view(block: Any, reaction_view: dict[str, Any] | None, guidance_view: dict[str, Any] | None,
@@ -480,12 +491,12 @@ def clean_candidate_view(block: Any, reaction_view: dict[str, Any] | None, guida
     if not isinstance(block, dict):
         return None
     status, basis = _one_of(block.get("status"), STATUSES), _one_of(block.get("basis"), BASES)
-    first_basis, stage = _first_comparison(reading_view)
+    first_basis, stage, floor = _first_comparison(reading_view)
     if status is None or basis is None or basis != first_basis:
         return None
     reason = _one_of(block.get("reason"), REASONS[status])
     reaction = _clean_shown_move(block.get("reaction"))
-    if reason is None or reaction is None or not _may_stand(status, reason, block.get("weak"), stage):
+    if reason is None or reaction is None or not _may_stand(status, reason, block.get("weak"), stage, floor):
         return None
     # the line speaks about the reaction of the block above it: without that same reaction it says nothing
     shown = reaction_view if isinstance(reaction_view, dict) and reaction_view.get("status") == "ok" else {}
@@ -497,7 +508,7 @@ def clean_candidate_view(block: Any, reaction_view: dict[str, Any] | None, guida
     if before is None:
         return None
     # "looks strong" is read from the stage on the page, never from the stored line
-    strong = (looks_strong(*stage) and not at_the_start(*stage) and reason not in REPORT_REASONS
+    strong = (looks_strong(*stage) and not at_the_start(*stage, floor) and reason not in REPORT_REASONS
               and status != NOT_A_CANDIDATE)
     view: dict[str, Any] = {"status": status, "reason": reason, "basis": basis, "reaction": reaction, "before": before,
                             "strong_report": strong}

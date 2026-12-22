@@ -1340,7 +1340,7 @@ def test_a_saved_analysis_keeps_its_conclusions(site):
     sign_up(http)
     live = conclusions_block(text_of(http.get("/summary/NVDA")))
     stored = stub.rows[0]["snapshot"]["k"]
-    assert live and stored["lead"].startswith("החברה עלתה משלב 6 לשלב 7") and len(stored["strong"]) == 3
+    assert live and stored["lead"].startswith("החברה בשלב 7, הגבוה במודל") and len(stored["strong"]) == 3
     assert conclusions_block(text_of(saved_page(http, stub))) == live
 
 

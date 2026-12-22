@@ -5,6 +5,7 @@ from datetime import date
 import pytest
 
 from backend import announced_quarter as aq
+from backend import niv_method as niv
 from backend.announced_quarter import (
     AFTER_LAST_REPORT, PROVIDER_REVENUE, STRUCTURE, YEAR_AGO, YEAR_TO_DATE, assemble, build_announced_quarter,
     check_gates, official_figures,
@@ -77,7 +78,7 @@ def test_official_figures_of_the_year_ago_quarter_and_of_the_last_report():
 def test_no_official_year_ago_quarter_when_that_report_is_not_on_edgar():
     official = official_figures(FACTS, [LAST_10Q], READING)
     assert official.year_ago is None and official.previous_year_to_date is None
-    assert official_figures({}, [], READING) == aq.Official(None, None, None, None)
+    assert official_figures({}, [], READING) == aq.Official(None, None, None, None, {"then": None, "between": None})
 
 
 def test_the_year_to_date_and_the_previous_quarter_need_the_report_right_before():
@@ -238,7 +239,9 @@ def test_the_comparison_is_the_one_the_method_computes():
     assert c["values"]["costs"] == (20_996 * M, 38_324 * M)                      # revenue minus operating income
     assert c["revenue_growth_pct"] == pytest.approx(103.2, abs=0.05)
     assert c["efficiency_prior"] == pytest.approx(0.368, abs=0.0005) and c["efficiency_current"] == pytest.approx(0.331, abs=0.0005)
-    assert (c["stage"]["from_stage"], c["stage"]["to_stage"]) == (6, 7)
+    # the year-ago 10-Q here holds only its own quarter: where the company stood then is not known, and not guessed
+    assert (c["stage"]["from_stage"], c["stage"]["to_stage"]) == (None, 7)
+    assert c["stage"]["notes_he"] == [niv.ORIGIN_UNKNOWN_HE] and c["stage"]["verdict_he"] is None
     assert c["period_ends"] == ("2025-10-26", "2026-10-25") and result["quarter_end"] == "2026-10-25"
     assert c["previous_quarter"]["revenue"] == 96_221 * M
     assert c["previous_quarter"]["revenue_growth_pct"] == pytest.approx(20.4, abs=0.05)

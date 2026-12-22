@@ -24,6 +24,7 @@ from backend.niv_method import filing_periods, report_analysis
 from backend.ratios import analyze, load_company
 from backend.reaction import build_reaction
 from backend.short_candidate import build_candidate, build_candidate_view, clean_candidate_view
+from backend.stage_history import build_history
 from backend.sec_client import (
     InvalidTicker, SecClient, SecError, TickerNotFound,
 )
@@ -179,6 +180,14 @@ def create_app(client: SecClient | None = None, finnhub: Any = _UNSET, tiingo: A
             log.exception("Reading the results announcement failed")
             return None
 
+    def history_for(loaded: dict[str, Any], report: f.Filing, periods: dict[str, Any]) -> dict[str, Any]:
+        """Where the company stood a year ago; a problem here leaves that stage as not known, it is never guessed."""
+        try:
+            return build_history(loaded["facts_json"], loaded.get("periodic") or [], report, periods)
+        except Exception:  # noqa: BLE001 - logged
+            log.exception("Stage history failed")
+            return {"origins": {}, "between": None}
+
     def report_reading_for(loaded: dict[str, Any], filing: dict[str, Any]) -> tuple[dict[str, Any], Any, Any]:
         """View model of the report-reading section, with the results it was built from.
 
@@ -187,7 +196,9 @@ def create_app(client: SecClient | None = None, finnhub: Any = _UNSET, tiingo: A
         """
         announced = announced_quarter_for(loaded)
         try:
-            result = report_analysis(filing_periods(loaded["facts_json"], f.Filing(**filing)))
+            report = f.Filing(**filing)
+            periods = filing_periods(loaded["facts_json"], report)
+            result = report_analysis(periods, history_for(loaded, report, periods))
         except Exception:  # noqa: BLE001 - logged, the section shows "unavailable"
             log.exception("Report reading failed")
             result = None

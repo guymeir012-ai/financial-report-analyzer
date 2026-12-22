@@ -151,6 +151,39 @@ def nvda_announced() -> dict[str, Any]:
     return json.loads((FIXTURES / "nvda_announced_quarter.json").read_text(encoding="utf-8"))
 
 
+YEAR_AGO_ACCN = "0001045810-25-000209"
+# the quarter two years back (ended 28.7.2024) as NVDA reported it: a year ago the company was already at stage 7
+NVDA_TWO_YEARS_BACK = {"Revenues": 30_040_000_000, "OperatingIncomeLoss": 18_642_000_000, "NetIncomeLoss": 16_599_000_000}
+
+
+def with_year_ago_report(submissions: dict[str, Any], facts: dict[str, Any], before: dict[str, float] | None = None,
+                         then: dict[str, float] | None = None) -> tuple[dict[str, Any], dict[str, Any]]:
+    """(submissions, facts) of NVDA with the 10-Q of the comparable quarter (ended 27.7.2025) on EDGAR.
+
+    `before` is the quarter two years back by tag (default: what NVDA reported), and `then` replaces the
+    comparable quarter as that report stated it (default: as the latest report states it). The page
+    reads from this report where the company stood a year ago.
+    """
+    import copy
+
+    submissions, facts = copy.deepcopy(submissions), copy.deepcopy(facts)
+    recent = submissions["filings"]["recent"]
+    row = {"form": "10-Q", "accessionNumber": YEAR_AGO_ACCN, "reportDate": "2025-07-27", "filingDate": "2025-08-27",
+           "primaryDocument": "nvda-20250727.htm"}
+    for column in recent:
+        recent[column].append(row.get(column, ""))
+    before = NVDA_TWO_YEARS_BACK if before is None else before
+    for tag in ("Revenues", "OperatingIncomeLoss", "NetIncomeLoss"):
+        entries = facts["facts"]["us-gaap"][tag]["units"]["USD"]
+        stated = next(x["val"] for x in entries
+                      if x["accn"] == LATEST_ACCN and (x.get("start"), x["end"]) == ("2025-04-28", "2025-07-27"))
+        base = {"accn": YEAR_AGO_ACCN, "fy": 2026, "fp": "Q2", "form": "10-Q", "filed": "2025-08-27"}
+        entries.append({"start": "2025-04-28", "end": "2025-07-27", "val": (then or {}).get(tag, stated), **base})
+        if tag in before:
+            entries.append({"start": "2024-04-29", "end": "2024-07-28", "val": before[tag], **base})
+    return submissions, facts
+
+
 def announced_company(submissions: dict[str, Any], facts: dict[str, Any], recorded: dict[str, Any],
                       rows: tuple = (ANNOUNCED_ROW,)) -> tuple[dict[str, Any], dict[str, Any]]:
     """(submissions, facts) of NVDA with the announcement pending and the year-ago 10-Q on EDGAR."""

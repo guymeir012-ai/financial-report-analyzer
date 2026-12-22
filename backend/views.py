@@ -562,6 +562,10 @@ def _niv_stage(stage: dict[str, Any]) -> dict[str, Any]:
     return {
         "from": start, "to": end, "known": end is not None,
         "moved": start is not None and end is not None and start != end,
+        # the same stage as a year ago, after standing at another one on the way: "came back", not "stayed"
+        "returned": stage.get("returned") is True and start is not None and start == end,
+        "fell_back": stage.get("fell_back") is True and start is not None and start == end,
+        "from_min": stage.get("from_at_least") if start is None else None,
         "to_he": stage.get("to_stage_he"), "verdict_he": stage.get("verdict_he"),
         "notes_he": list(stage.get("notes_he") or []),
     }

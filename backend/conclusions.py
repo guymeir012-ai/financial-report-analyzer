@@ -357,10 +357,16 @@ def _lead(basis: str | None, c: dict[str, Any] | None) -> tuple[str, str | None]
     top = ", הגבוה במודל" if end == 7 else ""
     known = isinstance(start, int) and not isinstance(start, bool)
     if not known:
-        return f"{who} בשלב {end}{top}", None
-    if end < start:
+        # where the company came from is not known: only the top stage is certainly not a step down
+        if end != 7:
+            return f"{who} בשלב {end}", None
+        move = f"{who} בשלב {end}{top}"
+    elif end < start:
         return f"{who} ירדה משלב {start} לשלב {end}", None
-    move = f"{who} נשארה בשלב {end}{top}" if end == start else f"{who} עלתה משלב {start} לשלב {end}{top}"
+    else:
+        stayed = ("חזרה לשלב" if stage.get("returned") is True
+                  else "שוב בשלב" if stage.get("fell_back") is True else "נשארה בשלב")
+        move = f"{who} {stayed} {end}{top}" if end == start else f"{who} עלתה משלב {start} לשלב {end}{top}"
     traits = []
     growth = c.get("revenue_growth_pct")
     if _finite(growth) and round(growth, 1) >= DOUBLE_DIGIT_GROWTH_PCT:
