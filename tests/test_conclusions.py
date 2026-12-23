@@ -22,6 +22,42 @@ def comparison(prior=(100, 70, 20, 10), current=(150, 90, 50, 30), previous_grow
     return c
 
 
+def guidance(**changes):
+    base = {"status": "found", "growth_pct": 27.7, "change_pct": -0.08, "low_pct": -4.2, "top_pct": 4.0,
+            "breaks_growth": False, "near_reported": True, "slows_growth": False, "year_ago": {"change_pct": 36.8}}
+    return base | changes
+
+
+def test_a_range_around_the_reported_quarter_is_a_point_to_follow_in_the_next_report():
+    # Texas Instruments, 21.10.2026 (Guy, 22.12.2026): no break of the growth assumption, a light to follow
+    side, item = k._guidance(guidance())
+    assert side == "check" and (item["key"], item["title"], item["to"], item["tone"]) == ("guidance", "צופה הכנסות סביב הרבעון שדווח", "guidance", "neutral")
+    assert item["text"] == ("הצפי לרבעון הבא נע בין ירידה של 4.2% לעלייה של 4.0% מול ההכנסות של הרבעון שדווח. "
+                            "ההכנסות גדלו ב-27.7% מול הרבעון המקביל אשתקד. "
+                            "בדוח הבא שווה לבדוק אם החברה עמדה בצפי, בכמה, ומה הצפי להמשך.")
+    assert item["value"] is None and "שובר" not in item["text"]
+    assert "ההכנסות יותר מהוכפלו" in k._guidance(guidance(growth_pct=131.1))[1]["text"]
+
+
+@pytest.mark.parametrize("changes", [
+    {"near_reported": False}, {"status": "none"}, {"top_pct": 0.04}, {"top_pct": -1.0}, {"low_pct": 0.5}, {"change_pct": 0.3},
+    {"growth_pct": 9.9}, {"top_pct": None}, {"low_pct": float("nan")}, {"growth_pct": None},
+])
+def test_the_point_about_a_range_is_written_only_from_numbers_that_say_it(changes):
+    assert k._guidance(guidance(**changes)) is None
+
+
+def test_each_state_of_the_guidance_has_its_own_point():
+    slower = k._guidance(guidance(near_reported=False, slows_growth=True, change_pct=1.9, low_pct=1.0, top_pct=2.8,
+                                  year_ago={"change_pct": 6.3}))
+    assert slower[1]["title"] == "צופה האטה בצמיחה" and "גבוה ב-6.3%" in slower[1]["text"]
+    fall = k._guidance(guidance(near_reported=False, breaks_growth=True, change_pct=-4.0, top_pct=-2.0))
+    assert fall[1]["title"] == "צופה ירידה בהכנסות"
+    # the slower point is written only for a growth company, whatever the flag beside it says
+    assert k._guidance(guidance(near_reported=False, slows_growth=True, change_pct=1.9, growth_pct=9.9,
+                                year_ago={"change_pct": 6.3})) is None
+
+
 def view(*bases):
     return {"comparisons": [{"basis": b} for b in bases]}
 

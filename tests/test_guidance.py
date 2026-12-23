@@ -99,7 +99,25 @@ def test_a_growth_company_that_guides_below_the_quarter_it_reported():
     (None, -9.2, False, False), (36.2, None, False, False), (True, -9.2, False, False), ("36", -9.2, False, False),
 ])
 def test_the_growth_assumption(growth, change, floor, flagged):
-    assert g.breaks_growth(growth, change, floor) is flagged
+    # a single figure, or a range whose top is the reported quarter at most: the top is passed as the middle
+    assert g.breaks_growth(growth, change, change, floor) is flagged
+    assert g.near_reported(growth, change, change, floor) is False
+
+
+@pytest.mark.parametrize("growth, change, top, breaks, near", [
+    (27.7, -0.1, 4.0, False, True),        # Texas Instruments, 21.10.2026: the reported quarter is inside the range
+    (50.3, -1.7, 0.4, False, True), (36.2, -9.2, 0.1, False, True), (10.0, -0.1, 0.06, False, True),
+    (36.2, -9.2, -5.0, True, False),       # the whole range is under the reported quarter
+    (36.2, -9.2, 0.0, True, False), (36.2, -9.2, 0.04, True, False),       # a top that is the reported quarter aims no higher
+    (36.2, 0.0, 4.0, False, False), (36.2, 2.0, 4.0, False, False), (36.2, -0.04, 4.0, False, False),   # no fall in the middle
+    (9.94, -0.1, 4.0, False, False),       # not a double-digit grower
+    (None, -0.1, 4.0, False, False), (36.2, None, 4.0, False, False), (36.2, -0.1, None, False, False),
+    (36.2, -0.1, True, False, False), (36.2, -0.1, "4", False, False),
+])
+def test_a_range_that_the_reported_quarter_lies_inside(growth, change, top, breaks, near):
+    assert g.breaks_growth(growth, change, top, False) is breaks
+    assert g.near_reported(growth, change, top, False) is near
+    assert g.breaks_growth(growth, change, top, True) is False and g.near_reported(growth, change, top, True) is False
 
 
 def test_a_stable_company_that_guides_lower_is_not_flagged():
@@ -107,9 +125,16 @@ def test_a_stable_company_that_guides_lower_is_not_flagged():
     assert out["status"] == "found" and round(out["change_pct"], 1) == -9.2 and out["breaks_growth"] is False
 
 
-def test_a_range_whose_middle_is_under_the_reported_quarter_is_flagged_even_when_its_top_is_above():
+def test_a_range_whose_middle_is_under_the_reported_quarter_and_whose_top_is_above_it_is_not_a_break():
+    # Guy, 22.12.2026: "the middle of the range can mislead, because the guidance aims higher too"
     out = build(Sec(document("For the third quarter of 2026, the Company expects revenue of $970 million to $1,000 million.")))
-    assert round(out["change_pct"], 1) == -0.6 and round(out["top_pct"], 1) == 0.9 and out["breaks_growth"] is True
+    assert round(out["change_pct"], 1) == -0.6 and round(out["top_pct"], 1) == 0.9 and round(out["low_pct"], 1) == -2.1
+    assert out["breaks_growth"] is False and out["near_reported"] is True and out["slows_growth"] is False
+
+
+def test_a_range_that_is_all_under_the_reported_quarter_breaks_the_assumption():
+    out = build(Sec(document("For the third quarter of 2026, the Company expects revenue of $900 million to $980 million.")))
+    assert round(out["top_pct"], 1) < 0 and out["breaks_growth"] is True and out["near_reported"] is False
 
 
 # ---------- the same assumption without a fall: growth that drops under double digits ----------
@@ -126,6 +151,16 @@ def test_a_range_whose_middle_is_under_the_reported_quarter_is_flagged_even_when
 ])
 def test_growth_that_drops_under_double_digits(growth, change, year_ago, floor, flagged):
     assert g.slows_growth(growth, change, year_ago, floor) is flagged
+
+
+@pytest.mark.parametrize("change, top", [(-0.6, 0.9), (-0.6, 0.0), (-0.6, -0.3), (-0.04, 4.0), (0.0, 4.0), (1.9, 3.0)])
+def test_of_the_three_rules_about_the_guidance_no_two_are_true_together(change, top):
+    # a range around the reported quarter with single-digit growth over a year earlier is still only "around":
+    # whether that growth should decide there too is a question for Guy, and nothing is inferred
+    rules = (g.breaks_growth(36.2, change, top, False), g.near_reported(36.2, change, top, False),
+             g.slows_growth(36.2, change, 6.3, False))
+    assert sum(rules) <= 1
+    assert g.slows_growth(36.2, -0.6, 6.3, False) is False
 
 
 def slower_company(year_ago_quarter=950 * M):

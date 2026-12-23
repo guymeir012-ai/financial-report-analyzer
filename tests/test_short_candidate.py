@@ -21,7 +21,7 @@ from backend.views import build_guidance_view, build_niv_view, format_move
 from tests import guidance_corpus as corpus
 from tests.conftest import TEST_UA
 from tests.test_accounts import main_of, saved_page
-from tests.test_guidance_page import HIGHER, LOWER, SLOWER, page, release, signed_in, site, slower
+from tests.test_guidance_page import AROUND, HIGHER, LOWER, SLOWER, page, release, signed_in, site, slower
 from tests.test_pages import FORBIDDEN_WORDS, LEAKS, text_of
 from tests.test_reaction import CASES, FAR_FUTURE, Bars
 from tests.test_reaction_page import Finnhub, Tiingo, bars, frozen_today  # noqa: F401
@@ -115,9 +115,14 @@ def reaction_of(change=-0.12, quarter=0.03, year=-0.20, **extra):
             "filing": {"filing_date": "2026-08-25"}} | extra
 
 
-def guidance_of(change=5.0, growth=30.0, breaks=False, slows=False, year_ago=40.0, **extra):
+def guidance_of(change=5.0, growth=30.0, breaks=False, slows=False, year_ago=40.0, low=None, top=None, near=False, **extra):
+    """A single figure unless `low` and `top` are given: the two ends of the range against the reported quarter."""
     return {"status": g.FOUND, "change_pct": change, "growth_pct": growth, "breaks_growth": breaks, "slows_growth": slows,
+            "low_pct": change if low is None else low, "top_pct": change if top is None else top, "near_reported": near,
             "year_ago": None if year_ago is None else {"change_pct": year_ago}} | extra
+
+
+NEAR = dict(change=-0.1, low=-4.2, top=4.0, near=True, growth=27.7, year_ago=36.8)     # Texas Instruments, 21.10.2026
 
 
 def shown_of(guidance):
@@ -131,7 +136,14 @@ def shown_of(guidance):
         return {"status": "unchecked"}
     size, direction = format_move(change / 100)
     view = {"status": "found", "floor": floor, "change": {"change": size, "direction": direction}, "year_ago": None,
-            "flag": guidance.get("breaks_growth") is True and round(change, 1) < 0 and not floor}
+            "flag": guidance.get("breaks_growth") is True and round(change, 1) < 0 and not floor, "range": None, "near": False}
+    low, top = guidance.get("low_pct", change), guidance.get("top_pct", change)
+    if low != top:
+        ends = {name: dict(zip(("change", "direction"), format_move(end / 100))) for name, end in (("low", low), ("top", top))}
+        view["range"] = ends
+        view["near"] = (guidance.get("near_reported") is True and not view["flag"] and not floor
+                        and (direction, ends["low"]["direction"], ends["top"]["direction"]) == ("down", "down", "up")
+                        and round(change, 1) < 0 and round(low, 1) < 0 < round(top, 1))
     year_ago = (guidance.get("year_ago") or {}).get("change_pct")
     if year_ago is not None:
         twin, twin_direction = format_move(year_ago / 100)
@@ -215,6 +227,99 @@ def test_guidance_under_the_quarter_of_a_company_that_is_not_growing_is_written_
     # it decides nothing, so it never hides expenses that rose: more bad news is not a weaker answer
     both = candidate(comparison(growth=5.0, efficiency=(0.7, 0.9)), guidance=guidance_of(change=-9.0, growth=5.0))
     assert (both["status"], both["reason"]) == (sc.UNDECIDED, sc.EXPENSES_ROSE)
+
+
+# ---------- a range that the reported quarter lies inside (Guy, 22.12.2026) ----------
+
+def test_a_range_around_the_reported_quarter_is_written_and_decides_nothing():
+    # Texas Instruments, 21.10.2026: 5.8 to 6.3 billion against 6.055 reported, after growth of 27.7%. It was type 1 before
+    out = candidate(comparison(), guidance=guidance_of(**NEAR))
+    assert (out["status"], out["reason"], out["low_pct"], out["top_pct"]) == (sc.UNDECIDED, sc.GUIDANCE_NEAR, -4.2, 4.0)
+    view = sc.build_candidate_view(out)
+    assert view["lead"] + view["join"] + view["title"] == "הצפי נע סביב הרבעון שדווח, ולכן אי אפשר להכריע"
+    assert view["text"].startswith("המניה ירדה 12.0% אחרי דוח שנראה חזק, והצפי לרבעון הבא נע בין ירידה של 4.2% "
+                                   "לעלייה של 4.0% מול ההכנסות של הרבעון שדווח.")
+    # the note is the one Guy approved on 20.12.2026, unchanged; what to follow in the next report is a line of its own
+    assert view["note"] == sc.LOWER_AFTER_A_RISE_HE and "מתבטל" not in view["note"]
+    assert view["follow"] == "בדוח הבא שווה לבדוק אם החברה עמדה בצפי, בכמה, ומה הצפי להמשך."
+    after_a_fall = sc.build_candidate_view(candidate(comparison(), reaction=reaction_of(quarter=-0.05, year=-0.20),
+                                                     guidance=guidance_of(**NEAR)))
+    assert (after_a_fall["note"], after_a_fall["follow"]) == (sc.LOWER_HE, sc.NEXT_REPORT_HE)
+    # no other line of the card has it
+    for other in (guidance_of(), guidance_of(change=-4.0, low=-6.0, top=-2.0, breaks=True)):
+        assert sc.build_candidate_view(candidate(comparison(), guidance=other))["follow"] is None
+
+
+def test_a_range_that_is_all_under_the_reported_quarter_is_still_type_1():
+    whole = guidance_of(change=-4.0, low=-6.0, top=-2.0, breaks=True)
+    assert candidate(comparison(), guidance=whole)["reason"] == sc.GUIDANCE_FALL
+    # and so is a range whose top is the reported quarter itself: it aims no higher
+    assert candidate(comparison(), guidance=guidance_of(change=-2.0, low=-4.0, top=0.0, breaks=True))["reason"] == sc.GUIDANCE_FALL
+
+
+def test_a_range_around_the_quarter_is_not_the_slower_guidance_whatever_the_growth_over_a_year_earlier():
+    # not inferred: whether single-digit growth over a year earlier decides here too is a question for Guy
+    out = candidate(comparison(), guidance=guidance_of(**NEAR | {"year_ago": 6.3}))
+    assert (out["status"], out["reason"]) == (sc.UNDECIDED, sc.GUIDANCE_NEAR)
+    # and a result that claims both is believed for neither emphasis: the block beside it shows none
+    out = candidate(comparison(), guidance=guidance_of(**NEAR | {"year_ago": 6.3, "slows": True}))
+    assert (out["status"], out["reason"]) == (sc.UNDECIDED, sc.GUIDANCE_NEAR)
+
+
+def test_a_weak_report_and_rising_expenses_come_before_a_range_around_the_quarter():
+    near = guidance_of(**NEAR)
+    assert candidate(comparison(start=7, end=6), guidance=near)["reason"] == sc.STAGE_DROP
+    assert candidate(comparison(efficiency=(0.7, 0.9)), guidance=near)["reason"] == sc.EXPENSES_ROSE
+    # a company at the start of its road: the range is written and nothing is decided
+    early = comparison(start=3, end=3, growth=80.0, net=(-10.0, -40.0), efficiency=(2.0, 3.0))
+    out = candidate(early, guidance=near)
+    assert (out["status"], out["reason"], out["strong_report"]) == (sc.UNDECIDED, sc.GUIDANCE_NEAR, False)
+    # and the line survives the last check of the page, beside the reading of a company at the start
+    early_reading = {"comparisons": [{"basis": "quarter", "stage": {"from": 3, "to": 3, "from_min": None}}]}
+    shown = sc.build_candidate_view(out)
+    reaction_view = {"status": "ok", "change": shown["reaction"]["change"], "direction": "down",
+                     "before": [{"key": w["key"], "change": w["change"], "direction": w["direction"]} for w in shown["before"]]}
+    kept = sc.clean_candidate_view(copy.deepcopy(shown), reaction_view, shown_of(near), early_reading)
+    assert kept is not None and kept["reason"] == sc.GUIDANCE_NEAR and "שנראה חזק" not in kept["text"]
+    assert candidate(early, reaction=reaction_of(change=0.3), guidance=near) is None
+
+
+@pytest.mark.parametrize("edit", [
+    {"near": False}, {"low": -4.2, "top": -0.3, "near": True}, {"change": 0.2}, {"floor": True}, {"low": float("nan")},
+])
+def test_a_range_is_around_the_quarter_only_when_its_own_numbers_say_so(edit):
+    out = candidate(comparison(), guidance=guidance_of(**NEAR | edit))
+    assert out is None or out["reason"] != sc.GUIDANCE_NEAR
+
+
+def test_the_line_about_a_range_needs_both_the_rule_and_the_block_on_the_page():
+    result, block = guidance_of(**NEAR), shown_of(guidance_of(**NEAR))
+    assert sc._near_reported(result, block)["reason"] == sc.GUIDANCE_NEAR
+    assert sc._near_reported(result | {"near_reported": False}, block) is None
+    assert sc._near_reported(result, block | {"near": False}) is None
+    assert sc._near_reported(result, block | {"flag": True}) is None and sc._near_reported(result, None) is None
+
+
+def test_a_stored_line_about_a_range_needs_that_range_beside_it():
+    view, reaction, beside, reading = kind("near")
+    assert beside["near"] is True and (view["low"], view["top"]) == ("4.2%", "4.0%")
+    assert sc.clean_candidate_view(copy.deepcopy(view), reaction, beside, reading) == view
+    for guidance in (None, {"status": "none"}, beside | {"near": False}, beside | {"flag": True}, beside | {"floor": True},
+                     beside | {"range": None}, beside | {"range": beside["range"] | {"top": {"change": "4.1%", "direction": "up"}}},
+                     beside | {"range": beside["range"] | {"top": {"change": "4.0%", "direction": "down"}}},
+                     beside | {"range": beside["range"] | {"low": {"change": "4.2%", "direction": "up"}}}):
+        assert sc.clean_candidate_view(copy.deepcopy(view), reaction, guidance, reading) is None
+    for edit in ({"low": "4.3%"}, {"top": HOSTILE}, {"low": None}, {"top": "4"}):
+        assert sc.clean_candidate_view(copy.deepcopy(view) | edit, reaction, beside, reading) is None
+    # the other lines about the guidance cannot stand beside it either
+    fall, fall_reaction, _, fall_reading = kind("fall")
+    assert sc.clean_candidate_view(copy.deepcopy(fall), fall_reaction, beside, fall_reading) is None
+    lower, lower_reaction, lower_beside, lower_reading = kind("lower")
+    assert sc.clean_candidate_view(copy.deepcopy(lower), lower_reaction, lower_beside, lower_reading) == lower
+    as_near = beside | {"change": lower_beside["change"]}
+    assert sc.clean_candidate_view(copy.deepcopy(lower), lower_reaction, as_near, lower_reading) is None
+    none_found, _, _, _ = kind("undecided")
+    assert sc.clean_candidate_view(copy.deepcopy(none_found), reaction, beside, reading) is None
 
 
 def test_a_floor_under_the_quarter_is_not_a_guidance_that_fell():
@@ -440,6 +545,7 @@ KINDS = {
     "slower": (comparison(), guidance_of(change=4.0, slows=True, year_ago=6.3, growth=36.2), reaction_of()),
     "lower": (comparison(start=5, end=6, growth=5.0), guidance_of(change=-9.0, growth=5.0), reaction_of()),
     "lower_unknown": (comparison(start=2, end=3), guidance_of(change=-9.0, growth=None), reaction_of()),
+    "near": (comparison(), guidance_of(**NEAR), reaction_of()),
     "expenses": (comparison(efficiency=(0.7, 0.9)), guidance_of(), reaction_of()),
     "expenses_lower": (comparison(growth=5.0, efficiency=(0.7, 0.9)), guidance_of(change=-9.0, growth=5.0), reaction_of()),
     "expenses_floor": (comparison(efficiency=(0.7, 0.9)), guidance_of(change=-5.0, floor=True), reaction_of()),
@@ -665,6 +771,25 @@ def test_a_fall_with_no_reason_is_left_undecided_and_points_at_the_news(nvda_sub
     assert 'id="news"' in html
 
 
+def test_a_range_around_the_reported_quarter_is_left_undecided_on_the_page(nvda_submissions, nvda_facts, nvda_announced,
+                                                                           frozen_today):  # noqa: F811
+    # 93.1 to 96.9 billion against 96.22 reported: the same page was "type 1" before Guy's ruling of 22.12.2026
+    html = page(nvda_submissions, nvda_facts, nvda_announced, document=AROUND)
+    shown = cross(html)
+    assert 'data-status="undecided" data-reason="guidance_near"' in shown
+    assert '<p class="say-lead">הצפי נע סביב הרבעון שדווח, ולכן <mark>אי אפשר להכריע</mark></p>' in shown
+    assert plain(shown).count("להכריע") == 1 and "סוג 1" not in shown and "שובר" not in shown
+    assert ("המניה ירדה 10.0% אחרי דוח שנראה חזק, והצפי לרבעון הבא נע בין ירידה של 3.2% לעלייה של 0.7% "
+            "מול ההכנסות של הרבעון שדווח. ברבעון הקודם המניה עלתה 25.0%, וב-12 החודשים האחרונים עלתה 25.0%.") in plain(shown)
+    note = f'<p class="cross-note">{sc.LOWER_AFTER_A_RISE_HE} <a href="#news">לחדשות על החברה</a></p>'
+    follow = f'<p class="cross-note">{sc.NEXT_REPORT_HE}</p>'
+    assert note in shown and follow in shown and shown.index(note) < shown.index(follow)
+    assert shown.count('class="cross-note"') == 2
+    # the point to check says the same, in the same numbers, and nothing on the page says the assumption is broken
+    assert "צופה הכנסות סביב הרבעון שדווח" in html and "נע בין ירידה של 3.2% לעלייה של 0.7%" in html
+    assert "שובר את הנחת הצמיחה" not in html and 'data-flag="near"' in html
+
+
 def test_expenses_that_rose_say_the_verdict_once_on_the_page(nvda_submissions, nvda_facts, nvda_announced, frozen_today,  # noqa: F811
                                                              monkeypatch):
     monkeypatch.setattr(sc, "_expenses_rose", lambda comparison: {"reason": sc.EXPENSES_ROSE, "was": 80.1, "now": 84.5})
@@ -704,7 +829,7 @@ def test_a_crash_in_the_cross_check_never_breaks_the_page(nvda_submissions, nvda
     assert "The cross-check of the report with the reaction failed" in caplog.text
 
 
-@pytest.mark.parametrize("document", [LOWER, HIGHER])
+@pytest.mark.parametrize("document", [LOWER, HIGHER, AROUND])
 def test_the_page_keeps_its_rules_with_the_line_on_it(nvda_submissions, nvda_facts, nvda_announced, frozen_today, document):  # noqa: F811
     app, _ = site(nvda_submissions, nvda_facts, nvda_announced, document=document)
     resp = app.test_client().get("/summary/NVDA")
@@ -719,7 +844,7 @@ def test_the_page_keeps_its_rules_with_the_line_on_it(nvda_submissions, nvda_fac
 
 # ---------- the line in a saved analysis ----------
 
-@pytest.mark.parametrize("document, status", [(LOWER, "type1"), (HIGHER, "undecided")])
+@pytest.mark.parametrize("document, status", [(LOWER, "type1"), (HIGHER, "undecided"), (AROUND, "undecided")])
 def test_a_saved_page_shows_the_line_exactly_as_it_was_seen(nvda_submissions, nvda_facts, nvda_announced, frozen_today,  # noqa: F811
                                                              document, status):
     http, stub = signed_in(nvda_submissions, nvda_facts, nvda_announced, document=document)

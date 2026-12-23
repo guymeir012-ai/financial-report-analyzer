@@ -24,16 +24,22 @@ announcement to read, whether the figure may be shown, and what it is compared w
    figure that cannot be checked this way, because the revenue of the reported quarter is missing
    ("unchecked").
 6. The growth assumption (lesson 17): a company whose revenue grew by double digits and that guides
-   to less revenue than it has just reported: the middle of the range is below the reported quarter,
-   which is Niv's own comparison. Niv gave no threshold for the size of the fall, and none is added
-   ("it is not a matter of much or little", and a move from 40% growth to 1% is the same in his logic),
-   so a range whose top is above the reported quarter is flagged too. Whether a company is a growth
-   company is decided by the growth rate alone; the sector is not looked at.
-7. The same assumption without a fall (our inference from the lesson, approved by Guy on 19.12.2026):
+   to less revenue than it has just reported. Niv gave no threshold for the size of the fall, and
+   none is added ("it is not a matter of much or little"). What counts as guiding to less is Guy's
+   ruling of 22.12.2026, which replaced the middle of the range as the only test: the whole range is
+   at or under the reported quarter. "The middle of the range can mislead, because the guidance
+   aims higher too."
+7. A range that the reported quarter lies inside (the middle is under it and the top is above it) is
+   "very moderate growth, perhaps standing still, nothing drastic" (Guy, on Texas Instruments): it
+   does not break the assumption and decides nothing. It is a light to follow in the next report
+   (`near_reported`). Whether a company is a growth company is decided by the growth rate alone; the
+   sector is not looked at.
+8. The same assumption without a fall (our inference from the lesson, approved by Guy on 19.12.2026):
    a company whose revenue grew by double digits, whose guidance is not below the reported quarter,
-   and whose guidance is less than double-digit growth over the same quarter a year earlier. The
-   threshold is the one Niv uses for a growth company (`niv_method.DOUBLE_DIGIT_GROWTH_PCT`); the
-   comparison with a year earlier is ours.
+   and whose guidance is less than double-digit growth over the same quarter a year earlier. The threshold is the one Niv uses for a growth company
+   (`niv_method.DOUBLE_DIGIT_GROWTH_PCT`); the comparison with a year earlier is ours. It does not
+   cover a range the reported quarter lies inside: that range is item 7 and decides nothing. Whether
+   single-digit growth over a year earlier should decide there too is a question for Guy, not ours.
 
 Nothing is estimated. A figure that was found and is in doubt is not shown, and the page says that
 no clear guidance was found ("unclear"), which is not the same as finding none ("none").
@@ -255,14 +261,31 @@ def read_exhibits(client: Any, cik: Any, accession: str, reported: int | None, p
 
 # ---------- the block ----------
 
-def breaks_growth(growth_pct: Any, change_pct: Any, floor: bool) -> bool:
+def _grower(growth_pct: Any) -> bool:
+    return _number(growth_pct) and round(growth_pct, 1) >= niv.DOUBLE_DIGIT_GROWTH_PCT
+
+
+def breaks_growth(growth_pct: Any, change_pct: Any, top_pct: Any, floor: bool) -> bool:
     """Lesson 17: a company growing by double digits whose guidance is below the revenue it has just reported.
 
-    `change_pct` is the middle of the range (or the single figure) against the reported quarter, in percent.
+    `change_pct` is the middle of the range (or the single figure) and `top_pct` the top of the range
+    (the same figure when there is one), each against the reported quarter, in percent. The whole
+    range is at or under the reported quarter: a range that aims above it is `near_reported`.
     """
-    if floor or not _number(growth_pct) or not _number(change_pct):
+    if floor or not _number(change_pct) or not _number(top_pct):
         return False
-    return round(growth_pct, 1) >= niv.DOUBLE_DIGIT_GROWTH_PCT and round(change_pct, 1) < 0
+    return _grower(growth_pct) and round(change_pct, 1) < 0 and round(top_pct, 1) <= 0
+
+
+def near_reported(growth_pct: Any, change_pct: Any, top_pct: Any, floor: bool) -> bool:
+    """A double-digit grower whose range has the reported quarter inside it: the middle under, the top above.
+
+    Guy, 22.12.2026: it decides nothing, and it is a light to follow in the next report.
+    `breaks_growth` and this one are never both true.
+    """
+    if floor or not _number(change_pct) or not _number(top_pct):
+        return False
+    return _grower(growth_pct) and round(change_pct, 1) < 0 and round(top_pct, 1) > 0
 
 
 def slows_growth(growth_pct: Any, change_pct: Any, year_ago_pct: Any, floor: bool) -> bool:
@@ -270,11 +293,11 @@ def slows_growth(growth_pct: Any, change_pct: Any, year_ago_pct: Any, floor: boo
     over the same quarter a year earlier.
 
     `year_ago_pct` is the middle of the range (or the single figure) against that quarter, in percent.
-    A fall from the reported quarter is `breaks_growth`, and the two are never both true.
+    A middle under the reported quarter is `breaks_growth` or `near_reported`: no two of the three are ever both true.
     """
-    if floor or not all(_number(value) for value in (growth_pct, change_pct, year_ago_pct)):
+    if floor or not all(_number(value) for value in (change_pct, year_ago_pct)):
         return False
-    return (round(growth_pct, 1) >= niv.DOUBLE_DIGIT_GROWTH_PCT and round(change_pct, 1) >= 0
+    return (_grower(growth_pct) and round(change_pct, 1) >= 0
             and round(year_ago_pct, 1) < niv.DOUBLE_DIGIT_GROWTH_PCT)
 
 
@@ -325,14 +348,16 @@ def build_guidance(loaded: dict[str, Any], filing: dict[str, Any], client: Any, 
         log.info("Guidance of %s not shown: %s", announcement.get("accession"), EQUALS_REPORTED)
         return out | {"status": UNCLEAR, "reason": EQUALS_REPORTED}
     top = niv.guidance_growth_pct(guidance.high, figures["revenue"])
+    bottom = niv.guidance_growth_pct(guidance.low, figures["revenue"])
     change = niv.guidance_growth_pct(middle, figures["revenue"])
-    if not _number(top) or not _number(change):
+    if not _number(top) or not _number(bottom) or not _number(change):
         return out | {"status": UNCHECKED, "reason": NO_REPORTED}
     out.update({"status": FOUND, "low": guidance.low, "high": guidance.high, "middle": middle, "floor": guidance.floor,
                 "quote": guidance.quote, "exhibit_url": exhibit_url, "year_ago": None,
                 "reported": {"revenue": figures["revenue"], "end": figures["end"]},
-                "change_pct": change, "top_pct": top, "growth_pct": figures["growth_pct"],
-                "breaks_growth": breaks_growth(figures["growth_pct"], change, guidance.floor), "slows_growth": False})
+                "change_pct": change, "top_pct": top, "low_pct": bottom, "growth_pct": figures["growth_pct"],
+                "breaks_growth": breaks_growth(figures["growth_pct"], change, top, guidance.floor),
+                "near_reported": near_reported(figures["growth_pct"], change, top, guidance.floor), "slows_growth": False})
     year_ago_end = _day(figures["year_ago_end"])
     if year_ago_end is not None:
         twin = quarter_after(loaded.get("facts_json"), loaded.get("cik"), figures["concepts"], year_ago_end,

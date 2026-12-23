@@ -342,8 +342,9 @@ def create_app(client: SecClient | None = None, finnhub: Any = _UNSET, tiingo: A
         a = build_announcement_view(announcement_for(loaded, filing, valuation), analysed=n["announced"])
         r, reaction = reaction_for(loaded, filing)
         g, guidance = guidance_for(loaded, filing, reaction, reading)
-        # the line about the guidance points at the emphasised block: it is written only when the page shows one
-        emphasised = bool(g and (g.get("flag") or (g.get("year_ago") or {}).get("flag")))
+        # the line about the guidance points at a block that says something (an emphasis, or a range around the
+        # reported quarter): it is written only when the page shows one
+        emphasised = bool(g and (g.get("flag") or (g.get("year_ago") or {}).get("flag") or g.get("near")))
         views = {"s": s, "v": v, "n": n, "w": w, "a": a, "k": conclusions_for(reading, analysis, valuation, guidance if emphasised else None),
                  "r": r, "g": g, "c": candidate_for(reaction, guidance, reading, filing, r, g)}
         save_state = accounts.save(s["ticker"], s["company"], filing, views) if accounts else None

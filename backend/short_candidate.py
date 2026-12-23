@@ -10,6 +10,8 @@ report says (`niv_method.py`, read here and never changed) and what the company 
    guidance is read. Guidance that breaks the growth assumption (either emphasis of `guidance.py`) is
    the reason: type 1. Otherwise expenses that rose faster than revenue are the reason (our
    inference from the lesson: today even fast growth is punished when the expenses rise). Otherwise
+   a range of guidance that has the reported quarter inside it (Guy, 22.12.2026) is written beside
+   the fall as a light to follow in the next report, and decides nothing. Otherwise
    guidance under the reported quarter of a company that is not growing by a double digit is written
    beside the fall and decides nothing: the growth-assumption test is for growth companies only.
    Otherwise nothing was found, and the answer is "cannot decide": no reason is made up.
@@ -41,7 +43,7 @@ import re
 from typing import Any
 
 from backend import guidance as g
-from backend.conclusions import primary_comparison
+from backend.conclusions import NEXT_REPORT_HE, primary_comparison
 from backend.niv_method import DOUBLE_DIGIT_GROWTH_PCT
 from backend.views import _SHOWN_MOVE, _finite, _one_of, _shown, format_move
 
@@ -53,9 +55,10 @@ STAGE_DROP, REVENUE_FELL, TURNED_TO_LOSS = "report_stage", "report_revenue", "re
 REPORT_REASONS = frozenset({STAGE_DROP, REVENUE_FELL, TURNED_TO_LOSS})
 GUIDANCE_FALL, GUIDANCE_SLOWER, EXPENSES_ROSE = "guidance_fall", "guidance_slower", "efficiency"
 NONE_FOUND, GUIDANCE_LOWER, GUIDANCE_EXPLAINS = "none_found", "guidance_lower", "guidance_explains"
+GUIDANCE_NEAR = "guidance_near"         # the reported quarter lies inside the range of the guidance (Guy, 22.12.2026)
 REASONS = {
     TYPE_1: REPORT_REASONS | {GUIDANCE_FALL, GUIDANCE_SLOWER},
-    UNDECIDED: frozenset({NONE_FOUND, GUIDANCE_LOWER, EXPENSES_ROSE}),
+    UNDECIDED: frozenset({NONE_FOUND, GUIDANCE_LOWER, GUIDANCE_NEAR, EXPENSES_ROSE}),
     NOT_A_CANDIDATE: frozenset({GUIDANCE_EXPLAINS}),
 }
 READ, NOT_GIVEN, NOT_CHECKED = "read", "none", "unchecked"     # what became of the guidance when no reason was found
@@ -152,6 +155,23 @@ def _broken_assumption(guidance: dict[str, Any], shown: dict[str, Any]) -> dict[
     return None
 
 
+def _near_reported(guidance: dict[str, Any], shown: dict[str, Any]) -> dict[str, Any] | None:
+    """A growth company whose range has the reported quarter inside it: written, a light to follow, and decides nothing.
+
+    Guy, 22.12.2026, on a middle 0.1% under the reported quarter with a top 4.0% above it: "the middle
+    of the range can mislead, because the guidance aims higher too... nothing drastic, so for now it
+    cannot be decided; it lights a lamp and we follow it in the next report".
+    """
+    low, top = guidance.get("low_pct"), guidance.get("top_pct")
+    if not shown or shown.get("near") is not True or _emphasised(shown) or shown.get("floor"):
+        return None
+    if guidance.get("near_reported") is not True or not _finite(low) or not _finite(top):
+        return None
+    if round(guidance["change_pct"], 1) >= 0 or round(low, 1) >= 0 or round(top, 1) <= 0:
+        return None
+    return {"reason": GUIDANCE_NEAR, "low_pct": low, "top_pct": top}
+
+
 def _lower_without_growth(guidance: dict[str, Any], shown: dict[str, Any]) -> dict[str, Any] | None:
     """Guidance under the reported quarter that the growth-assumption test does not cover: written, and decides nothing."""
     if not shown or _emphasised(shown) or shown.get("floor") or (shown.get("change") or {}).get("direction") != "down":
@@ -219,6 +239,7 @@ def build_candidate(reaction: dict[str, Any] | None, guidance: dict[str, Any] | 
     state, read, shown = _read_guidance(guidance, shown_guidance)
     broken = _broken_assumption(read, shown) if state == READ else None
     lower = _lower_without_growth(read, shown) if state == READ else None
+    lower = (_near_reported(read, shown) if state == READ else None) or lower
     if at_the_start(start, end, floor):
         # losses and rising expenses are not a weak report here; only the company's own guidance can be the reason
         if direction != "down":
@@ -331,6 +352,7 @@ def words(view: dict[str, Any]) -> dict[str, str | None]:
 
     `lead` is the reason and `title` is the classification: the page writes them as one line that
     opens with the reason, with `join` between them (a colon, or a space after "ולכן": the verdict is said once). `text` is the reaction, the numbers behind the reason and what came before.
+    `follow` is what to look for in the next report, on its own line under the note.
     """
     who, against = _WHO[view["basis"] == "announced"], _AGAINST[view["basis"]]
     status, reason = view["status"], view["reason"]
@@ -347,6 +369,10 @@ def words(view: dict[str, Any]) -> dict[str, str | None]:
     elif reason == GUIDANCE_LOWER:
         lead = "הצפי נמוך מהרבעון שדווח, ולכן"
         text = f"{opening}, {lower}.{_growth_words(view)}"
+    elif reason == GUIDANCE_NEAR:
+        lead = "הצפי נע סביב הרבעון שדווח, ולכן"
+        text = (f"{opening}, והצפי לרבעון הבא נע בין ירידה של {view['low']} לעלייה של {view['top']} "
+                f"מול ההכנסות של הרבעון שדווח.")
     elif reason in REPORT_REASONS:
         lead = f"{who['explains']} את הירידה"
         text = f"{opening}, ו{_weak_words(view, against, as_noun=False)}."
@@ -357,13 +383,14 @@ def words(view: dict[str, Any]) -> dict[str, str | None]:
         lead = "הצפי שובר את הנחת הצמיחה"
         text = f"{opening}, {lower if reason == GUIDANCE_FALL else _slower_words(view)}."
     rose_before = any(window["direction"] == "up" for window in view["before"])
-    if reason in (GUIDANCE_LOWER, EXPENSES_ROSE):
+    if reason in (GUIDANCE_LOWER, GUIDANCE_NEAR, EXPENSES_ROSE):
         undecided = LOWER_AFTER_A_RISE_HE if rose_before else LOWER_HE
     else:
         undecided = AFTER_A_RISE_HE if rose_before else UNDECIDED_HE
     note = {TYPE_1: cancel_note(reason), UNDECIDED: undecided}.get(status)
     return {"title": TITLES[status], "lead": lead, "join": " " if lead.endswith("ולכן") else ": ",
-            "text": text + _before_words(view["before"]), "note": note}
+            "text": text + _before_words(view["before"]), "note": note,
+            "follow": NEXT_REPORT_HE if reason == GUIDANCE_NEAR else None}
 
 
 # ---------- the view, and the view read back from a saved analysis ----------
@@ -401,6 +428,9 @@ def build_candidate_view(result: dict[str, Any] | None) -> dict[str, Any] | None
             growth = result.get("growth_pct")
             view.update({"growth": None if growth is None else _pct(growth),
                          "growth_direction": None if growth is None else "down" if growth < 0 else "up" if growth > 0 else "flat"})
+    elif reason == GUIDANCE_NEAR:
+        # written exactly as the guidance block writes the two ends of its range
+        view.update({"low": format_move(result["low_pct"] / 100)[0], "top": format_move(result["top_pct"] / 100)[0]})
     elif reason == GUIDANCE_SLOWER:
         year_ago, direction = format_move(result["year_ago_pct"] / 100)
         view.update({"year_ago": year_ago, "year_ago_direction": direction,
@@ -458,7 +488,7 @@ def _may_stand(status: str, reason: str, weak: Any, stage: tuple[Any, Any], floo
     start, end = stage
     told = weak.get("reason") if status == NOT_A_CANDIDATE and isinstance(weak, dict) else reason
     if at_the_start(start, end, floor):
-        return reason in (GUIDANCE_FALL, GUIDANCE_SLOWER, GUIDANCE_LOWER)
+        return reason in (GUIDANCE_FALL, GUIDANCE_SLOWER, GUIDANCE_LOWER, GUIDANCE_NEAR)
     if _whole(start) and _whole(end) and end < start:
         return told == STAGE_DROP                       # a fall of a stage is the first sign: nothing else is said of it
     if not _whole(end):
@@ -536,8 +566,17 @@ def clean_candidate_view(block: Any, reaction_view: dict[str, Any] | None, guida
                 view.update({"growth": growth, "growth_direction": direction})
             else:
                 return None
-            if found.get("floor") or _emphasised(found):
-                return None
+            if found.get("floor") or _emphasised(found) or found.get("near"):
+                return None                 # a range around the reported quarter has its own line
+    elif reason == GUIDANCE_NEAR:
+        low, top = _shown(block.get("low"), _SHOWN_PCT), _shown(block.get("top"), _SHOWN_PCT)
+        ends = found.get("range") or {}
+        # the two ends of the range in the guidance block are what the line names, and that block says "inside the range"
+        if (low is None or top is None or found.get("near") is not True or _emphasised(found) or found.get("floor")
+                or ((ends.get("low") or {}).get("change"), (ends.get("low") or {}).get("direction")) != (low, "down")
+                or ((ends.get("top") or {}).get("change"), (ends.get("top") or {}).get("direction")) != (top, "up")):
+            return None
+        view.update({"low": low, "top": top})
     elif reason == GUIDANCE_SLOWER:
         year_ago, growth = _shown(block.get("year_ago"), _SHOWN_MOVE), _shown(block.get("growth"), _SHOWN_PCT)
         direction = _one_of(block.get("year_ago_direction"), _DIRECTIONS)

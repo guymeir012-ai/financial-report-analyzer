@@ -120,7 +120,8 @@ def page_outcome(guidance: dict[str, Any] | None) -> dict[str, Any] | None:
     return out | {
         "low": guidance["low"], "high": guidance["high"], "floor": guidance["floor"],
         "reported_revenue": (guidance["reported"] or {}).get("revenue"), "change_pct": _tenth(guidance["change_pct"]),
-        "top_pct": _tenth(guidance["top_pct"]), "growth_pct": _tenth(guidance["growth_pct"]),
+        "top_pct": _tenth(guidance["top_pct"]), "low_pct": _tenth(guidance["low_pct"]),
+        "growth_pct": _tenth(guidance["growth_pct"]), "near_reported": guidance["near_reported"],
         "year_ago_revenue": year_ago.get("revenue"), "year_ago_end": year_ago.get("end"),
         "year_ago_pct": _tenth(year_ago.get("change_pct")), "breaks_growth": guidance["breaks_growth"],
         "slows_growth": guidance["slows_growth"],

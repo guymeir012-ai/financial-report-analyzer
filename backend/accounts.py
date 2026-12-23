@@ -209,8 +209,9 @@ def unpack_snapshot(row: dict[str, Any]) -> dict[str, Any] | None:
     except (ValueError, RecursionError):
         return None
     k, g = clean_conclusions(snapshot.get("k")), clean_guidance_view(snapshot.get("g"))
-    if k and not (g and (g.get("flag") or (g.get("year_ago") or {}).get("flag"))):
-        # the line about the guidance points at the emphasised block: without that block it says nothing
+    if k and not (g and (g.get("flag") or (g.get("year_ago") or {}).get("flag") or g.get("near"))):
+        # the line about the guidance points at a block that says something (an emphasis, or a range around the
+        # reported quarter): without that block it says nothing
         k = k | {"check": [item for item in k["check"] if item.get("key") != "guidance"]}
     r = clean_reaction_view(snapshot.get("r"))
     return {"s": s, "v": v, "n": n, "w": w, "a": a, "k": k, "r": r, "g": g,
