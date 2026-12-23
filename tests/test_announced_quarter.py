@@ -78,7 +78,7 @@ def test_official_figures_of_the_year_ago_quarter_and_of_the_last_report():
 def test_no_official_year_ago_quarter_when_that_report_is_not_on_edgar():
     official = official_figures(FACTS, [LAST_10Q], READING)
     assert official.year_ago is None and official.previous_year_to_date is None
-    assert official_figures({}, [], READING) == aq.Official(None, None, None, None, {"then": None, "between": None})
+    assert official_figures({}, [], READING) == aq.Official(None, None, None, None, {"then": None, "between": None, "efficiency_before": []})
 
 
 def test_the_year_to_date_and_the_previous_quarter_need_the_report_right_before():
@@ -260,6 +260,16 @@ def test_every_number_names_the_announcement_as_its_source():
     official = sources["prior"]["revenue"]["values"][1]                         # what the year-ago number was checked against
     assert official["accession"] == YEAR_AGO_ACCN and official["concept"] == "Revenues" and official["value"] == 57_006 * M
     assert official["role_he"] == aq.ROLE_OFFICIAL_HE and official.get("kind") != "announcement"
+
+
+def test_the_comparison_carries_the_expenses_of_the_quarters_before_it():
+    official, verdict = passed()
+    assert assemble(READING, official, verdict, ANNOUNCEMENT, EXHIBIT_URL)["comparison"]["efficiency_before"] == official.history["efficiency_before"]
+    told = aq.Official(official.year_ago, official.last_report_end, official.previous_year_to_date, official.previous_quarter,
+                       {"then": None, "between": None, "efficiency_before": [(0.7, 0.72)]})
+    assert assemble(READING, told, verdict, ANNOUNCEMENT, EXHIBIT_URL)["comparison"]["efficiency_before"] == [(0.7, 0.72)]
+    alone = aq.Official(official.year_ago, official.last_report_end, official.previous_year_to_date, official.previous_quarter)
+    assert assemble(READING, alone, verdict, ANNOUNCEMENT, EXHIBIT_URL)["comparison"]["efficiency_before"] is None
 
 
 def test_a_line_that_was_not_verified_is_left_out_of_the_comparison():

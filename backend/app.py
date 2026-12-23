@@ -15,7 +15,7 @@ from backend.announced_quarter import build_announced_quarter
 from backend.announcement import build_announcement, pending_announcement
 from backend.conclusions import build_conclusions
 from backend.guidance import build_guidance
-from backend.next_report import build_next_report, clean_next_report
+from backend.next_report import build_next_report, clean_next_report, turning
 from backend.config import (
     ConfigError, get_finnhub_key, get_price_cache_dir, get_sec_cache_dir, get_sec_user_agent, get_tiingo_key, get_trusted_proxies,
 )
@@ -126,6 +126,7 @@ def create_app(client: SecClient | None = None, finnhub: Any = _UNSET, tiingo: A
     app.jinja_environment = DataEnvironment
     app.jinja_env.trim_blocks = True
     app.jinja_env.lstrip_blocks = True
+    app.jinja_env.filters["turning"] = turning
     holder: dict[str, Any] = {}
     lock = threading.Lock()
     accounts = setup_accounts(app, supabase, session_secret, site_url=site_url)

@@ -286,10 +286,14 @@ _KEEPS = {"ממשיכות לגדול": ("גדלו", "הוכפלו", "הן היו
           "ממשיך להצטמצם": ("קטן",)}
 
 
+_TRAILS = (None, [], [(0.7, 0.72)], [(0.7, 0.69)], [(0.7, 0.72), (0.7, 0.69)], [(0.7, 0.69)] * 9, [(0.7, 0.7)])
+
+
 @pytest.mark.parametrize("prior, current", list(_grid()))
 def test_every_line_is_one_question_in_the_products_words(prior, current):
     for basis, guidance, origin in itertools.product(("quarter", "annual", "year_to_date"), (None, shown_guidance()), (..., 4)):
         c = comparison(prior, current, origin=origin)
+        c["efficiency_before"] = _TRAILS[(len(basis) + (origin == 4) + (guidance is None) + int(sum(v or 0 for v in current))) % len(_TRAILS)]
         out = card(c, basis, guidance)
         if out is None:
             continue
@@ -305,6 +309,8 @@ def test_every_line_is_one_question_in_the_products_words(prior, current):
             assert not re.search(r"\d-\d", text) and "-מ" not in text       # no negative amount is written with a sign
             if basis != "quarter" and line["key"] != "guidance":
                 assert "רבעון" not in line["basis"]                          # a year is never called a quarter
+            if basis != "quarter":
+                assert "ברצף" not in line["basis"] and "הקודם" not in line["basis"]   # the run belongs to a quarterly comparison
             for keeps, moves in _KEEPS.items():
                 if keeps in line["question"]:
                     assert any(move in line["basis"] for move in moves), line
@@ -410,6 +416,131 @@ def test_a_stored_card_of_a_company_at_the_start_holds_the_revenue_line_only():
         assert clean_next_report(copy.deepcopy(whole), None, reading(start=start, end=end, floor=floor))["lines"] == [GROWTH, EXPENSES, NET]
 
 
+# ---------- efficiency over the quarters before ----------
+
+UP, DOWN, SAME = (0.70, 0.72), (0.70, 0.69), (0.70, 0.70)
+ROSE = "ברבעון הזה הן עלו מ-68.4 ל-68.9 דולר על כל 100 דולר הכנסות."
+FELL = "ברבעון הזה הן ירדו מ-70.0 ל-60.0 דולר על כל 100 דולר הכנסות."
+
+
+def with_trail(trail, costs=(68.4, 76.96)):
+    c = comparison(prior=(100, costs[0], 30, 27.5), current=(111.7, costs[1], 34, 30.7))
+    c["efficiency_before"] = trail
+    return c
+
+
+@pytest.mark.parametrize("trail, added", [
+    ([DOWN], " ברבעון הקודם ההוצאות ירדו מול הרבעון המקביל אשתקד."),                      # Apple, the fourth quarter of 2026
+    ([SAME, UP], " ברבעון הקודם ההוצאות לא השתנו מול הרבעון המקביל אשתקד."),
+    ([UP, DOWN], " זה הרבעון השני ברצף שההוצאות עולות מול הרבעון המקביל אשתקד."),
+    ([UP, UP, UP, UP, DOWN, UP], " זה הרבעון החמישי ברצף שההוצאות עולות מול הרבעון המקביל אשתקד."),     # Hims, the third quarter of 2026
+    ([UP, UP, SAME], " זה הרבעון השלישי ברצף שההוצאות עולות מול הרבעון המקביל אשתקד."),
+    ([UP], " זה לפחות הרבעון השני ברצף שההוצאות עולות מול הרבעון המקביל אשתקד."),          # the reports ran out: this long at least
+    ([UP] * 7, " זה לפחות הרבעון השמיני ברצף שההוצאות עולות מול הרבעון המקביל אשתקד."),
+    ([UP] * 12, " זה לפחות הרבעון השמיני ברצף שההוצאות עולות מול הרבעון המקביל אשתקד."),
+    ([UP] * 8, " זה לפחות הרבעון השמיני ברצף שההוצאות עולות מול הרבעון המקביל אשתקד."),
+    ([UP] * 7 + [DOWN], " זה הרבעון השמיני ברצף שההוצאות עולות מול הרבעון המקביל אשתקד."),          # known to be eight exactly (Microsoft, 2026)
+    ([UP] * 7 + [SAME], " זה הרבעון השמיני ברצף שההוצאות עולות מול הרבעון המקביל אשתקד."),
+    ([UP] * 7 + [None], " זה לפחות הרבעון השמיני ברצף שההוצאות עולות מול הרבעון המקביל אשתקד."),
+    ([UP, UP, None, UP], " זה לפחות הרבעון השלישי ברצף שההוצאות עולות מול הרבעון המקביל אשתקד."),       # not a measure: nothing behind it is counted
+    ([UP, (0.7, float("nan"))], " זה לפחות הרבעון השני ברצף שההוצאות עולות מול הרבעון המקביל אשתקד."),
+    ([(0.7001, 0.7004)], " ברבעון הקודם ההוצאות לא השתנו מול הרבעון המקביל אשתקד."),       # a move too small to be written is not a move
+    ([], ""), (None, ""), ("עולות", ""), ([None], ""), ([("a", "b")], ""), ([(0.7,)], ""), (7, ""),
+])
+def test_the_line_says_how_long_the_expenses_have_been_rising(trail, added):
+    line = lines(with_trail(trail))[1]
+    assert line[:3] == ("efficiency", "התייעלות", "האם ההוצאות חוזרות לרדת?") and line[3] == ROSE + added
+
+
+@pytest.mark.parametrize("trail, added", [
+    ([UP], " ברבעון הקודם ההוצאות עלו מול הרבעון המקביל אשתקד."),
+    ([DOWN, DOWN, UP], " זה הרבעון השלישי ברצף שההוצאות יורדות מול הרבעון המקביל אשתקד."),
+    ([DOWN] * 7, " זה לפחות הרבעון השמיני ברצף שההוצאות יורדות מול הרבעון המקביל אשתקד."),
+    ([DOWN] * 7 + [UP], " זה הרבעון השמיני ברצף שההוצאות יורדות מול הרבעון המקביל אשתקד."),
+    ([], ""),
+])
+def test_and_how_long_they_have_been_falling(trail, added):
+    line = lines(with_trail(trail, costs=(70, 67.02)))[1]
+    assert line[2:] == ("האם ההוצאות ממשיכות לרדת?", FELL + added)
+
+
+def test_expenses_that_did_not_move_say_nothing_about_the_quarters_before():
+    assert lines(with_trail([UP, UP], costs=(70, 78.19)))[1][3] == "ברבעון הזה הן נשארו 70.0 דולר על כל 100 דולר הכנסות."
+
+
+def test_the_quarters_before_are_followed_in_a_quarterly_comparison_only():
+    c = with_trail([UP, DOWN])
+    assert lines(c, "quarter")[1][3].endswith("זה הרבעון השני ברצף שההוצאות עולות מול הרבעון המקביל אשתקד.")
+    announced = build_next_report({"comparisons": [{"basis": "announced"}]}, None, {"comparison": c})
+    assert announced["lines"][1]["basis"].endswith("זה הרבעון השני ברצף שההוצאות עולות מול הרבעון המקביל אשתקד.")
+    for basis, period in (("annual", "בשנה הזאת"), ("year_to_date", "מתחילת השנה")):
+        assert lines(c, basis)[1][3] == f"{period} הן עלו מ-68.4 ל-68.9 דולר על כל 100 דולר הכנסות."
+
+
+def test_a_stored_efficiency_line_keeps_the_run_only_where_the_card_can_write_it():
+    def kept(question, said, basis="quarter"):
+        line = EXPENSES | {"question": question, "basis": said}
+        back = clean_next_report({"lines": [line]}, None, reading(basis))
+        return back is not None and back["lines"] == [line]
+    rising, falling = " זה הרבעון השלישי ברצף שההוצאות עולות מול הרבעון המקביל אשתקד.", " זה לפחות הרבעון השמיני ברצף שההוצאות יורדות מול הרבעון המקביל אשתקד."
+    assert kept(nr.Q_EXPENSES_RETURN, ROSE + rising) and kept(nr.Q_EXPENSES_KEEP, FELL + falling)
+    assert kept(nr.Q_EXPENSES_RETURN, ROSE + " ברבעון הקודם ההוצאות ירדו מול הרבעון המקביל אשתקד.")
+    assert kept(nr.Q_EXPENSES_RETURN, ROSE + " ברבעון הקודם ההוצאות לא השתנו מול הרבעון המקביל אשתקד.")
+    assert kept(nr.Q_EXPENSES_KEEP, FELL + " ברבעון הקודם ההוצאות עלו מול הרבעון המקביל אשתקד.", "announced")
+    # a run the other way, a quarter before that went the same way, a count the card never writes, two sentences
+    assert not kept(nr.Q_EXPENSES_RETURN, ROSE + falling) and not kept(nr.Q_EXPENSES_KEEP, FELL + rising)
+    assert not kept(nr.Q_EXPENSES_RETURN, ROSE + " ברבעון הקודם ההוצאות עלו מול הרבעון המקביל אשתקד.")
+    assert not kept(nr.Q_EXPENSES_KEEP, FELL + " ברבעון הקודם ההוצאות ירדו מול הרבעון המקביל אשתקד.")
+    assert not kept(nr.Q_EXPENSES_RETURN, ROSE + " זה הרבעון התשיעי ברצף שההוצאות עולות מול הרבעון המקביל אשתקד.")
+    assert kept(nr.Q_EXPENSES_RETURN, ROSE + " זה הרבעון השמיני ברצף שההוצאות עולות מול הרבעון המקביל אשתקד.")
+    assert not kept(nr.Q_EXPENSES_RETURN, ROSE + " זה הרבעון השלישי ברצף שהן עולות מול הרבעון המקביל אשתקד.")       # the words of an earlier draft
+    assert not kept(nr.Q_EXPENSES_RETURN, ROSE + " זה הרבעון הראשון ברצף שההוצאות עולות מול הרבעון המקביל אשתקד.")
+    assert not kept(nr.Q_EXPENSES_RETURN, ROSE + rising + rising) and not kept(nr.Q_EXPENSES_RETURN, ROSE + rising.strip())
+    assert not kept(nr.Q_EXPENSES_START, "ברבעון הזה הן נשארו 70.0 דולר על כל 100 דולר הכנסות." + rising)
+    # and never in a comparison of a year
+    yearly = ROSE.replace("ברבעון הזה", "בשנה הזאת")
+    assert kept(nr.Q_EXPENSES_RETURN, yearly, "annual") and not kept(nr.Q_EXPENSES_RETURN, yearly + rising, "annual")
+
+
+def test_the_run_is_read_from_the_reports_of_the_quarters_before():
+    from backend import stage_history as sh
+    from backend.niv_method import filing_periods, report_analysis
+    from tests.test_stage_history import Q1_25, Q2_25, Q3_25, company, quarter_report
+    def efficiency_line(*earlier):
+        facts, periodic = company(Q3_25, *earlier)
+        periods = filing_periods(facts, Q3_25[0])
+        result = report_analysis(periods, sh.build_history(facts, periodic, Q3_25[0], periods))
+        out = build_next_report({"comparisons": [{"basis": "quarter"}]}, result, None)
+        return next(line["basis"] for line in out["lines"] if line["key"] == "efficiency")
+    fell = "ברבעון הזה הן ירדו מ-75.0 ל-70.0 דולר על כל 100 דולר הכנסות."
+    assert efficiency_line(Q2_25, Q1_25) == fell + " זה לפחות הרבעון השלישי ברצף שההוצאות יורדות מול הרבעון המקביל אשתקד."
+    costly = quarter_report("0000000001-25-000002", 2025, 2, (140, 20, 10), (110, 25, 12))
+    assert efficiency_line(costly, Q1_25) == fell + " ברבעון הקודם ההוצאות עלו מול הרבעון המקביל אשתקד."
+    assert efficiency_line(Q1_25) == fell and efficiency_line() == fell             # a gap right behind the quarter: nothing is said
+
+
+# ---------- the word that tells "keeps" from "returns" ----------
+
+QUESTIONS = [value for name, value in vars(nr).items() if name.startswith("Q_")] + [nr.MET_GUIDANCE_HE]
+
+
+@pytest.mark.parametrize("question", QUESTIONS)
+def test_a_question_is_split_around_one_word_and_nothing_is_lost(question):
+    before, word, after = nr.turning(question)
+    assert before + word + after == question
+    assert bool(word) == any(part in question for part in ("ממשיכ", "ממשיך", "חוזר"))
+    if word:
+        assert before.endswith(" ") and after.startswith(" ") and " " not in word
+
+
+def test_the_two_questions_that_read_alike_differ_in_the_underlined_word():
+    assert nr.turning(nr.Q_EXPENSES_KEEP) == ("האם ההוצאות ", "ממשיכות", " לרדת?")
+    assert nr.turning(nr.Q_EXPENSES_RETURN) == ("האם ההוצאות ", "חוזרות", " לרדת?")
+    assert nr.turning(nr.Q_NET_KEEPS)[1] == "ממשיך" and nr.turning(nr.Q_NET_RETURNS)[1] == "חוזר" and nr.turning(nr.Q_BACK_TO_NET)[1] == "חוזרת"
+    assert nr.turning(nr.Q_EXPENSES_START) == (nr.Q_EXPENSES_START, "", "")
+    assert nr.turning(None) == ("", "", "") and nr.turning("<b>חוזרות</b>") == ("<b>חוזרות</b>", "", "")
+
+
 # ---------- on the page ----------
 
 def section(html: str) -> str | None:
@@ -419,6 +550,14 @@ def section(html: str) -> str | None:
 
 def plain(html: str) -> str:
     return " ".join(re.sub(r"<[^>]+>", " ", html).split())
+
+
+def test_the_word_is_underlined_on_the_page_and_the_sentence_reads_the_same(nvda_submissions, nvda_facts, nvda_announced, frozen_today):  # noqa: F811
+    card = section(page(nvda_submissions, nvda_facts, nvda_announced, document=AROUND))
+    marked = re.findall(r'<em class="turn">([^<]+)</em>', card)
+    assert marked and all(word.startswith(("ממשיכ", "ממשיך", "חוזר")) for word in marked)
+    assert len(marked) == sum(1 for q in QUESTIONS if q in plain(card) and nr.turning(q)[1])
+    assert "style=" not in card and "<em" not in card.replace('<em class="turn">', "")
 
 
 def test_the_card_stands_between_the_cross_check_and_the_conclusions(nvda_submissions, nvda_facts, nvda_announced, frozen_today):  # noqa: F811
@@ -445,7 +584,8 @@ def test_the_card_is_on_every_page_whatever_the_guidance_says(nvda_submissions, 
     assert shown and re.findall(r'data-line="(\w+)"', shown)[0] == first
     assert html.index('id="next-report"') < html.index('id="conclusions"')
     if first == "growth":
-        assert "האם ההכנסות ממשיכות לגדול בקצב דו-ספרתי?" in shown and "עומדת בצפי" not in html
+        assert "האם ההכנסות ממשיכות לגדול בקצב דו-ספרתי?" in plain(shown) and "עומדת בצפי" not in html
+        assert 'האם ההכנסות <em class="turn">ממשיכות</em> לגדול בקצב דו-ספרתי?' in shown
 
 
 def test_a_saved_analysis_shows_the_same_card(nvda_submissions, nvda_facts, nvda_announced, frozen_today):  # noqa: F811

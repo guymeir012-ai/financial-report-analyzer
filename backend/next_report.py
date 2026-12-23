@@ -14,7 +14,11 @@ What each line asks:
 1. Revenue. When the page shows the company's guidance for the next quarter, the question is Guy's
    (22.12.2026): does the company meet it, by how much, and what does it guide to next. Without
    guidance the question is about the growth itself, against Niv's double digits.
-2. Efficiency: whether the expenses keep falling, or fall again.
+2. Efficiency: whether the expenses keep falling, or fall again. In a quarterly comparison the line
+   also says how long they have been moving that way, each quarter against the same quarter a year
+   earlier (Guy on Apple, 20.12.2026: one quarter of slightly higher expenses says little before the
+   quarters before it are seen). The run is counted from the earlier reports and never across a gap:
+   where the reports run out it is written as "at least".
 3. Profit. The question follows what the profit lines did in this report: a net profit that grew, one
    that only just appeared, an operating profit that is not yet a net profit, an operating loss.
    [Our inference] The order comes from Niv's seven-stage model (an operating profit is stage 5, a
@@ -59,6 +63,10 @@ _PERIOD_HE = {"quarter": "ברבעון הזה", "announced": "ברבעון הז�
 _AGAINST_HE = {"quarter": "מול הרבעון המקביל אשתקד", "announced": "מול הרבעון המקביל אשתקד",
                "year_to_date": "מול התקופה המקבילה אשתקד", "annual": "מול השנה הקודמת"}
 _PER_HE = "דולר על כל 100 דולר הכנסות"
+_QUARTERLY = ("quarter", "announced")           # the comparisons whose earlier quarters are followed
+_NTH_HE = {2: "השני", 3: "השלישי", 4: "הרביעי", 5: "החמישי", 6: "השישי", 7: "השביעי", 8: "השמיני"}
+_MOVING_HE = {1: "עולות", -1: "יורדות"}
+_MOVED_HE = {1: "עלו", -1: "ירדו", 0: "לא השתנו"}
 _UNDER_A_MILLION_HE = "פחות ממיליון דולר"
 
 # the questions, each written once: the builders and the list of what a stored card may say use the same ones
@@ -92,6 +100,21 @@ def _finite(value: Any) -> bool:
 
 def _number(value: float) -> str:
     return f"{abs(value):,.1f}"
+
+
+_TURN = re.compile(r"(.* )(ממשיכות|ממשיך|חוזרות|חוזרת|חוזר)( .*)")
+
+
+def turning(question: Any) -> tuple[str, str, str]:
+    """A question as (before, the word that tells "keeps" from "returns", after), for the page to underline it.
+
+    Two questions that differ in this word alone read alike ("ממשיכות לרדת", "חוזרות לרדת");
+    a question without such a word comes back whole, with nothing to underline.
+    """
+    if not isinstance(question, str):
+        return "", "", ""
+    found = _TURN.fullmatch(question)
+    return found.groups() if found else (question, "", "")
 
 
 def _line(key: str, question: str, basis: str) -> dict[str, str]:
@@ -159,15 +182,50 @@ def _revenue_line(comparison: dict[str, Any], period: str, against: str) -> dict
 
 # ---------- efficiency ----------
 
-def _efficiency_line(comparison: dict[str, Any], period: str) -> dict[str, str] | None:
+def _per_100(share: float) -> float:
+    return round(share * 100, 1)
+
+
+def _way(was: float, now: float) -> int:
+    """1 when the expenses for 100 dollars of revenue rose, -1 when they fell, 0 when they are written the same."""
+    return (now > was) - (now < was)
+
+
+def _run_he(way: int, before: Any) -> str:
+    """How long the expenses have been moving this way, from the quarters before this one; "" when they do not tell.
+
+    `before` is `stage_history.efficiency_before()`: (a year earlier, that quarter) for each earlier
+    quarter, the latest first, ending where the reports do.
+    """
+    if way == 0 or not isinstance(before, (list, tuple)):
+        return ""
+    against, longest = _AGAINST_HE["quarter"], max(_NTH_HE)
+    quarters = 1
+    for pair in before:
+        if not (isinstance(pair, (list, tuple)) and len(pair) == 2 and all(_finite(share) for share in pair)):
+            break                                            # not a measure: what lies behind it is not counted
+        then = _way(_per_100(pair[0]), _per_100(pair[1]))
+        if then != way:
+            if quarters == 1:
+                return f" ברבעון הקודם ההוצאות {_MOVED_HE[then]} {against}."
+            return f" זה הרבעון {_NTH_HE[quarters]} ברצף שההוצאות {_MOVING_HE[way]} {against}."
+        if quarters == longest:
+            break                                            # longer than the card counts
+        quarters += 1
+    # the run did not end in what was read: it is this long at least
+    return f" זה לפחות הרבעון {_NTH_HE[quarters]} ברצף שההוצאות {_MOVING_HE[way]} {against}." if quarters > 1 else ""
+
+
+def _efficiency_line(comparison: dict[str, Any], period: str, quarterly: bool = False) -> dict[str, str] | None:
     prior, current = comparison.get("efficiency_prior"), comparison.get("efficiency_current")
     if not _finite(prior) or not _finite(current):
         return None
-    was, now = round(prior * 100, 1), round(current * 100, 1)
+    was, now = _per_100(prior), _per_100(current)
+    run = _run_he(_way(was, now), comparison.get("efficiency_before")) if quarterly else ""
     if now < was:
-        return _line("efficiency", Q_EXPENSES_KEEP, f"{period} הן ירדו מ-{_number(was)} ל-{_number(now)} {_PER_HE}.")
+        return _line("efficiency", Q_EXPENSES_KEEP, f"{period} הן ירדו מ-{_number(was)} ל-{_number(now)} {_PER_HE}.{run}")
     if now > was:
-        return _line("efficiency", Q_EXPENSES_RETURN, f"{period} הן עלו מ-{_number(was)} ל-{_number(now)} {_PER_HE}.")
+        return _line("efficiency", Q_EXPENSES_RETURN, f"{period} הן עלו מ-{_number(was)} ל-{_number(now)} {_PER_HE}.{run}")
     return _line("efficiency", Q_EXPENSES_START, f"{period} הן נשארו {_number(now)} {_PER_HE}.")
 
 
@@ -266,7 +324,7 @@ def build_next_report(reading_view: dict[str, Any] | None, result: dict[str, Any
     stage = comparison.get("stage") or {}
     lines = [guidance_line(guidance_shown) or _revenue_line(comparison, period, against)]
     if not at_the_start(stage.get("from_stage"), stage.get("to_stage"), stage.get("from_at_least")):
-        lines += [_efficiency_line(comparison, period), _profit_line(comparison, period)]
+        lines += [_efficiency_line(comparison, period, basis in _QUARTERLY), _profit_line(comparison, period)]
     lines = [line for line in lines if line][:MAX_LINES]
     return {"lines": lines} if lines else None
 
@@ -278,7 +336,18 @@ _AMOUNT = rf"{_N} (?:מיליון|מיליארד) דולר"
 _FROM_TO = rf"מ-(?:{_AMOUNT}|{_N}) ל-{_AMOUNT}"
 
 
-def _forms(period: str, against: str) -> dict[str, list[tuple[str, re.Pattern[str]]]]:
+def _run_form(way: int, quarterly: bool) -> str:
+    """The form of what `_run_he` adds to a line whose expenses moved this way; nothing outside a quarterly comparison."""
+    if not quarterly:
+        return ""
+    nth = "|".join(_NTH_HE.values())
+    others = "|".join(word for moved, word in _MOVED_HE.items() if moved != way)
+    against = re.escape(_AGAINST_HE["quarter"])
+    return (rf"(?: זה (?:לפחות )?הרבעון (?:{nth}) ברצף שההוצאות {_MOVING_HE[way]} {against}\."
+            rf"| ברבעון הקודם ההוצאות (?:{others}) {against}\.)?")
+
+
+def _forms(period: str, against: str, quarterly: bool = False) -> dict[str, list[tuple[str, re.Pattern[str]]]]:
     """Every (question, form of the sentence under it) the builders above can write for one comparison, by line key."""
     p, a, per = re.escape(period), re.escape(against), re.escape(_PER_HE)
     small = re.escape(_UNDER_A_MILLION_HE)
@@ -294,8 +363,8 @@ def _forms(period: str, against: str) -> dict[str, list[tuple[str, re.Pattern[st
         "growth": [(Q_GROWTH_KEEPS, rf"{p} הן (?:יותר מהוכפלו|גדלו ב-{_N}%) {a}\."),
                    (Q_GROWTH_REACHES, rf"{p} ההכנסות גדלו ב-{_N}% {a}\."),
                    (Q_GROWTH_RETURNS, rf"{p} הן (?:כמעט לא השתנו|ירדו ב-{_N}%) {a}\.")],
-        "efficiency": [(Q_EXPENSES_KEEP, rf"{p} הן ירדו מ-{_N} ל-{_N} {per}\."),
-                       (Q_EXPENSES_RETURN, rf"{p} הן עלו מ-{_N} ל-{_N} {per}\."),
+        "efficiency": [(Q_EXPENSES_KEEP, rf"{p} הן ירדו מ-{_N} ל-{_N} {per}\.{_run_form(-1, quarterly)}"),
+                       (Q_EXPENSES_RETURN, rf"{p} הן עלו מ-{_N} ל-{_N} {per}\.{_run_form(1, quarterly)}"),
                        (Q_EXPENSES_START, rf"{p} הן נשארו {_N} {per}\.")],
         "net_income": [(Q_NET_KEEPS, rf"{p} הוא גדל (?:{_FROM_TO}|מעט, ל-{_AMOUNT})\."),
                        (Q_NET_GROWS, rf"{p} הוא היה {_AMOUNT}\."),
@@ -333,7 +402,7 @@ def clean_next_report(block: Any, guidance_shown: dict[str, Any] | None = None,
     basis, (start, end), floor = _first_comparison(reading_view)
     if basis not in _PERIOD_HE:
         return None
-    forms = _forms(_PERIOD_HE[basis], _AGAINST_HE[basis])
+    forms = _forms(_PERIOD_HE[basis], _AGAINST_HE[basis], basis in _QUARTERLY)
     revenue_only = at_the_start(start, end, floor)
     kept: list[dict[str, str]] = []
     seen: set[str] = set()

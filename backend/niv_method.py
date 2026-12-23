@@ -551,6 +551,8 @@ def report_analysis(periods: dict[str, Any], history: dict[str, Any] | None = No
         result["comparisons"][basis] = compare(*pair, origin=ALONE if origins is None else origins.get(basis))
         if basis == "quarter":
             note_between(result["comparisons"][basis]["stage"], (history or {}).get("between"))
+            # the same measure in the quarters before this one, the latest first (`stage_history.efficiency_before`)
+            result["comparisons"][basis]["efficiency_before"] = (history or {}).get("efficiency_before")
         if basis == "year_to_date":
             result["comparisons"][basis]["months"] = periods.get("year_to_date_months")
         previous = periods.get("previous_quarter") if basis == "quarter" else None

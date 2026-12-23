@@ -222,6 +222,7 @@ def assemble(reading: Reading, official: Official, verdict: Verdict, announcemen
     comparison = niv.compare(prior, current,
                              niv.ALONE if history is None else niv.origin_stage(prior, history.get("then")))
     niv.note_between(comparison["stage"], (history or {}).get("between"))
+    comparison["efficiency_before"] = (history or {}).get("efficiency_before")
     if official.previous_quarter:
         comparison["previous_quarter"] = {
             **official.previous_quarter,

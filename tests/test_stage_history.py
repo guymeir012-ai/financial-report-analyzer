@@ -349,7 +349,7 @@ def history_of(current, *earlier):
 
 
 def test_the_origin_of_a_quarter_comes_from_the_report_of_the_same_quarter_a_year_earlier():
-    assert history_of(Q3_25, Q3_24) == {"origins": {"quarter": 7}, "between": None}
+    assert history_of(Q3_25, Q3_24) == {"origins": {"quarter": 7}, "between": None, "efficiency_before": []}
     assert history_of(Q3_25, Q3_24_SLOW)["origins"] == {"quarter": 6}
 
 
@@ -388,7 +388,7 @@ def test_a_filing_with_no_readable_date_is_passed_over():
     facts, periodic = company(Q3_25, Q3_24)
     periods = filing_periods(facts, Q3_25[0])
     assert sh.build_history(facts, [*periodic, broken], Q3_25[0], periods)["origins"]["quarter"] == 7
-    assert sh.build_history({}, [], Q3_25[0], {"quarter": None}) == {"origins": {}, "between": None}
+    assert sh.build_history({}, [], Q3_25[0], {"quarter": None}) == {"origins": {}, "between": None, "efficiency_before": None}
 
 
 def test_the_six_months_are_placed_only_by_six_months():
@@ -452,10 +452,117 @@ def test_the_announced_quarter_is_placed_by_the_same_reports():
     facts, periodic = company(Q3_24, Q1_25, Q2_25)
     found = sh.announced_history(facts, periodic, date(2024, 9, 30), date(2025, 9, 30))
     assert origin_stage(found["then"][1], found["then"]) == 7 and found["between"] is None
-    assert sh.announced_history(facts, periodic, date(2023, 9, 30), date(2024, 9, 30)) == {"then": None, "between": None}
-    assert sh.announced_history({}, [], date(2024, 9, 30), date(2025, 9, 30)) == {"then": None, "between": None}
+    assert sh.announced_history(facts, periodic, date(2023, 9, 30), date(2024, 9, 30)) == {"then": None, "between": None, "efficiency_before": []}
+    assert sh.announced_history({}, [], date(2024, 9, 30), date(2025, 9, 30)) == {"then": None, "between": None, "efficiency_before": []}
     whole, reports = company(Q3_24, Q1_25, Q2_25, quarter_report("0000000001-24-000004", 2024, 3, (0, 0, 0), (0, 0, 0), shift_days=92))
     assert sh.announced_history(whole, reports, date(2024, 9, 30), date(2025, 9, 30))["between"] is None
+
+
+# ---------- the expenses of the quarters before ----------
+
+def spent(*reports, before="2025-09-30", started="2025-07-01"):
+    facts, periodic = company(*reports)
+    return [(round(was * 100, 1), round(then * 100, 1)) for was, then in sh.efficiency_before(facts, periodic, before, started)]
+
+
+def report_of(accn, start, end, now, ago, filed_as=None):
+    """A 10-Q of any quarter: (filing, fact rows), with the same days a year earlier."""
+    year_ago = lambda day: date.fromisoformat(day).replace(year=date.fromisoformat(day).year - 1).isoformat()  # noqa: E731
+    filing = make_filing(accession=accn, report_date=filed_as or end, filing_date=date.fromordinal(date.fromisoformat(end).toordinal() + 30).isoformat())
+    return filing, rows(accn, start, end, now) + rows(accn, year_ago(start), year_ago(end), ago)
+
+
+Q2_25_COSTLY = quarter_report("0000000001-25-000002", 2025, 2, (140, 20, 10), (110, 25, 12))
+Q2_25_NO_EXPENSES = quarter_report("0000000001-25-000002", 2025, 2, (140, None, 21), (110, 25, 12))
+
+
+def test_the_expenses_of_each_quarter_before_come_from_its_own_report_the_latest_first():
+    # (revenue - operating income) / revenue: 140 and 40 against 110 and 25, then 130 and 35 against 105 and 22
+    assert spent(Q3_25, Q2_25, Q1_25) == [(77.3, 71.4), (79.0, 73.1)]
+    assert spent(Q1_25, Q3_25, Q2_25_COSTLY) == [(77.3, 85.7), (79.0, 73.1)]       # the order of the filings does not matter
+    assert spent(Q3_25) == [] and spent() == []                                     # the quarter itself is not one of them
+
+
+def test_the_list_ends_at_the_first_quarter_that_is_missing():
+    assert spent(Q3_25, Q1_25) == []                                                # the second quarter is missing: nothing behind it counts
+    assert spent(Q3_25, Q2_25_NO_EXPENSES, Q1_25) == []                             # its expenses cannot be measured
+    assert spent(Q3_25, Q2_25, Q1_25, before="2025-10-31", started="2025-08-01") == []     # a month off: not the quarter before
+    assert spent(Q3_25, Q2_25, Q1_25, before="nonsense") == [] and spent(Q3_25, Q2_25, before=None) == []
+    assert spent(Q3_25, Q2_25, Q1_25, started=None) == [] and spent(Q3_25, Q2_25, Q1_25, started="nonsense") == []
+    undated = (make_filing(accession="0000000001-25-000099", report_date=""), [])
+    assert spent(Q3_25, Q2_25, undated) == [(77.3, 71.4)]
+
+
+def test_a_quarter_and_a_month_that_no_report_covers_is_not_the_quarter_before():
+    """FedEx, 2026: the fiscal year moved, and June lies between the report that ended in May and the quarter that began in July.
+
+    122 days between the two ends is the length a long quarter could have, so the ends alone do not tell.
+    """
+    until_may = report_of("0000000001-25-000041", "2025-03-01", "2025-05-31", (140, 20, 10), (110, 25, 12))
+    until_february = report_of("0000000001-25-000042", "2024-12-01", "2025-02-28", (130, 20, 10), (105, 22, 11))
+    assert spent(Q3_25, until_may, until_february) == []
+    # the same reports behind a quarter that began in June are the quarters before it
+    assert spent(until_may, until_february, before="2025-08-31", started="2025-06-01") == [(77.3, 85.7), (79.0, 84.6)]
+    # and a gap further back ends the list there
+    assert spent(Q3_25, Q2_25, until_february) == [(77.3, 71.4)]
+
+
+def test_one_quarter_filed_twice_is_read_once():
+    again = quarter_report("0000000001-25-000092", 2025, 2, (140, 40, 21), (110, 25, 12))
+    assert spent(Q3_25, Q2_25, again, Q1_25) == [(77.3, 71.4), (79.0, 73.1)]
+    # two filings for one quarter whose period ends a few days apart
+    days_later = quarter_report("0000000001-25-000093", 2025, 2, (140, 20, 10), (110, 25, 12), shift_days=3)
+    assert spent(Q3_25, days_later, Q2_25, Q1_25) == [(77.3, 85.7), (79.0, 73.1)]
+
+
+def test_a_filing_that_cannot_be_measured_gives_way_to_another_filing_for_the_same_quarter():
+    again = quarter_report("0000000001-25-000092", 2025, 2, (140, 40, 21), (110, 25, 12))
+    for order in ((Q3_25, Q2_25_NO_EXPENSES, again, Q1_25), (Q3_25, again, Q2_25_NO_EXPENSES, Q1_25)):
+        assert spent(*order) == [(77.3, 71.4), (79.0, 73.1)]
+    assert spent(Q3_25, Q2_25_NO_EXPENSES, Q1_25) == []
+
+
+def test_a_report_whose_quarter_ended_on_another_day_is_not_the_quarter_before():
+    odd = report_of("0000000001-25-000051", "2025-03-05", "2025-06-05", (140, 40, 21), (110, 25, 12), filed_as="2025-06-30")
+    assert spent(Q3_25, odd, Q1_25) == []
+
+
+def test_a_problem_in_reading_the_quarters_before_leaves_the_stage_as_it_is(monkeypatch):
+    def broken(*args):
+        raise RuntimeError("an old report that cannot be read")
+    whole = history_of(Q3_25, Q3_24, Q2_25, Q1_25)
+    monkeypatch.setattr(sh, "efficiency_before", broken)
+    harmed = history_of(Q3_25, Q3_24, Q2_25, Q1_25)
+    assert harmed == whole | {"efficiency_before": None} and whole["origins"] == {"quarter": 7} and len(whole["efficiency_before"]) == 2
+    facts, periodic = company(Q3_24, Q1_25, Q2_25)
+    found = sh.announced_history(facts, periodic, date(2024, 9, 30), date(2025, 9, 30))
+    assert found["efficiency_before"] is None and found["then"] is not None
+
+
+def test_no_more_than_two_years_are_followed():
+    def weeks(n):
+        end = date.fromordinal(date(2025, 9, 28).toordinal() - 91 * n)
+        accn = f"0000000001-25-0001{n:02d}"
+        filing = make_filing(accession=accn, report_date=end.isoformat(), filing_date=date.fromordinal(end.toordinal() + 30).isoformat())
+        start, ago = date.fromordinal(end.toordinal() - 90), date.fromordinal(end.toordinal() - 364)
+        return filing, (rows(accn, start.isoformat(), end.isoformat(), (150, 45, 25))
+                        + rows(accn, date.fromordinal(ago.toordinal() - 90).isoformat(), ago.isoformat(), (120, 30, 15)))
+    assert len(spent(*(weeks(n) for n in range(0, 12)), before="2025-09-28", started="2025-06-30")) == sh.EFFICIENCY_QUARTERS == 8
+
+
+def test_the_reading_of_a_report_carries_the_quarters_before_with_the_quarterly_comparison():
+    facts, periodic = company(Q3_25, Q2_25, Q1_25)
+    periods = filing_periods(facts, Q3_25[0])
+    result = report_analysis(periods, sh.build_history(facts, periodic, Q3_25[0], periods))
+    trail = result["comparisons"]["quarter"]["efficiency_before"]
+    assert [(round(a * 100, 1), round(b * 100, 1)) for a, b in trail] == [(77.3, 71.4), (79.0, 73.1)]
+    assert report_analysis(periods)["comparisons"]["quarter"]["efficiency_before"] is None      # no history: nothing is said
+    # a quarter that was only announced begins where the same quarter a year earlier did
+    facts, periodic = company(Q3_24, Q1_25, Q2_25)
+    found = sh.announced_history(facts, periodic, date(2024, 9, 30), date(2025, 9, 30))
+    assert [round(b * 100, 1) for _, b in found["efficiency_before"]] == [71.4, 73.1]
+    without, reports = company(Q1_25, Q2_25)                                                    # no report of a year ago: no first day
+    assert sh.announced_history(without, reports, date(2024, 9, 30), date(2025, 9, 30))["efficiency_before"] == []
 
 
 # ---------- the page ----------
@@ -570,7 +677,8 @@ FY24_SLOW = annual_report("0000000001-25-000010", 2024, (320, 90, 50), (300, 60,
 
 
 def test_an_annual_report_places_the_year_and_the_fourth_quarter_by_the_annual_report_before_it():
-    assert history_of(FY25, FY24, Q1_25, Q2_25, Q3_25) == {"origins": {"quarter": 7, "annual": 7}, "between": [7, 7, 7]}
+    whole = history_of(FY25, FY24, Q1_25, Q2_25, Q3_25)
+    assert whole["origins"] == {"quarter": 7, "annual": 7} and whole["between"] == [7, 7, 7]
     # the year before grew by 6.7% only: the year came from stage 6, and its fourth quarter (85 against 105) lost revenue
     slow = history_of(FY25, FY24_SLOW)
     assert slow["origins"]["annual"] == 6 and slow["between"] is None
