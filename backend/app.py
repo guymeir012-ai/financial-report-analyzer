@@ -15,6 +15,7 @@ from backend.announced_quarter import build_announced_quarter
 from backend.announcement import build_announcement, pending_announcement
 from backend.conclusions import build_conclusions
 from backend.guidance import build_guidance
+from backend.next_report import build_next_report, clean_next_report
 from backend.config import (
     ConfigError, get_finnhub_key, get_price_cache_dir, get_sec_cache_dir, get_sec_user_agent, get_tiingo_key, get_trusted_proxies,
 )
@@ -285,6 +286,17 @@ def create_app(client: SecClient | None = None, finnhub: Any = _UNSET, tiingo: A
             log.exception("The cross-check of the report with the reaction failed")
             return None
 
+    def next_report_for(reading: tuple[dict[str, Any], Any, Any], g: dict[str, Any] | None) -> dict[str, Any] | None:
+        """What to look for in the next report; a problem here never takes the page down, the card is simply not shown.
+
+        `g` is the guidance block as the page shows it: the line about the guidance is written from it.
+        """
+        try:
+            return clean_next_report(build_next_report(*reading, g), g, reading[0])
+        except Exception:  # noqa: BLE001 - logged
+            log.exception("The next-report card failed")
+            return None
+
     def is_api() -> bool:
         return request.path.startswith("/api/")
 
@@ -346,7 +358,8 @@ def create_app(client: SecClient | None = None, finnhub: Any = _UNSET, tiingo: A
         # reported quarter): it is written only when the page shows one
         emphasised = bool(g and (g.get("flag") or (g.get("year_ago") or {}).get("flag") or g.get("near")))
         views = {"s": s, "v": v, "n": n, "w": w, "a": a, "k": conclusions_for(reading, analysis, valuation, guidance if emphasised else None),
-                 "r": r, "g": g, "c": candidate_for(reaction, guidance, reading, filing, r, g)}
+                 "r": r, "g": g, "c": candidate_for(reaction, guidance, reading, filing, r, g),
+                 "x": next_report_for(reading, g)}
         save_state = accounts.save(s["ticker"], s["company"], filing, views) if accounts else None
         return render_template("summary.html", **views, save_state=save_state)
 

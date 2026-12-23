@@ -36,6 +36,7 @@ from backend.config import (
 from backend.conclusions import clean_conclusions
 from backend.filings import PERIODIC_FORMS
 from backend.news import safe_news_url
+from backend.next_report import clean_next_report
 from backend.short_candidate import clean_candidate_view
 from backend.supabase_client import (
     EmailNotConfirmed, InvalidCredentials, InvalidInput, RateLimited, SessionExpired, SignupClosed,
@@ -59,7 +60,9 @@ SIGNUPS, SIGNUP_WINDOW = 5, 3600     # sign-ups per address, per hour (an addres
 
 SNAPSHOT_VERSION = 1
 SNAPSHOT_PARTS = ("s", "v", "n", "w", "a", "k")   # "k", the conclusions, came later and may be missing
-OPTIONAL_PARTS = ("r", "g", "c")   # the market reaction, the guidance and the line that sets them against the report: stored when shown
+# the market reaction, the guidance, the line that sets them against the report, and what to look for in the next
+# report: stored when shown
+OPTIONAL_PARTS = ("r", "g", "c", "x")
 MAX_SNAPSHOT_BYTES = 256_000        # a real page is 50 to 130 KB; the table refuses more than 300 KB
 MAX_SNAPSHOT_DEPTH = 40
 MAX_SNAPSHOT_NODES = 15_000         # values of any kind in a stored snapshot; a real page has 2,000 to 6,000
@@ -68,7 +71,7 @@ MAX_SAVED_PAGE_BYTES = 1_500_000    # a real saved page is about 130 KB
 # What the template walks over, and how long each may be. A text or a dictionary under one of these names
 # is refused: a template would walk a text letter by letter and draw a block for each one.
 _LOOPED = {"comparisons": 6, "rows": 40, "highlights": 12, "notes_he": 12, "components": 24, "missing": 24,
-           "extra_he": 12, "explanation": 12, "bars": 12, "columns": 40, "points": 40, "strong": 24, "check": 24}
+           "extra_he": 12, "explanation": 12, "bars": 12, "columns": 40, "points": 40, "strong": 24, "check": 24, "lines": 12}
 _LOOPED_NEWS = {"top": MAX_SNAPSHOT_LIST, "more": MAX_SNAPSHOT_LIST}
 MAX_COMPANY = 200
 RECENT_LIMIT = 10
@@ -215,7 +218,7 @@ def unpack_snapshot(row: dict[str, Any]) -> dict[str, Any] | None:
         k = k | {"check": [item for item in k["check"] if item.get("key") != "guidance"]}
     r = clean_reaction_view(snapshot.get("r"))
     return {"s": s, "v": v, "n": n, "w": w, "a": a, "k": k, "r": r, "g": g,
-            "c": clean_candidate_view(snapshot.get("c"), r, g, n)}
+            "c": clean_candidate_view(snapshot.get("c"), r, g, n), "x": clean_next_report(snapshot.get("x"), g, n)}
 
 
 def own_navigation() -> bool:

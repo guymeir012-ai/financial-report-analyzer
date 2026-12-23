@@ -108,9 +108,6 @@ def _guidance(guidance: dict[str, Any] | None) -> tuple[str, dict[str, Any]] | N
     return "check", _item("guidance", "צופה ירידה בהכנסות", text, "guidance", "bad", f"-{fall}%", "▼")
 
 
-NEXT_REPORT_HE = "בדוח הבא שווה לבדוק אם החברה עמדה בצפי, בכמה, ומה הצפי להמשך."
-
-
 def _near_guidance(growth: Any, change: Any, low: Any, top: Any) -> tuple[str, dict[str, Any]] | None:
     """A range that the reported quarter lies inside (Guy, 22.12.2026): no break of the assumption, a light to follow.
 
@@ -122,7 +119,7 @@ def _near_guidance(growth: Any, change: Any, low: Any, top: Any) -> tuple[str, d
         return None
     grew = "ההכנסות יותר מהוכפלו" if round(growth, 1) > 100 else f"ההכנסות גדלו ב-{_number(round(growth, 1))}%"
     text = (f"הצפי לרבעון הבא נע בין ירידה של {_number(abs(round(low, 1)))}% לעלייה של {_number(round(top, 1))}% "
-            f"מול ההכנסות של הרבעון שדווח. {grew} {_AGAINST_HE['quarter']}. {NEXT_REPORT_HE}")
+            f"מול ההכנסות של הרבעון שדווח. {grew} {_AGAINST_HE['quarter']}.")
     return "check", _item("guidance", "צופה הכנסות סביב הרבעון שדווח", text, "guidance", "neutral")
 
 

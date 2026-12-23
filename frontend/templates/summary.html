@@ -323,7 +323,22 @@
   <p class="say-lead">{{ c.lead }}{{ c.join }}<mark>{{ c.title }}</mark></p>
   <p class="cross-text">{{ c.text }}</p>
   {% if c.note %}<p class="cross-note">{{ c.note }}{% if c.status == 'undecided' %} <a href="#news">לחדשות על החברה</a>{% endif %}</p>{% endif %}
-  {% if c.follow %}<p class="cross-note">{{ c.follow }}</p>{% endif %}
+</section>
+{% endif %}
+
+{% if x and x.lines %}
+<section class="panel next" id="next-report">
+  <h2 class="say-label">מה נבדוק בדוח הבא</h2>
+  <ul class="say-list next-list">
+    {% for line in x.lines %}
+    <li class="say-item" data-line="{{ line.key }}">
+      <div class="say-row">
+        <span class="say-mark" aria-hidden="true">?</span>
+        <span class="say-body"><strong class="say-title">{{ line.label }}</strong> <span class="say-text">{{ line.question }} {{ line.basis }}</span></span>
+      </div>
+    </li>
+    {% endfor %}
+  </ul>
 </section>
 {% endif %}
 

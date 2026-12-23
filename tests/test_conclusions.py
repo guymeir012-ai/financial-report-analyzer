@@ -33,8 +33,7 @@ def test_a_range_around_the_reported_quarter_is_a_point_to_follow_in_the_next_re
     side, item = k._guidance(guidance())
     assert side == "check" and (item["key"], item["title"], item["to"], item["tone"]) == ("guidance", "צופה הכנסות סביב הרבעון שדווח", "guidance", "neutral")
     assert item["text"] == ("הצפי לרבעון הבא נע בין ירידה של 4.2% לעלייה של 4.0% מול ההכנסות של הרבעון שדווח. "
-                            "ההכנסות גדלו ב-27.7% מול הרבעון המקביל אשתקד. "
-                            "בדוח הבא שווה לבדוק אם החברה עמדה בצפי, בכמה, ומה הצפי להמשך.")
+                            "ההכנסות גדלו ב-27.7% מול הרבעון המקביל אשתקד.")
     assert item["value"] is None and "שובר" not in item["text"]
     assert "ההכנסות יותר מהוכפלו" in k._guidance(guidance(growth_pct=131.1))[1]["text"]
 

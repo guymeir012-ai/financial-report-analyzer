@@ -131,7 +131,8 @@ def test_a_range_that_the_reported_quarter_lies_inside_is_not_emphasised_and_is_
     assert item and '<a class="say-row" href="#guidance">' in item and "צופה הכנסות סביב הרבעון שדווח" in item
     said = plain(item)
     assert "הצפי לרבעון הבא נע בין ירידה של 3.2% לעלייה של 0.7% מול ההכנסות של הרבעון שדווח." in said
-    assert "בדוח הבא שווה לבדוק אם החברה עמדה בצפי, בכמה, ומה הצפי להמשך." in said
+    # what to follow in the next report is asked once, by the card of the next report, and not inside the point
+    assert "בדוח הבא" not in said and "האם החברה עומדת בצפי, בכמה, ומה הצפי להמשך?" in plain(html)
     assert "צופה ירידה בהכנסות" not in html and "שובר את הנחת הצמיחה" not in html
 
 

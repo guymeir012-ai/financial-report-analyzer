@@ -239,15 +239,13 @@ def test_a_range_around_the_reported_quarter_is_written_and_decides_nothing():
     assert view["lead"] + view["join"] + view["title"] == "הצפי נע סביב הרבעון שדווח, ולכן אי אפשר להכריע"
     assert view["text"].startswith("המניה ירדה 12.0% אחרי דוח שנראה חזק, והצפי לרבעון הבא נע בין ירידה של 4.2% "
                                    "לעלייה של 4.0% מול ההכנסות של הרבעון שדווח.")
-    # the note is the one Guy approved on 20.12.2026, unchanged; what to follow in the next report is a line of its own
+    # the note is the one Guy approved on 20.12.2026, unchanged; what to follow in the next report is asked by
+    # the card under this one ("what we will check in the next report"), and is not said here a second time
     assert view["note"] == sc.LOWER_AFTER_A_RISE_HE and "מתבטל" not in view["note"]
-    assert view["follow"] == "בדוח הבא שווה לבדוק אם החברה עמדה בצפי, בכמה, ומה הצפי להמשך."
+    assert "follow" not in view and "בדוח הבא" not in " ".join(str(value) for value in view.values())
     after_a_fall = sc.build_candidate_view(candidate(comparison(), reaction=reaction_of(quarter=-0.05, year=-0.20),
                                                      guidance=guidance_of(**NEAR)))
-    assert (after_a_fall["note"], after_a_fall["follow"]) == (sc.LOWER_HE, sc.NEXT_REPORT_HE)
-    # no other line of the card has it
-    for other in (guidance_of(), guidance_of(change=-4.0, low=-6.0, top=-2.0, breaks=True)):
-        assert sc.build_candidate_view(candidate(comparison(), guidance=other))["follow"] is None
+    assert after_a_fall["note"] == sc.LOWER_HE
 
 
 def test_a_range_that_is_all_under_the_reported_quarter_is_still_type_1():
@@ -782,9 +780,11 @@ def test_a_range_around_the_reported_quarter_is_left_undecided_on_the_page(nvda_
     assert ("המניה ירדה 10.0% אחרי דוח שנראה חזק, והצפי לרבעון הבא נע בין ירידה של 3.2% לעלייה של 0.7% "
             "מול ההכנסות של הרבעון שדווח. ברבעון הקודם המניה עלתה 25.0%, וב-12 החודשים האחרונים עלתה 25.0%.") in plain(shown)
     note = f'<p class="cross-note">{sc.LOWER_AFTER_A_RISE_HE} <a href="#news">לחדשות על החברה</a></p>'
-    follow = f'<p class="cross-note">{sc.NEXT_REPORT_HE}</p>'
-    assert note in shown and follow in shown and shown.index(note) < shown.index(follow)
-    assert shown.count('class="cross-note"') == 2
+    assert note in shown and shown.count('class="cross-note"') == 1
+    # what to follow in the next report is the first line of the card right under this one
+    after = html[html.index(shown) + len(shown):]
+    assert after.lstrip().startswith('<section class="panel next" id="next-report">')
+    assert "האם החברה עומדת בצפי, בכמה, ומה הצפי להמשך?" in after and "בדוח הבא שווה לבדוק" not in html
     # the point to check says the same, in the same numbers, and nothing on the page says the assumption is broken
     assert "צופה הכנסות סביב הרבעון שדווח" in html and "נע בין ירידה של 3.2% לעלייה של 0.7%" in html
     assert "שובר את הנחת הצמיחה" not in html and 'data-flag="near"' in html

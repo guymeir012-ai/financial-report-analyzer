@@ -43,7 +43,7 @@ import re
 from typing import Any
 
 from backend import guidance as g
-from backend.conclusions import NEXT_REPORT_HE, primary_comparison
+from backend.conclusions import primary_comparison
 from backend.niv_method import DOUBLE_DIGIT_GROWTH_PCT
 from backend.views import _SHOWN_MOVE, _finite, _one_of, _shown, format_move
 
@@ -352,7 +352,6 @@ def words(view: dict[str, Any]) -> dict[str, str | None]:
 
     `lead` is the reason and `title` is the classification: the page writes them as one line that
     opens with the reason, with `join` between them (a colon, or a space after "ולכן": the verdict is said once). `text` is the reaction, the numbers behind the reason and what came before.
-    `follow` is what to look for in the next report, on its own line under the note.
     """
     who, against = _WHO[view["basis"] == "announced"], _AGAINST[view["basis"]]
     status, reason = view["status"], view["reason"]
@@ -389,8 +388,7 @@ def words(view: dict[str, Any]) -> dict[str, str | None]:
         undecided = AFTER_A_RISE_HE if rose_before else UNDECIDED_HE
     note = {TYPE_1: cancel_note(reason), UNDECIDED: undecided}.get(status)
     return {"title": TITLES[status], "lead": lead, "join": " " if lead.endswith("ולכן") else ": ",
-            "text": text + _before_words(view["before"]), "note": note,
-            "follow": NEXT_REPORT_HE if reason == GUIDANCE_NEAR else None}
+            "text": text + _before_words(view["before"]), "note": note}
 
 
 # ---------- the view, and the view read back from a saved analysis ----------
