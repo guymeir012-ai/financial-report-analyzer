@@ -95,6 +95,8 @@ def _guidance(guidance: dict[str, Any] | None) -> tuple[str, dict[str, Any]] | N
     growth, change = guidance.get("growth_pct"), guidance.get("change_pct")
     if guidance.get("status") == "found" and guidance.get("slows_growth") is True and guidance.get("breaks_growth") is not True:
         return _slower_guidance(growth, change, (guidance.get("year_ago") or {}).get("change_pct"))
+    if guidance.get("status") == "found" and guidance.get("near_reported") is True and guidance.get("breaks_growth") is not True:
+        return _near_guidance(growth, change, guidance.get("low_pct"), guidance.get("top_pct"))
     if guidance.get("status") != "found" or guidance.get("breaks_growth") is not True:
         return None
     if not _finite(growth) or not _finite(change) or round(change, 1) >= 0:
@@ -106,6 +108,21 @@ def _guidance(guidance: dict[str, Any] | None) -> tuple[str, dict[str, Any]] | N
     return "check", _item("guidance", "צופה ירידה בהכנסות", text, "guidance", "bad", f"-{fall}%", "▼")
 
 
+def _near_guidance(growth: Any, change: Any, low: Any, top: Any) -> tuple[str, dict[str, Any]] | None:
+    """A range that the reported quarter lies inside (Guy, 22.12.2026): no break of the assumption, a light to follow.
+
+    The rule itself is `guidance.near_reported`; here it is only put into words.
+    """
+    if not all(_finite(value) for value in (growth, change, low, top)):
+        return None
+    if round(growth, 1) < DOUBLE_DIGIT_GROWTH_PCT or round(change, 1) >= 0 or round(low, 1) >= 0 or round(top, 1) <= 0:
+        return None
+    grew = "ההכנסות יותר מהוכפלו" if round(growth, 1) > 100 else f"ההכנסות גדלו ב-{_number(round(growth, 1))}%"
+    text = (f"הצפי לרבעון הבא נע בין ירידה של {_number(abs(round(low, 1)))}% לעלייה של {_number(round(top, 1))}% "
+            f"מול ההכנסות של הרבעון שדווח. {grew} {_AGAINST_HE['quarter']}.")
+    return "check", _item("guidance", "צופה הכנסות סביב הרבעון שדווח", text, "guidance", "neutral")
+
+
 def _slower_guidance(growth: Any, change: Any, year_ago: Any) -> tuple[str, dict[str, Any]] | None:
     """The same assumption without a fall: guidance that is under double-digit growth over the same quarter a year earlier.
 
@@ -114,8 +131,8 @@ def _slower_guidance(growth: Any, change: Any, year_ago: Any) -> tuple[str, dict
     if not _finite(growth) or not _finite(change) or not _finite(year_ago):
         return None
     shown, limit = round(year_ago, 1), DOUBLE_DIGIT_GROWTH_PCT
-    if round(growth, 1) < limit or round(change, 1) < 0 or shown >= limit:
-        return None
+    if round(growth, 1) < limit or shown >= limit:
+        return None                     # whether the guidance is a fall is `guidance.breaks_growth`, read by the caller
     pace = "ההכנסות יותר מהוכפלו" if round(growth, 1) > 100 else f"הקצב היה {_number(round(growth, 1))}%"
     twin = "מההכנסות של הרבעון המקביל אשתקד"
     if shown > 0:
@@ -357,10 +374,16 @@ def _lead(basis: str | None, c: dict[str, Any] | None) -> tuple[str, str | None]
     top = ", הגבוה במודל" if end == 7 else ""
     known = isinstance(start, int) and not isinstance(start, bool)
     if not known:
-        return f"{who} בשלב {end}{top}", None
-    if end < start:
+        # where the company came from is not known: only the top stage is certainly not a step down
+        if end != 7:
+            return f"{who} בשלב {end}", None
+        move = f"{who} בשלב {end}{top}"
+    elif end < start:
         return f"{who} ירדה משלב {start} לשלב {end}", None
-    move = f"{who} נשארה בשלב {end}{top}" if end == start else f"{who} עלתה משלב {start} לשלב {end}{top}"
+    else:
+        stayed = ("חזרה לשלב" if stage.get("returned") is True
+                  else "שוב בשלב" if stage.get("fell_back") is True else "נשארה בשלב")
+        move = f"{who} {stayed} {end}{top}" if end == start else f"{who} עלתה משלב {start} לשלב {end}{top}"
     traits = []
     growth = c.get("revenue_growth_pct")
     if _finite(growth) and round(growth, 1) >= DOUBLE_DIGIT_GROWTH_PCT:
@@ -377,6 +400,12 @@ def _lead(basis: str | None, c: dict[str, Any] | None) -> tuple[str, str | None]
         elif current_net > prior_net:
             traits.append("מרוויחה יותר")
     return move, _join_he(traits) or None
+
+
+def primary_comparison(reading_view: dict[str, Any] | None, result: dict[str, Any] | None,
+                       announced: dict[str, Any] | None) -> tuple[str | None, dict[str, Any] | None]:
+    """(basis, comparison) of the comparison the page shows first, for a module that must speak about the same one."""
+    return _primary(reading_view, result, announced)
 
 
 def _primary(reading_view: dict[str, Any] | None, result: dict[str, Any] | None,

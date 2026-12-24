@@ -743,7 +743,7 @@ def test_a_summary_is_saved_for_a_signed_in_user(site):
     (row,) = stub.rows
     assert (row["ticker"], row["company"], row["form"], row["accession"]) == ("NVDA", "NVIDIA CORP", "10-Q", LATEST_ACCN)
     assert (row["report_date"], row["filing_date"]) == ("2026-07-26", "2026-08-26")
-    assert row["snapshot_version"] == acc.SNAPSHOT_VERSION and set(row["snapshot"]) == {*acc.SNAPSHOT_PARTS, "g"}
+    assert row["snapshot_version"] == acc.SNAPSHOT_VERSION and set(row["snapshot"]) == {*acc.SNAPSHOT_PARTS, "g", "x"}
     assert row["user_id"] == stub.users[EMAIL]["id"]
     assert_page_rules(resp)
 
@@ -1340,7 +1340,7 @@ def test_a_saved_analysis_keeps_its_conclusions(site):
     sign_up(http)
     live = conclusions_block(text_of(http.get("/summary/NVDA")))
     stored = stub.rows[0]["snapshot"]["k"]
-    assert live and stored["lead"].startswith("החברה עלתה משלב 6 לשלב 7") and len(stored["strong"]) == 3
+    assert live and stored["lead"].startswith("החברה בשלב 7, הגבוה במודל") and len(stored["strong"]) == 3
     assert conclusions_block(text_of(saved_page(http, stub))) == live
 
 

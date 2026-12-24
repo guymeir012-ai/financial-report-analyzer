@@ -99,12 +99,20 @@ def test_the_emphasis_is_only_for_a_growth_company_guiding_below_the_reported_qu
     found = {key: page for key, page in outcomes["pages"].items() if page and page.get("status") == "found"}
     flagged = {key for key, page in found.items() if page["breaks_growth"]}
     for key, page in found.items():
-        assert (key in flagged) == (page["growth_pct"] >= 10 and page["change_pct"] < 0 and not page["floor"]), key
-    assert len(flagged) == 12
-    # the second emphasis: no fall from the reported quarter, and under double-digit growth over a year earlier
+        # the whole range is at or under the reported quarter (Guy, 22.12.2026)
+        expected = page["growth_pct"] >= 10 and page["change_pct"] < 0 and page["top_pct"] <= 0 and not page["floor"]
+        assert (key in flagged) == expected, key
+    assert len(flagged) == 7
+    # the reported quarter lies inside the range: no emphasis, a light to follow
+    near = {key for key, page in found.items() if page["near_reported"]}
+    for key, page in found.items():
+        expected = page["growth_pct"] >= 10 and page["change_pct"] < 0 < page["top_pct"] and not page["floor"]
+        assert (key in near) == expected and (key not in near or page["low_pct"] < 0), key
+    assert {key.split(":")[0] for key in near} == {"DDOG", "HIMS", "HPE", "KLIC", "TXN"} and not near & flagged
+    # the second emphasis: no break of the assumption, and under double-digit growth over a year earlier
     slower = {key for key, page in found.items() if page["slows_growth"]}
     for key, page in found.items():
-        expected = (page["growth_pct"] >= 10 and page["change_pct"] >= 0 and not page["floor"]
+        expected = (page["growth_pct"] >= 10 and (page["change_pct"] >= 0 or page["top_pct"] > 0) and not page["floor"]
                     and page["year_ago_pct"] is not None and page["year_ago_pct"] < 10)
         assert (key in slower) == expected, key
     assert slower == {"INTU"} and not slower & flagged

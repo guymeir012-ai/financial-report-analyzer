@@ -328,7 +328,7 @@ def test_new_quarter_from_the_announcement_sits_above_the_last_filed_report(brow
         text = new.inner_text()
         assert "נתוני הרבעון החדש, מתוך הודעת התוצאות שהוגשה ל-SEC ב-17.11.2026. הדוח המלא טרם הוגש." in " ".join(text.split())
         assert all(number in text for number in ("115,844", "57,006", "77,520", "65,287", "103.2%", "36.8%", "33.1%"))
-        assert "משלב 6 לשלב 7" in " ".join(new.locator(".stage-move").inner_text().split())
+        assert "נשארה בשלב 7" in " ".join(new.locator(".stage-move").inner_text().split())
         assert "לפי הדוח האחרון שהוגש." in filed.inner_text() and "96,221" in filed.inner_text()
         assert new.locator(".basis-note a").get_attribute("href") == exhibit
         number = new.locator("tr[data-line=revenue] td:nth-of-type(2) summary")

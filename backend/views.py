@@ -562,6 +562,10 @@ def _niv_stage(stage: dict[str, Any]) -> dict[str, Any]:
     return {
         "from": start, "to": end, "known": end is not None,
         "moved": start is not None and end is not None and start != end,
+        # the same stage as a year ago, after standing at another one on the way: "came back", not "stayed"
+        "returned": stage.get("returned") is True and start is not None and start == end,
+        "fell_back": stage.get("fell_back") is True and start is not None and start == end,
+        "from_min": stage.get("from_at_least") if start is None else None,
         "to_he": stage.get("to_stage_he"), "verdict_he": stage.get("verdict_he"),
         "notes_he": list(stage.get("notes_he") or []),
     }
@@ -986,7 +990,7 @@ MAX_SHOWN_AMOUNT_CHARS = 12          # "999,999.99": the unit keeps every amount
 LAST_LATIN_LETTER = 0x024F           # letters past Latin Extended-B are another alphabet
 SHOWN_CHANGE_SLACK = 1.5             # points between a stored change and the one its own amounts give
 _QUOTE_CONTACT = re.compile(r"https?:|www\.|@|[A-Za-z0-9-]+\.[A-Za-z]{2,}(?![A-Za-z])|\d{3}[-.\s]\d{3}[-.\s]\d{4}")
-_FILING_ADDRESS = re.compile(r"https://www\.sec\.gov/Archives/edgar/data/[0-9]{1,10}/[0-9]{18}(?:/[A-Za-z0-9_.-]{1,120})?")
+_FILING_ADDRESS = re.compile(r"https://www\.sec\.gov/Archives/edgar/data/[0-9]{1,10}/[0-9]{18}(?:/[A-Za-z0-9][A-Za-z0-9_.-]{0,119})?")
 _QUOTE_EDGE = " \t•●○◦■▪·*-"
 
 
@@ -1043,6 +1047,198 @@ def _amount_value(shown: str | None) -> float | None:
     return float(shown.replace(",", "")) if shown else None
 
 
+BEFORE_PLACES = frozenset({"above", "top", "inside", "bottom", "below", "met"})
+_MEASURED_PLACES = ("above", "below")                 # written with a distance; the others are written without one
+_RANGE_PLACES = ("above", "top", "inside", "bottom", "below")
+_FIGURE_PLACES = ("above", "met", "below")
+_SHOWN_BY = re.compile(r"[0-9]{1,3}\.[0-9]%")
+BY_HALF_STEP = 0.05                                    # half of the last digit a distance is written with, in points
+
+
+def _signed(move: dict[str, Any]) -> float:
+    return _amount_value(move["change"].rstrip("%")) * {"up": 1, "down": -1, "flat": 0}[move["direction"]]
+
+
+def _actual_fits(actual: Any, moves: dict[str, Any], place: str, revenue: str | None, revenue_unit_he: str | None,
+                 then_span: tuple[float, float]) -> bool:
+    """Is `actual`, the change of the reported quarter against the quarter before it, what the two amounts on the
+    page give (both are rounded), and does it stand where the block says the quarter ended: above the change the
+    top of the range stood for, under the one of the bottom, or between them. `then_span` is what `_moves_span`
+    gave: the revenues of the quarter before that the two changes in the brackets allow."""
+    if (not isinstance(actual, dict) or actual.get("direction") not in _DIRECTIONS or _shown(actual.get("change"), _SHOWN_MOVE) is None
+            or revenue is None or revenue_unit_he not in GUIDANCE_UNITS_HE or not _amount_value(revenue) > 0):
+        return False
+    said, flat = _signed(actual), actual["direction"] == "flat"
+    if flat != (said == 0):
+        return False
+    half = 0.005 if flat else 0.5 * 10 ** -len(actual["change"].rstrip("%").split(".")[1])
+    (least, most), (then_least, then_most) = _shown_span(revenue, revenue_unit_he), then_span
+    if least <= 0 or then_least <= 0:
+        return False
+    if not (least / then_most - 1) * 100 - half - 1e-9 <= said <= (most / then_least - 1) * 100 + half + 1e-9:
+        return False
+    low, top = _signed(moves["low"]), _signed(moves["top"])
+    return {"above": said > top, "below": said < low, "inside": low <= said <= top,
+            "top": said == top, "bottom": said == low, "met": said == low}[place]
+
+
+def _before_view(before: Any, revenue: str | None = None, revenue_unit_he: str | None = None) -> dict[str, Any] | None:
+    """What the company guided a quarter ago and where the reported quarter ended against it
+    (`guidance.previous_guidance()` output), as the page writes it; None when any part cannot be written exactly."""
+    if not isinstance(before, dict):
+        return None
+    low, high, place = before.get("low"), before.get("high"), _one_of(before.get("place"), BEFORE_PLACES)
+    if place is None or not all(_finite(v) and v > 0 for v in (low, high)) or high < low:
+        return None
+    is_range = high > low
+    if place not in (_RANGE_PLACES if is_range else _FIGURE_PLACES):
+        return None
+    unit = _guidance_unit([low, high])
+    places = [_written_decimals(value, unit) for value in (low, high)]
+    by, measured = before.get("by_pct"), place in _MEASURED_PLACES
+    if None in places or measured != (_finite(by) and round(by, 1) > 0):
+        return None
+    shown_by = f"{by:.1f}%" if measured else None
+    filing = before.get("filing") if isinstance(before.get("filing"), dict) else {}
+    filed = _real_date(_shown(format_date(filing.get("filing_date")), _SHOWN_DATE))
+    url = _guidance_source_url(before.get("exhibit_url")) or _guidance_source_url(filing.get("url"))
+    if filed is None or url is None or (shown_by is not None and not _SHOWN_BY.fullmatch(shown_by)):
+        return None                                      # what was guided is not written without where it was said
+    view = {"low": _guidance_amount(low, unit, places[0]), "high": _guidance_amount(high, unit, places[1]) if is_range else None,
+            "unit_he": GUIDANCE_UNITS_HE[unit], "floor": before.get("floor") is True and not is_range,
+            "place": place, "by": shown_by, "then": None, "moves": None, "source": {"date": filed, "url": url}}
+    # the rise or fall the guidance stood for when it was given, against the revenue reported beside it
+    then, low_pct, top_pct = before.get("then"), before.get("low_pct"), before.get("top_pct")
+    if _finite(then) and then > 0 and _finite(low_pct) and _finite(top_pct):
+        shown_then = _guidance_amount(then, unit, max(2 if unit == 1 else 1, *places))
+        moves = {"low": _move(low_pct / 100), "top": _move(top_pct / 100), "actual": None}
+        span = _moves_span(moves, view["low"], view["high"], shown_then, view["unit_he"])
+        if span is not None:
+            view |= {"then": shown_then, "moves": moves}
+            actual = _move(before["actual_pct"] / 100) if _finite(before.get("actual_pct")) else None
+            if _actual_fits(actual, moves, place, revenue, revenue_unit_he, span):
+                moves["actual"] = actual
+    return view
+
+
+def _moves_fit(moves: Any, low: str, high: str | None, against: str | None, unit_he: str) -> bool:
+    """Do the two changes say what their own amounts give: each end of what was guided against the revenue
+    `against`. That revenue is a rounded amount, so the question is whether one revenue that is written that
+    way gives both changes, each to half of the last digit it is written with. A single figure has one change."""
+    return _moves_span(moves, low, high, against, unit_he) is not None
+
+
+def _moves_span(moves: Any, low: str, high: str | None, against: str | None, unit_he: str) -> tuple[float, float] | None:
+    """The revenues, in dollars, that are written as `against` and give both changes; None when there is none."""
+    if not isinstance(moves, dict) or against is None or not _amount_value(against) > 0 or len(against) > MAX_SHOWN_AMOUNT_CHARS:
+        return None
+    least, most = _shown_span(against, unit_he)
+    scale = 1e9 if unit_he == GUIDANCE_UNITS_HE[1] else 1e6
+    if least <= 0 or (high is None and moves.get("low") != moves.get("top")):
+        return None
+    for end, name in ((low, "low"), (high or low, "top")):
+        move = moves.get(name)
+        if not isinstance(move, dict) or move.get("direction") not in _DIRECTIONS or not isinstance(move.get("change"), str):
+            return None
+        size, flat = _amount_value(move["change"].rstrip("%")), move["direction"] == "flat"
+        if flat != (size == 0):
+            return None
+        said = size * {"up": 1, "down": -1, "flat": 0}[move["direction"]]
+        half = 0.005 if flat else 0.5 * 10 ** -len(move["change"].rstrip("%").split(".")[1])
+        amount = _amount_value(end) * scale
+        # the revenues that give this change: the more the revenue, the smaller the change
+        least = max(least, amount / (1 + (said + half) / 100) * (1 - 1e-12))
+        if said - half > -100:
+            most = min(most, amount / (1 + (said - half) / 100) * (1 + 1e-12))
+        if least > most:
+            return None
+    return least, most
+
+
+def _next_moves(view: dict[str, Any]) -> dict[str, Any] | None:
+    """The rise or fall the guidance for the next quarter stands for, as the card writes it in brackets beside
+    the amounts: the two ends of a range, or the one change of a single figure, against the reported quarter.
+    None when the amounts on the page do not give it, or when an end is written as the revenue itself and is
+    said to have moved: the reader would see a change between two equal amounts."""
+    if view.get("high") is not None:
+        ends = view.get("range") or {}
+        moves = {"low": ends.get("low"), "top": ends.get("top")}
+    else:
+        moves = {"low": view.get("change"), "top": view.get("change")}
+    revenue = (view.get("reported") or {}).get("revenue")
+    if not _moves_fit(moves, view["low"], view.get("high"), revenue, view["unit_he"]):
+        return None
+    for end, name in ((view["low"], "low"), (view.get("high") or view["low"], "top")):
+        if _amount_value(end) == _amount_value(revenue) and moves[name]["direction"] != "flat":
+            return None
+    return moves
+
+
+def _shown_span(shown: str, unit_he: str) -> tuple[float, float]:
+    """The dollars an amount on the page may stand for: it was rounded to the digits it is written with."""
+    billions = unit_he == GUIDANCE_UNITS_HE[1]
+    scale = 1e9 if billions else 1e6
+    # a figure from the filings is written with at least 2 decimals in billions and 1 in millions, and closing zeros are dropped
+    half = 0.5 * 10 ** -max(len(shown.split(".")[1]) if "." in shown else 0, 2 if billions else 1)
+    return (_amount_value(shown) - half) * scale, (_amount_value(shown) + half) * scale
+
+
+def _clean_before(block: Any, revenue: str, unit_he: str, current_date: str | None) -> dict[str, Any] | None:
+    """The same block read back from a saved analysis: kept only while its own amounts and the stored
+    revenue of the reported quarter can still say what it says. The stored revenue is a rounded amount,
+    so the question is whether any revenue that is written that way ends where the block says it ended."""
+    if not isinstance(block, dict):
+        return None
+
+    def amount(value: Any) -> str | None:
+        shown = _shown(value, _SHOWN_AMOUNT)
+        return shown if shown and len(shown) <= MAX_SHOWN_AMOUNT_CHARS and _amount_value(shown) > 0 else None
+
+    low, high, unit = amount(block.get("low")), amount(block.get("high")), block.get("unit_he")
+    place, by = _one_of(block.get("place"), BEFORE_PLACES), _shown(block.get("by"), _SHOWN_BY)
+    if low is None or unit not in GUIDANCE_UNITS_HE or place is None or (block.get("high") is not None and high is None):
+        return None
+    if (high is not None and not _amount_value(low) < _amount_value(high)) or place not in (_RANGE_PLACES if high else _FIGURE_PLACES):
+        return None
+    if (place in _MEASURED_PLACES) != (by is not None) or (by is None and block.get("by") is not None):
+        return None
+    scale = 1e9 if unit == GUIDANCE_UNITS_HE[1] else 1e6
+    bottom, top = _amount_value(low) * scale, _amount_value(high or low) * scale
+    least, most = _shown_span(revenue, unit_he)
+    edge = BY_HALF_STEP / 100                             # under this share of an end the distance is not written
+    if place in _MEASURED_PLACES:
+        said = _amount_value(by.rstrip("%"))
+        nearest, farthest = sorted(((least / top - 1) * 100, (most / top - 1) * 100) if place == "above"
+                                   else ((1 - most / bottom) * 100, (1 - least / bottom) * 100))
+        agrees = said > 0 and nearest <= said + BY_HALF_STEP + 1e-9 and farthest >= said - BY_HALF_STEP - 1e-9
+    elif place == "inside":
+        agrees = high is not None and least <= top and most >= bottom
+    elif place == "top":
+        agrees = high is not None and most > top and least < top * (1 + edge)
+    elif place == "bottom":
+        agrees = high is not None and least < bottom and most > bottom * (1 - edge)
+    else:
+        agrees = high is None and least <= bottom * (1 + edge) and most >= bottom * (1 - edge)
+    stored = block.get("source") if isinstance(block.get("source"), dict) else {}
+    filed, url = _real_date(_shown(stored.get("date"), _SHOWN_DATE)), _guidance_source_url(stored.get("url"))
+    if not agrees or filed is None or url is None:
+        return None
+    if current_date and datetime.strptime(filed, "%d.%m.%Y") >= datetime.strptime(current_date, "%d.%m.%Y"):
+        return None                                      # said after the announcement it is set against: not the quarter before
+    kept = {"low": low, "high": high, "unit_he": unit, "floor": block.get("floor") is True and high is None,
+            "place": place, "by": by, "then": None, "moves": None, "source": {"date": filed, "url": url}}
+    # the changes are kept only while the stored amounts give them; without them the block says the rest
+    then, ends = amount(block.get("then")), block.get("moves") if isinstance(block.get("moves"), dict) else {}
+    moves = {"low": _clean_guidance_move(ends.get("low")), "top": _clean_guidance_move(ends.get("top")), "actual": None}
+    span = _moves_span(moves, low, high, then, unit) if then is not None else None
+    if span is not None:
+        kept |= {"then": then, "moves": moves}
+        actual = _clean_guidance_move(ends.get("actual"))
+        if _actual_fits(actual, moves, place, revenue, unit_he, span):
+            moves["actual"] = actual
+    return kept
+
+
 def build_guidance_view(result: dict[str, Any] | None) -> dict[str, Any] | None:
     """View model of the "guidance for the next quarter" block; `result` is `guidance.build_guidance()` output or None."""
     if not result or _one_of(result.get("status"), GUIDANCE_STATUSES) is None:
@@ -1080,6 +1276,18 @@ def build_guidance_view(result: dict[str, Any] | None) -> dict[str, Any] | None:
     })
     # the emphasis is a statement about a fall: without one on the page it is never shown
     view["flag"] = result.get("breaks_growth") is True and view["change"]["direction"] == "down" and not view["floor"]
+    # the two ends of a range against the reported quarter, and the range that has that quarter inside it
+    low_pct, top_pct = result.get("low_pct"), result.get("top_pct")
+    view["range"] = ({"low": _move(low_pct / 100), "top": _move(top_pct / 100)}
+                     if is_range and _finite(low_pct) and _finite(top_pct) else None)
+    view["near"] = (result.get("near_reported") is True and view["range"] is not None and not view["flag"]
+                    and not view["floor"] and _around(view["change"], view["range"]))
+    finer = beside
+    while (view["near"] and finer < MAX_WRITTEN_DECIMALS
+           and not _amount_value(view["middle"]) < _amount_value(view["reported"]["revenue"]) < _amount_value(view["high"])):
+        # the block says the quarter is above the middle and under the top: it is written finely enough to show it
+        finer += 1
+        view["reported"]["revenue"] = _guidance_amount(reported["revenue"], unit, finer)
     if year_ago and _finite(year_ago.get("revenue")) and _finite(year_ago.get("change_pct")):
         view["year_ago"] = {"revenue": _guidance_amount(year_ago["revenue"], unit, beside), "end": format_date(year_ago.get("end")) or None,
                             **_move(year_ago["change_pct"] / 100)}
@@ -1087,7 +1295,30 @@ def build_guidance_view(result: dict[str, Any] | None) -> dict[str, Any] | None:
         view["year_ago"]["flag"] = (result.get("slows_growth") is True and not view["flag"] and not view["floor"]
                                     and view["change"]["direction"] != "down"
                                     and round(year_ago["change_pct"], 1) < DOUBLE_DIGIT_GROWTH_PCT)
+    view["moves"] = _next_moves(view)
+    while view["moves"] is None and finer < MAX_WRITTEN_DECIMALS:
+        # "5 billion (a fall of 0.1%) against 5 billion": the quarter is written finely enough to show the change
+        finer += 1
+        written = _guidance_amount(reported["revenue"], unit, finer)
+        if _next_moves(view | {"reported": view["reported"] | {"revenue": written}}) is None:
+            continue
+        view["reported"]["revenue"] = written
+        view["moves"] = _next_moves(view)
+    view["before"] = _before_view(result.get("before"), view["reported"]["revenue"], view["unit_he"])
     return view
+
+
+_ONE_DECIMAL_MOVE = re.compile(r"[0-9]{1,3}(,[0-9]{3})*\.[0-9]%")
+
+
+def _around(change: dict[str, Any], ends: dict[str, Any]) -> bool:
+    """The middle and the bottom of the range are under the reported quarter and the top is above it, each by a
+    change the page writes with one decimal (a smaller one is written with two, and counts as no change)."""
+    moves = (change, ends.get("low"), ends.get("top"))
+    if not all(isinstance(m, dict) and isinstance(m.get("change"), str) and _ONE_DECIMAL_MOVE.fullmatch(m["change"])
+               for m in moves):
+        return False
+    return (change.get("direction"), ends["low"].get("direction"), ends["top"].get("direction")) == ("down", "down", "up")
 
 
 _SHOWN_AMOUNT = re.compile(r"[0-9]{1,3}(,[0-9]{3})*(\.[0-9]{1,3})?")
@@ -1129,12 +1360,13 @@ def clean_guidance_view(block: Any) -> dict[str, Any] | None:
     reported = block.get("reported") if isinstance(block.get("reported"), dict) else {}
     centre = _amount_value(middle or low)
 
-    def agrees(move: dict[str, Any] | None, against: str | None) -> bool:
+    def agrees(move: dict[str, Any] | None, against: str | None, amount_shown: str | None = None) -> bool:
         """The stored change is the one the stored amounts give: a block edited by hand says nothing else."""
         if move is None or against is None:
             return False
         signed = _amount_value(move["change"].rstrip("%")) * {"up": 1, "down": -1, "flat": 0}[move["direction"]]
-        return abs((centre / _amount_value(against) - 1) * 100 - signed) <= SHOWN_CHANGE_SLACK
+        of = centre if amount_shown is None else _amount_value(amount_shown)
+        return abs((of / _amount_value(against) - 1) * 100 - signed) <= SHOWN_CHANGE_SLACK
 
     revenue, change = amount(reported.get("revenue")), _clean_guidance_move(block.get("change"))
     if not agrees(change, revenue):
@@ -1144,6 +1376,15 @@ def clean_guidance_view(block: Any) -> dict[str, Any] | None:
     view["change"] = change
     # the emphasis is a statement about a fall, and `agrees` has checked the stored fall against the stored amounts
     view["flag"] = block.get("flag") is True and change["direction"] == "down" and not view["floor"]
+    # the ends of the range are kept only while the stored amounts give them, and the top is really above the quarter
+    ends = block.get("range") if isinstance(block.get("range"), dict) else {}
+    low_move, top_move = _clean_guidance_move(ends.get("low")), _clean_guidance_move(ends.get("top"))
+    kept = high is not None and agrees(low_move, revenue, low) and agrees(top_move, revenue, high)
+    view["range"] = {"low": low_move, "top": top_move} if kept else None
+    # the amounts are compared as they are written, and a quarter just under the top can be written as the top itself
+    view["near"] = (block.get("near") is True and kept and not view["flag"] and not view["floor"]
+                    and _around(change, view["range"])
+                    and _amount_value(high) >= _amount_value(revenue) >= _amount_value(middle) > _amount_value(low))
     year_ago = block.get("year_ago") if isinstance(block.get("year_ago"), dict) else {}
     year_ago_revenue, year_ago_move = amount(year_ago.get("revenue")), _clean_guidance_move(year_ago)
     if agrees(year_ago_move, year_ago_revenue):
@@ -1152,4 +1393,6 @@ def clean_guidance_view(block: Any) -> dict[str, Any] | None:
         shown = _amount_value(year_ago_move["change"].rstrip("%")) * {"up": 1, "down": -1, "flat": 0}[year_ago_move["direction"]]
         view["year_ago"]["flag"] = (year_ago.get("flag") is True and not view["flag"] and not view["floor"]
                                     and change["direction"] != "down" and shown < DOUBLE_DIGIT_GROWTH_PCT)
+    view["moves"] = _next_moves(view)                        # never read from storage: the stored amounts give it or it is not written
+    view["before"] = _clean_before(block.get("before"), revenue, unit, view["source"]["date"])
     return view

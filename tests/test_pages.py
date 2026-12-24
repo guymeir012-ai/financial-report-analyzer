@@ -8,9 +8,10 @@ import pytest
 
 from backend import sec_client
 from backend.app import create_app
+from backend.niv_method import ORIGIN_UNKNOWN_HE, STAYED_AT_THE_TOP_HE
 from backend.sec_client import SecClient
 from tests.conftest import (
-    NVDA_CIK, TEST_UA, TICKERS, FakeResponse, FakeSession, LATEST_ACCN,
+    NVDA_CIK, TEST_UA, TICKERS, FakeResponse, FakeSession, LATEST_ACCN, with_year_ago_report,
 )
 
 XSS = "<script>alert(1)</script>"
@@ -532,8 +533,10 @@ def test_reading_section_on_a_quarterly_report(http):
     assert block.count('<div class="comparison"') == 2 and 'data-basis="annual"' not in block
     assert block.index('data-basis="quarter"') < block.index('data-basis="year_to_date"')
     q = comparison(html, "quarter")
-    assert 'data-from="6" data-to="7"' in q
-    assert re.search(r'משלב <bdi dir="ltr" class="num">6</bdi> לשלב <bdi dir="ltr" class="num">7</bdi>', q)
+    # the report of the comparable quarter is not on EDGAR here: where the company came from is not guessed
+    assert 'data-from="" data-to="7"' in q and "משלב" not in q and "נשארה" not in q
+    assert '<p class="stage-move">שלב <bdi dir="ltr" class="num">7</bdi></p>' in q
+    assert f'<p class="row-note">{ORIGIN_UNKNOWN_HE}</p>' in q and '<p class="stage-verdict">' not in q
     revenue = line(q, "revenue")
     assert ">46,743<" in revenue and ">96,221<" in revenue and "+105.9%" in revenue and "change good" in revenue
     efficiency = line(q, "efficiency")
@@ -561,9 +564,10 @@ def test_reading_section_on_an_annual_report_shows_both_comparisons(fake_time):
     block = reading(html)
     assert block.count('<div class="comparison"') == 2
     assert block.index('class="comparison" data-basis="quarter"') < block.index('class="comparison" data-basis="annual"')
-    assert 'data-from="6" data-to="7"' in comparison(html, "quarter")
+    assert 'data-from="" data-to="7"' in comparison(html, "quarter")
     annual = comparison(html, "annual")
-    assert 'data-from="4" data-to="6"' in annual and "קפיצה של 2 שלבים בבת אחת." in annual
+    # a loss a year ago is stage 3 or 4 by the year before it, and that report is not on EDGAR here
+    assert 'data-from="" data-to="6"' in annual and "קפיצה" not in annual and ORIGIN_UNKNOWN_HE in annual
     assert ">102.7%<" in line(annual, "efficiency") and ">80.4%<" in line(annual, "efficiency")
     assert "+281.8%" in line(annual, "revenue")
     highlight = re.search(r'<li class="highlight highlight-up" data-basis="annual">(.*?)</li>', block).group(1)
@@ -571,6 +575,11 @@ def test_reading_section_on_an_annual_report_shows_both_comparisons(fake_time):
     # the fourth quarter is derived, and the panel says from what
     assert "מחושב: שנה מלאה פחות תשעה חודשים." in line(comparison(html, "quarter"), "revenue")
     assert_clean(resp)
+
+
+# with `losing_facts` the comparable quarter is a loss. Two years back the company lost more per dollar of
+# revenue, so the report of a year ago places the comparable quarter at stage 4
+LOSS_TWO_YEARS_BACK = {"Revenues": 30_040_000_000, "OperatingIncomeLoss": -30_000_000_000, "NetIncomeLoss": -29_000_000_000}
 
 
 def losing_facts(nvda_facts, current_operating=None, current_net=None):
@@ -590,7 +599,8 @@ def losing_facts(nvda_facts, current_operating=None, current_net=None):
 def test_reading_same_stage_is_shown_as_staying(nvda_submissions, nvda_facts):
     # still losing money, but spending less per dollar of revenue: stage 4 in both years
     facts = losing_facts(nvda_facts, current_operating=-10_000_000_000, current_net=-8_000_000_000)
-    html = text_of(page(make_client(nvda_submissions, facts), "/summary/NVDA"))
+    # a year ago the company also lost money while spending less per dollar of revenue: it was at stage 4 then
+    html = text_of(page(make_client(*with_year_ago_report(nvda_submissions, facts, LOSS_TWO_YEARS_BACK)), "/summary/NVDA"))
     q = comparison(html, "quarter")
     assert 'data-from="4" data-to="4"' in q
     assert re.search(r'נשארה בשלב <bdi dir="ltr" class="num">4</bdi>', q) and "משלב" not in q
@@ -602,10 +612,11 @@ def test_reading_same_stage_is_shown_as_staying(nvda_submissions, nvda_facts):
 
 def test_reading_going_down_a_stage(nvda_submissions, nvda_facts):
     # losing money and spending more per dollar of revenue than a year earlier: from stage 4 down to 3
-    html = text_of(page(make_client(nvda_submissions, losing_facts(nvda_facts)), "/summary/NVDA"))
+    html = text_of(page(make_client(*with_year_ago_report(nvda_submissions, losing_facts(nvda_facts), LOSS_TWO_YEARS_BACK)),
+                        "/summary/NVDA"))
     q = comparison(html, "quarter")
     assert 'data-from="4" data-to="3"' in q
-    assert re.search(r'משלב <bdi dir="ltr" class="num">4</bdi> לשלב <bdi dir="ltr" class="num">3</bdi>', q)
+    assert re.search(r'משלב <bdi dir="ltr" class="num">4</bdi> ירידה ל-<bdi dir="ltr" class="num">3</bdi>', q)
     assert "לא מעניינת ללונג" in q and "change bad" in line(q, "efficiency")
 
 
@@ -1184,7 +1195,9 @@ def test_the_new_quarter_is_shown_first_read_from_the_announcement(nvda_submissi
     assert 'class="comparison comparison-announced"' in new and "הרבעון החדש מול הרבעון המקביל אשתקד" in new
     assert NEW_QUARTER_NOTE + shown("17.11.2026") + ". הדוח המלא טרם הוגש." in new
     assert f'<a href="{ANNOUNCED_EXHIBIT_URL}" target="_blank" rel="noopener noreferrer">הודעת התוצאות ב-SEC ↗</a>' in new
-    assert 'data-from="6" data-to="7"' in new and f"משלב {shown('6')} לשלב {shown('7')}" in new
+    # the 10-Q of the same quarter a year earlier placed it at stage 7: the company did not rise, it stayed
+    assert 'data-from="7" data-to="7"' in new and f"נשארה בשלב {shown('7')}" in new and "משלב" not in new
+    assert f'<p class="stage-verdict">{STAYED_AT_THE_TOP_HE}</p>' in new
     revenue, efficiency = line(new, "revenue"), line(new, "efficiency")
     assert shown("57,006") in revenue and shown("115,844") in revenue and "+103.2%" in revenue
     assert shown("36.8%") in efficiency and shown("33.1%") in efficiency and "-3.7 pp" in efficiency
@@ -1379,7 +1392,7 @@ def test_quarterly_report_shows_the_six_months_after_the_quarter(http):
     html = text_of(resp)
     block = year_to_date_block(html)
     assert "<h3>שישה חודשים מתחילת השנה מול התקופה המקבילה אשתקד</h3>" in block
-    assert 'data-from="6" data-to="7"' in block
+    assert 'data-from="" data-to="7"' in block
     revenue, efficiency, net = line(block, "revenue"), line(block, "efficiency"), line(block, "net_income")
     assert shown("90,805") in revenue and shown("177,837") in revenue and "+95.8%" in revenue
     assert shown("44.9%") in efficiency and shown("34.1%") in efficiency and "-10.8 pp" in efficiency
@@ -1407,7 +1420,9 @@ def test_slow_growth_with_a_growing_profit_is_stage_6_on_the_page(nvda_submissio
     for fact in facts["facts"]["us-gaap"]["Revenues"]["units"]["USD"]:
         if fact["accn"] == LATEST_ACCN and (fact["start"], fact["end"]) == ("2025-04-28", "2025-07-27"):
             fact["val"] = 92_000_000_000                      # the same quarter a year earlier: growth of 4.6%
-    html = text_of(page(make_client(nvda_submissions, facts), "/summary/NVDA"))
+    # a year ago the profit had not grown, so the company stood at stage 6 then as well
+    slow = {"Revenues": 30_040_000_000, "OperatingIncomeLoss": 18_642_000_000, "NetIncomeLoss": 30_000_000_000}
+    html = text_of(page(make_client(*with_year_ago_report(nvda_submissions, facts, slow)), "/summary/NVDA"))
     q = comparison(html, "quarter") + html[html.index('data-basis="quarter"'):html.index('data-basis="year_to_date"')]
     assert 'data-from="6" data-to="6"' in q and "+4.6%" in line(q, "revenue")
     assert "נשארה בשלב" in q and "ירידה או עמידה באותו שלב" in q
@@ -1429,8 +1444,9 @@ def test_headline_speaks_for_the_whole_product_and_copy_has_no_long_dashes():
 
 # ---- the analysis page as a designed page: the stage ladder and the drawings beside the numbers ----
 
-def test_stage_panel_draws_the_seven_rungs_and_marks_now_and_last_year(http):
-    html = text_of(http.get("/summary/NVDA"))
+def test_stage_panel_draws_the_seven_rungs_and_marks_now_and_last_year(nvda_submissions, nvda_facts):
+    rose = {"Revenues": 30_040_000_000, "OperatingIncomeLoss": 18_642_000_000, "NetIncomeLoss": 30_000_000_000}
+    html = text_of(page(make_client(*with_year_ago_report(nvda_submissions, nvda_facts, rose)), "/summary/NVDA"))
     block = comparison(html, "quarter")
     ladder = re.search(r'<ol class="ladder" aria-hidden="true">.*?</ol>', block, re.S).group(0)
     assert ladder.count('<li class="rung rung-') == 7
@@ -1440,6 +1456,9 @@ def test_stage_panel_draws_the_seven_rungs_and_marks_now_and_last_year(http):
     assert ladder.count("<em>") == 2
     assert '<span class="stage-n" aria-hidden="true"><bdi dir="ltr" class="num">7</bdi></span>' in block
     assert html.count('<ol class="ladder"') == html.count('<div class="comparison')
+    # the six months have no report of a year ago to be placed by: only "now" is marked on their ladder
+    six = re.search(r'<ol class="ladder" aria-hidden="true">.*?</ol>', year_to_date_block(html), re.S).group(0)
+    assert six.count("<em>") == 1 and "<em>עכשיו</em>" in six and " was" not in six
 
 
 def test_every_line_of_the_reading_has_a_drawing_sized_by_a_class(http):
@@ -1506,7 +1525,7 @@ def test_conclusions_open_the_analysis_with_what_the_sections_below_show(nvda_cl
     assert resp.status_code == 200 and html.count('class="panel conclusions"') == 1
     assert html.index('class="panel summary-head"') < html.index('id="conclusions"') < html.index('id="reading"')
     assert '<h2 class="say-label">המסקנות</h2>' in block
-    assert ("החברה עלתה משלב 6 לשלב 7, הגבוה במודל: <mark>צומחת, מתייעלת ומרוויחה יותר</mark>. "
+    assert ("החברה בשלב 7, הגבוה במודל: <mark>צומחת, מתייעלת ומרוויחה יותר</mark>. "
             "שלוש נקודות שווה לבדוק.") in block
     strong, check = side(block, "strong"), side(block, "check")
     assert "<h3>מה חזק</h3>" in strong and "<h3>מה לבדוק</h3>" in check
@@ -1559,7 +1578,7 @@ def test_without_prices_the_conclusions_keep_what_the_report_alone_shows(http):
 def test_conclusions_of_the_new_quarter_say_which_lines_come_from_the_filed_report(nvda_submissions, nvda_facts, nvda_announced):
     html = text_of(announced_app(nvda_submissions, nvda_facts, nvda_announced)[0].get("/summary/NVDA"))
     block = conclusions(html)
-    assert "ברבעון החדש החברה עלתה משלב 6 לשלב 7, הגבוה במודל" in block
+    assert "ברבעון החדש החברה נשארה בשלב 7, הגבוה במודל" in block
     assert "ההכנסות יותר מהוכפלו מול הרבעון המקביל אשתקד." in point(block, "growth")      # 103.2%, the new quarter
     assert "+103.2%" in point(block, "growth") and "מ-36.8 ל-33.1 דולר" in point(block, "efficiency")
     assert 'data-point="valuation"' not in block            # the fresh panel above shows the updated multiple
@@ -1615,7 +1634,8 @@ def test_the_product_is_called_by_its_name_on_every_screen(nvda_client):
     assert all("מנתח דוחות כספיים" not in t.read_text(encoding="utf-8") for t in templates.glob("*.html"))
 
 
-def test_a_verdict_that_is_not_about_a_trade_stands_as_it_is(nvda_client):
-    quarter = comparison(text_of(create_app(nvda_client).test_client().get("/summary/NVDA")), "quarter")
-    assert '<p class="stage-verdict">' in quarter and "לפי השיטה" not in quarter
+def test_a_verdict_that_is_not_about_a_trade_stands_as_it_is(nvda_submissions, nvda_facts):
+    client = make_client(*with_year_ago_report(nvda_submissions, nvda_facts))
+    quarter = comparison(text_of(create_app(client).test_client().get("/summary/NVDA")), "quarter")
+    assert f'<p class="stage-verdict">{STAYED_AT_THE_TOP_HE}</p>' in quarter and "לפי השיטה" not in quarter
 

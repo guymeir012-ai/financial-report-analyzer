@@ -156,14 +156,14 @@
 {% endmacro %}
 
 {% macro guidance_block(g) %}
-<div class="guide" id="guidance" data-status="{{ g.status }}"{% if g.flag %} data-flag="yes"{% elif g.year_ago and g.year_ago.flag %} data-flag="slower"{% endif %}>
+<div class="guide" id="guidance" data-status="{{ g.status }}"{% if g.flag %} data-flag="yes"{% elif g.year_ago and g.year_ago.flag %} data-flag="slower"{% elif g.near %} data-flag="near"{% endif %}>
   <h3>צפי החברה לרבעון הבא</h3>
   {% if g.status == 'found' %}
   <ul class="say-list react-list">
     <li class="say-item" data-line="guidance">
       <div class="say-row">
         <span class="say-body"><strong class="say-title">הכנסות של {% if g.floor %}לפחות {% endif %}<bdi dir="ltr" class="num">{{ g.low }}</bdi>{% if g.high %} עד <bdi dir="ltr" class="num">{{ g.high }}</bdi>{% endif %} {{ g.unit_he }}</strong>
-          <span class="say-text">{% if g.middle %}אמצע הטווח <bdi dir="ltr" class="num">{{ g.middle }}</bdi> {{ g.unit_he }}, מול{% else %}מול{% endif %} <bdi dir="ltr" class="num">{{ g.reported.revenue }}</bdi> {{ g.unit_he }} ברבעון שדווח</span></span>
+          <span class="say-text">{% if g.middle %}אמצע הטווח <bdi dir="ltr" class="num">{{ g.middle }}</bdi> {{ g.unit_he }}, מול{% else %}מול{% endif %} <bdi dir="ltr" class="num">{{ g.reported.revenue }}</bdi> {{ g.unit_he }} ברבעון שדווח{% if g.near and g.range %}, והקצה העליון של הטווח גבוה ממנו ב-<bdi dir="ltr" class="num">{{ g.range.top.change }}</bdi>{% endif %}</span></span>
         <bdi dir="ltr" class="num say-value {{ 'bad' if g.flag else 'neutral' }}">{% if g.change.arrow %}<span class="arrow" aria-hidden="true">{{ g.change.arrow }}</span> {% endif %}{{ g.change.change }}</bdi>{% if g.change.direction != "flat" %}<span class="sr-only">{{ "עלייה" if g.change.direction == "up" else "ירידה" }}</span>{% endif %}
       </div>
     </li>
@@ -317,6 +317,32 @@
 </section>
 {% endif %}
 
+{% if c and r and r.status == 'ok' %}
+<section class="panel cross" id="candidate" data-status="{{ c.status }}" data-reason="{{ c.reason }}">
+  <h2 class="say-label">{{ "התוצאות" if c.basis == "announced" else "הדוח" }} מול תגובת השוק</h2>
+  <p class="say-lead">{{ c.lead }}{{ c.join }}<mark>{{ c.title }}</mark></p>
+  <p class="cross-text">{{ c.text }}</p>
+  {% if c.note %}<p class="cross-note">{{ c.note }}{% if c.status == 'undecided' %} <a href="#news">לחדשות על החברה</a>{% endif %}</p>{% endif %}
+</section>
+{% endif %}
+
+{% if x and x.lines %}
+<section class="panel next" id="next-report">
+  <h2 class="say-label">מה נבדוק בדוח הבא</h2>
+  <ul class="say-list next-list">
+    {% for line in x.lines %}
+    <li class="say-item" data-line="{{ line.key }}">
+      <div class="say-row">
+        <span class="say-mark" aria-hidden="true">?</span>
+        <span class="say-body"><strong class="say-title">{{ line.label }}</strong> {% set before, turn, after = line.question|turning %}<span class="say-text">{{ before }}{% if turn %}<em class="turn">{{ turn }}</em>{% endif %}{{ after }} {{ line.basis }}</span></span>
+        {% if line.source %}<a class="next-source" href="{{ line.source }}" target="_blank" rel="noopener noreferrer">מקור SEC</a>{% endif %}
+      </div>
+    </li>
+    {% endfor %}
+  </ul>
+</section>
+{% endif %}
+
 {% if k %}
 <section class="panel conclusions" id="conclusions">
   <h2 class="say-label">המסקנות</h2>
@@ -365,10 +391,16 @@
         <div class="stage-say">
           {% if not c.stage.known %}
           <p class="stage-move status">אין נתונים למיקום במודל</p>
+          {% elif c.stage.moved and c.stage.to < c.stage.from %}
+          <p class="stage-move">משלב <bdi dir="ltr" class="num">{{ c.stage.from }}</bdi> ירידה ל-<bdi dir="ltr" class="num">{{ c.stage.to }}</bdi></p>
           {% elif c.stage.moved %}
           <p class="stage-move">משלב <bdi dir="ltr" class="num">{{ c.stage.from }}</bdi> לשלב <bdi dir="ltr" class="num">{{ c.stage.to }}</bdi></p>
           {% elif c.stage.from is none %}
           <p class="stage-move">שלב <bdi dir="ltr" class="num">{{ c.stage.to }}</bdi></p>
+          {% elif c.stage.returned is true %}
+          <p class="stage-move">חזרה לשלב <bdi dir="ltr" class="num">{{ c.stage.to }}</bdi></p>
+          {% elif c.stage.fell_back is true %}
+          <p class="stage-move">שוב בשלב <bdi dir="ltr" class="num">{{ c.stage.to }}</bdi></p>
           {% else %}
           <p class="stage-move">נשארה בשלב <bdi dir="ltr" class="num">{{ c.stage.to }}</bdi></p>
           {% endif %}

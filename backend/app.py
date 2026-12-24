@@ -15,6 +15,7 @@ from backend.announced_quarter import build_announced_quarter
 from backend.announcement import build_announcement, pending_announcement
 from backend.conclusions import build_conclusions
 from backend.guidance import build_guidance
+from backend.next_report import build_next_report, clean_next_report, turning
 from backend.config import (
     ConfigError, get_finnhub_key, get_price_cache_dir, get_sec_cache_dir, get_sec_user_agent, get_tiingo_key, get_trusted_proxies,
 )
@@ -23,6 +24,8 @@ from backend.prices import FinnhubClient, TiingoClient
 from backend.niv_method import filing_periods, report_analysis
 from backend.ratios import analyze, load_company
 from backend.reaction import build_reaction
+from backend.short_candidate import build_candidate, build_candidate_view, clean_candidate_view
+from backend.stage_history import build_history
 from backend.sec_client import (
     InvalidTicker, SecClient, SecError, TickerNotFound,
 )
@@ -123,6 +126,7 @@ def create_app(client: SecClient | None = None, finnhub: Any = _UNSET, tiingo: A
     app.jinja_environment = DataEnvironment
     app.jinja_env.trim_blocks = True
     app.jinja_env.lstrip_blocks = True
+    app.jinja_env.filters["turning"] = turning
     holder: dict[str, Any] = {}
     lock = threading.Lock()
     accounts = setup_accounts(app, supabase, session_secret, site_url=site_url)
@@ -178,6 +182,14 @@ def create_app(client: SecClient | None = None, finnhub: Any = _UNSET, tiingo: A
             log.exception("Reading the results announcement failed")
             return None
 
+    def history_for(loaded: dict[str, Any], report: f.Filing, periods: dict[str, Any]) -> dict[str, Any]:
+        """Where the company stood a year ago; a problem here leaves that stage as not known, it is never guessed."""
+        try:
+            return build_history(loaded["facts_json"], loaded.get("periodic") or [], report, periods)
+        except Exception:  # noqa: BLE001 - logged
+            log.exception("Stage history failed")
+            return {"origins": {}, "between": None}
+
     def report_reading_for(loaded: dict[str, Any], filing: dict[str, Any]) -> tuple[dict[str, Any], Any, Any]:
         """View model of the report-reading section, with the results it was built from.
 
@@ -186,7 +198,9 @@ def create_app(client: SecClient | None = None, finnhub: Any = _UNSET, tiingo: A
         """
         announced = announced_quarter_for(loaded)
         try:
-            result = report_analysis(filing_periods(loaded["facts_json"], f.Filing(**filing)))
+            report = f.Filing(**filing)
+            periods = filing_periods(loaded["facts_json"], report)
+            result = report_analysis(periods, history_for(loaded, report, periods))
         except Exception:  # noqa: BLE001 - logged, the section shows "unavailable"
             log.exception("Report reading failed")
             result = None
@@ -259,6 +273,31 @@ def create_app(client: SecClient | None = None, finnhub: Any = _UNSET, tiingo: A
             log.exception("Guidance failed")
             return None, None
 
+    def candidate_for(reaction: Any, guidance: Any, reading: tuple[dict[str, Any], Any, Any], filing: dict[str, Any],
+                      r: dict[str, Any] | None, g: dict[str, Any] | None) -> dict[str, Any] | None:
+        """The line that sets the report against the market reaction; a problem here never takes the page down.
+
+        `r` and `g` are the reaction and guidance blocks as the page shows them: the line is written only
+        when it agrees with both, by the same check that a saved analysis goes through.
+        """
+        try:
+            view = build_candidate_view(build_candidate(reaction, guidance, g, reading[0], reading[1], reading[2], filing))
+            return clean_candidate_view(view, r, g, reading[0])
+        except Exception:  # noqa: BLE001 - logged
+            log.exception("The cross-check of the report with the reaction failed")
+            return None
+
+    def next_report_for(reading: tuple[dict[str, Any], Any, Any], g: dict[str, Any] | None) -> dict[str, Any] | None:
+        """What to look for in the next report; a problem here never takes the page down, the card is simply not shown.
+
+        `g` is the guidance block as the page shows it: the line about the guidance is written from it.
+        """
+        try:
+            return clean_next_report(build_next_report(*reading, g), g, reading[0])
+        except Exception:  # noqa: BLE001 - logged
+            log.exception("The next-report card failed")
+            return None
+
     def is_api() -> bool:
         return request.path.startswith("/api/")
 
@@ -316,10 +355,12 @@ def create_app(client: SecClient | None = None, finnhub: Any = _UNSET, tiingo: A
         a = build_announcement_view(announcement_for(loaded, filing, valuation), analysed=n["announced"])
         r, reaction = reaction_for(loaded, filing)
         g, guidance = guidance_for(loaded, filing, reaction, reading)
-        # the line about the guidance points at the emphasised block: it is written only when the page shows one
-        emphasised = bool(g and (g.get("flag") or (g.get("year_ago") or {}).get("flag")))
+        # the line about the guidance points at a block that says something (an emphasis, or a range around the
+        # reported quarter): it is written only when the page shows one
+        emphasised = bool(g and (g.get("flag") or (g.get("year_ago") or {}).get("flag") or g.get("near")))
         views = {"s": s, "v": v, "n": n, "w": w, "a": a, "k": conclusions_for(reading, analysis, valuation, guidance if emphasised else None),
-                 "r": r, "g": g}
+                 "r": r, "g": g, "c": candidate_for(reaction, guidance, reading, filing, r, g),
+                 "x": next_report_for(reading, g)}
         save_state = accounts.save(s["ticker"], s["company"], filing, views) if accounts else None
         return render_template("summary.html", **views, save_state=save_state)
 

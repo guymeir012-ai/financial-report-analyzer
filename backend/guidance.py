@@ -24,22 +24,43 @@ announcement to read, whether the figure may be shown, and what it is compared w
    figure that cannot be checked this way, because the revenue of the reported quarter is missing
    ("unchecked").
 6. The growth assumption (lesson 17): a company whose revenue grew by double digits and that guides
-   to less revenue than it has just reported: the middle of the range is below the reported quarter,
-   which is Niv's own comparison. Niv gave no threshold for the size of the fall, and none is added
-   ("it is not a matter of much or little", and a move from 40% growth to 1% is the same in his logic),
-   so a range whose top is above the reported quarter is flagged too. Whether a company is a growth
-   company is decided by the growth rate alone; the sector is not looked at.
-7. The same assumption without a fall (our inference from the lesson, approved by Guy on 19.12.2026):
+   to less revenue than it has just reported. Niv gave no threshold for the size of the fall, and
+   none is added ("it is not a matter of much or little"). What counts as guiding to less is Guy's
+   ruling of 22.12.2026, which replaced the middle of the range as the only test: the whole range is
+   at or under the reported quarter. "The middle of the range can mislead, because the guidance
+   aims higher too."
+7. A range that the reported quarter lies inside (the middle is under it and the top is above it) is
+   "very moderate growth, perhaps standing still, nothing drastic" (Guy, on Texas Instruments): it
+   does not break the assumption and decides nothing. It is a light to follow in the next report
+   (`near_reported`). Whether a company is a growth company is decided by the growth rate alone; the
+   sector is not looked at.
+8. The same assumption without a fall (our inference from the lesson, approved by Guy on 19.12.2026):
    a company whose revenue grew by double digits, whose guidance is not below the reported quarter,
-   and whose guidance is less than double-digit growth over the same quarter a year earlier. The
-   threshold is the one Niv uses for a growth company (`niv_method.DOUBLE_DIGIT_GROWTH_PCT`); the
-   comparison with a year earlier is ours.
+   and whose guidance is less than double-digit growth over the same quarter a year earlier. The threshold is the one Niv uses for a growth company
+   (`niv_method.DOUBLE_DIGIT_GROWTH_PCT`); the comparison with a year earlier is ours. It does not
+   cover a range the reported quarter lies inside: that range is item 7 and decides nothing. Whether
+   single-digit growth over a year earlier should decide there too is a question for Guy, not ours.
+
+9. What the company guided a quarter ago (the card "what we will check in the next report"): the
+   results announcement of the quarter before is read the same way, for the quarter that has now been
+   reported, and set against the revenue that was reported: above the range, inside it or under it,
+   measured from the nearer end. The quarter before is the report whose period ends the day before
+   this quarter begins. Every results announcement filed for that quarter is read, and those that
+   give a figure must agree. Nothing is said when anything is in doubt: no such report, two figures,
+   a single figure whose sentence speaks of a spread or a midpoint (the range was not read), a single
+   figure that may be the revenue that announcement reported, or revenue of the same quarter a year
+   earlier that was restated since (the company changed how it presents revenue, and the old
+   guidance was given on the old basis). A company may have changed its guidance during the quarter:
+   this is what it said when it reported the quarter before: the card says "in the previous report" and
+   links to that announcement. With it goes the rise or fall that guidance stood for when it was given,
+   against the revenue that announcement reported (`_revenue_then`), when the report gives it. It classifies nothing.
 
 Nothing is estimated. A figure that was found and is in doubt is not shown, and the page says that
 no clear guidance was found ("unclear"), which is not the same as finding none ("none").
 """
 import hashlib
 import logging
+import re
 import threading
 from collections import OrderedDict
 from datetime import date, timedelta
@@ -50,7 +71,7 @@ from backend import niv_method as niv
 from backend.guidance_reader import (
     DISAGREE, Guidance, NOT_FOUND, QUARTER_UNCLEAR, Refusal, TOO_LARGE, read_guidance, same_when_rounded,
 )
-from backend.reaction import QUARTER_DAYS, REPORT_LEAD_DAYS, pick_event
+from backend.reaction import QUARTER_DAYS, REPORT_LEAD_DAYS, _as_dict, _field, pick_event
 from backend.sec_client import SecError
 
 log = logging.getLogger(__name__)
@@ -59,12 +80,15 @@ log = logging.getLogger(__name__)
 PLAUSIBLE_RATIO = (0.25, 3.0)
 TWIN_START_SLACK_DAYS = 7           # the quarter after a quarter starts within this many days of its end
 NINE_MONTH_START_SLACK_DAYS = 3
+QUARTER_APART_DAYS = (75, 125)      # between the ends of two quarters that follow one another
 
 FOUND, NONE, UNCLEAR, NO_ANNOUNCEMENT, UNAVAILABLE = "found", "none", "unclear", "no_announcement", "unavailable"
 UNCHECKED = "unchecked"       # a figure was read and the revenue of the reported quarter, to check it against, is missing
 FAR_FROM_REPORTED = "the figure is far from the revenue of the reported quarter"
 EQUALS_REPORTED = "the figure equals the revenue of the reported quarter"
 EXHIBITS_DISAGREE = "two exhibits give different figures"
+SPREAD_UNREAD = "a single figure beside a spread that was not read"
+RESTATED_SHARE = 0.001        # a year-ago quarter filed again with an amount this far from the first was restated, not rounded
 NO_REPORTED = "the revenue of the reported quarter is missing"
 
 _FISCAL_PERIODS = {"Q1": 1, "Q2": 2, "Q3": 3}
@@ -253,16 +277,178 @@ def read_exhibits(client: Any, cik: Any, accession: str, reported: int | None, p
     return Guidance(guidance.low, guidance.high, guidance.quote, floor=any(g.floor for g, _ in found)), url
 
 
+# ---------- what the company guided a quarter ago, against what it has now reported ----------
+
+ABOVE, TOP, INSIDE, BOTTOM, BELOW, MET = "above", "top", "inside", "bottom", "below", "met"
+MAX_EARLIER_ANNOUNCEMENTS = 4       # results announcements within one quarter; more than this is not a company the rule fits
+# a single figure whose own sentence speaks of a spread or of a midpoint was a range, and the range was not read
+_SPREAD_UNREAD = re.compile(r"plus\s+or\s+minus|plus\s?/\s?minus|\+\s?/\s?-|\+\s?or\s?-|±|\bmid[- ]?point\b", re.I)
+
+
+def _spread_unread(guidance: Guidance) -> bool:
+    return guidance.low == guidance.high and _SPREAD_UNREAD.search(guidance.quote or "") is not None
+
+
+def against_guidance(low: float, high: float, actual: float) -> tuple[str, float | None]:
+    """Where the reported revenue ended against what was guided, and by how many percent of the nearer end.
+
+    A distance the page would write as 0.0% is not written as a distance: the quarter ended at that
+    end of the range ("top", "bottom"), or at the single figure that was guided ("met").
+    """
+    over, under = (actual / high - 1) * 100, (1 - actual / low) * 100
+    if round(over, 1) > 0:
+        return ABOVE, over
+    if round(under, 1) > 0:
+        return BELOW, under
+    if high > low:
+        return (TOP if actual > high else BOTTOM if actual < low else INSIDE), None
+    return MET, None
+
+
+def _report_before(loaded: dict[str, Any], begins: date) -> dict[str, Any] | None:
+    """The periodic report whose period ended the day before `begins`, give or take the slack."""
+    for report in loaded.get("periodic") or []:
+        ended = _day(_field(report, "report_date"))
+        if ended is not None and abs((begins - ended).days - 1) <= TWIN_START_SLACK_DAYS:
+            return _as_dict(report)
+    return None
+
+
+def _announcements_of(loaded: dict[str, Any], report: dict[str, Any], current: dict[str, Any]) -> list[dict[str, Any]]:
+    """Every results announcement that can speak of the quarter `report` covers, the oldest first.
+
+    Filed after that quarter ended, within the time an announcement speaks of the quarter before it
+    (`reaction.QUARTER_DAYS`), and before `current`, the announcement of the quarter after. Too many
+    of them and none is read.
+    """
+    ended, before = _day(report.get("report_date")), current.get("filing_date") or ""
+    if ended is None:
+        return []
+    own = [_as_dict(a) for a in loaded.get("announcements") or []
+           if (filed := _day(_field(a, "filing_date"))) is not None and ended < filed <= ended + timedelta(days=QUARTER_DAYS)
+           and _field(a, "filing_date") < before]
+    own.sort(key=lambda a: a.get("filing_date") or "")
+    return own if len(own) <= MAX_EARLIER_ANNOUNCEMENTS else []
+
+
+def _restated(facts_json: Any, comparison: dict[str, Any] | None) -> bool:
+    """Was the revenue of the same quarter a year earlier filed before with another amount.
+
+    A company that changes how it presents revenue (Bill, 2026: revenue net of rewards) restates the
+    year-ago quarter in the new report. What it guided a quarter ago was said on the old basis, and
+    is not set against revenue on the new one.
+    """
+    values = ((((comparison or {}).get("sources") or {}).get("prior") or {}).get("revenue") or {}).get("values") or []
+    for value in values:
+        if not isinstance(value, dict) or not _number(value.get("value")):
+            continue
+        for fact in _facts(facts_json, value.get("concept") or ""):
+            if (fact.get("start") == value.get("start") and fact.get("end") == value.get("end")
+                    and abs(fact["val"] - value["value"]) > RESTATED_SHARE * abs(value["value"])):
+                return True
+    return False
+
+
+def _revenue_then(loaded: dict[str, Any], before: dict[str, Any]) -> float | None:
+    """The revenue of the quarter `before` reports, as that report gives it; None when it does not."""
+    for report in loaded.get("periodic") or []:
+        if _field(report, "accession") != before.get("accession") or isinstance(report, dict):
+            continue
+        quarter = niv.filing_periods(loaded.get("facts_json"), report).get("quarter")
+        ended, said = (_day(quarter[1].end), _day(before.get("report_date"))) if quarter else (None, None)
+        if ended is None or said is None or abs((ended - said).days) > TWIN_START_SLACK_DAYS:
+            return None
+        return quarter[1].revenue if _number(quarter[1].revenue) and quarter[1].revenue > 0 else None
+    return None
+
+
+def previous_guidance(loaded: dict[str, Any], filing: dict[str, Any], client: Any, announcement: dict[str, Any],
+                      newer: bool, reported: int | None, figures: dict[str, Any] | None,
+                      comparison: dict[str, Any] | None) -> dict[str, Any] | None:
+    """What the announcement of the quarter before guided for the reported quarter, set against its revenue.
+
+    `announcement` is the one that reports the quarter, `figures` its revenue (`_quarter_figures`) and
+    `comparison` the comparison they came from. None whenever the quarter before, its announcement or
+    the figure in it is missing or in doubt.
+    """
+    ended = _day((figures or {}).get("end"))
+    if not figures or ended is None or reported is None or _restated(loaded.get("facts_json"), comparison):
+        return None
+    if newer:                                    # the report on the page is the quarter before the announced one
+        before = dict(filing)
+    else:
+        begins = _day(niv._quarter_start((((comparison or {}).get("sources") or {}).get("current") or {}).get("revenue")))
+        before = _report_before(loaded, begins) if begins is not None else None
+    before_ended = _day((before or {}).get("report_date"))
+    if before_ended is None or not QUARTER_APART_DAYS[0] <= (ended - before_ended).days <= QUARTER_APART_DAYS[1]:
+        return None
+    quarter = fiscal_quarter(loaded.get("facts_json"), before)
+    if quarter is None or quarter % 4 + 1 != reported:
+        return None                              # the filings do not say it is the quarter right before
+    found: list[tuple[Guidance, str, dict[str, Any]]] = []
+    for earlier in _announcements_of(loaded, before, announcement):
+        read = read_exhibits(client, earlier.get("cik"), earlier.get("accession"), quarter, before.get("report_date"),
+                             earlier.get("filing_date"))
+        if read is None:
+            return None                          # one of them could not be read: they are not known to agree
+        if isinstance(read, Refusal):
+            if read.reason in (DISAGREE, EXHIBITS_DISAGREE):
+                return None
+            continue                             # it gives no figure for that quarter: an announcement of something else
+        found.append((*read, earlier))
+    if not found or len({(guidance.low, guidance.high) for guidance, _, _ in found}) > 1:
+        return None                              # no figure, or two announcements that say different things
+    guidance, exhibit_url, earlier = found[0]
+    revenue, single = figures["revenue"], guidance.low == guidance.high
+    then = _revenue_then(loaded, before)         # what that announcement reported: the guidance was said beside it
+    doubt = None
+    if not PLAUSIBLE_RATIO[0] <= (guidance.low + guidance.high) / 2 / revenue <= PLAUSIBLE_RATIO[1]:
+        doubt = FAR_FROM_REPORTED
+    elif _spread_unread(guidance):
+        doubt = SPREAD_UNREAD
+    elif single and (then is None or same_when_rounded(guidance.low, then)):
+        doubt = EQUALS_REPORTED                  # it may be the revenue of the quarter that announcement reported
+    if doubt:
+        log.info("The guidance of a quarter ago (%s) is not shown: %s", earlier.get("accession"), doubt)
+        return None
+    place, by_pct = against_guidance(guidance.low, guidance.high, revenue)
+    # the rise or fall that guidance stood for when it was given, as Niv computes it: against the quarter then reported
+    low_pct, top_pct = niv.guidance_growth_pct(guidance.low, then), niv.guidance_growth_pct(guidance.high, then)
+    known = then is not None and _number(low_pct) and _number(top_pct)
+    return {"low": guidance.low, "high": guidance.high, "floor": any(g.floor for g, _, _ in found), "quote": guidance.quote,
+            "exhibit_url": exhibit_url, "filing": earlier, "revenue": revenue, "place": place, "by_pct": by_pct,
+            "then": then if known else None, "low_pct": low_pct if known else None, "top_pct": top_pct if known else None,
+            # and what the quarter did in the end, against the same revenue: beside a wide range it says where it came in
+            "actual_pct": niv.revenue_growth_pct(revenue, then) if known else None}
+
+
 # ---------- the block ----------
 
-def breaks_growth(growth_pct: Any, change_pct: Any, floor: bool) -> bool:
+def _grower(growth_pct: Any) -> bool:
+    return _number(growth_pct) and round(growth_pct, 1) >= niv.DOUBLE_DIGIT_GROWTH_PCT
+
+
+def breaks_growth(growth_pct: Any, change_pct: Any, top_pct: Any, floor: bool) -> bool:
     """Lesson 17: a company growing by double digits whose guidance is below the revenue it has just reported.
 
-    `change_pct` is the middle of the range (or the single figure) against the reported quarter, in percent.
+    `change_pct` is the middle of the range (or the single figure) and `top_pct` the top of the range
+    (the same figure when there is one), each against the reported quarter, in percent. The whole
+    range is at or under the reported quarter: a range that aims above it is `near_reported`.
     """
-    if floor or not _number(growth_pct) or not _number(change_pct):
+    if floor or not _number(change_pct) or not _number(top_pct):
         return False
-    return round(growth_pct, 1) >= niv.DOUBLE_DIGIT_GROWTH_PCT and round(change_pct, 1) < 0
+    return _grower(growth_pct) and round(change_pct, 1) < 0 and round(top_pct, 1) <= 0
+
+
+def near_reported(growth_pct: Any, change_pct: Any, top_pct: Any, floor: bool) -> bool:
+    """A double-digit grower whose range has the reported quarter inside it: the middle under, the top above.
+
+    Guy, 22.12.2026: it decides nothing, and it is a light to follow in the next report.
+    `breaks_growth` and this one are never both true.
+    """
+    if floor or not _number(change_pct) or not _number(top_pct):
+        return False
+    return _grower(growth_pct) and round(change_pct, 1) < 0 and round(top_pct, 1) > 0
 
 
 def slows_growth(growth_pct: Any, change_pct: Any, year_ago_pct: Any, floor: bool) -> bool:
@@ -270,11 +456,11 @@ def slows_growth(growth_pct: Any, change_pct: Any, year_ago_pct: Any, floor: boo
     over the same quarter a year earlier.
 
     `year_ago_pct` is the middle of the range (or the single figure) against that quarter, in percent.
-    A fall from the reported quarter is `breaks_growth`, and the two are never both true.
+    A middle under the reported quarter is `breaks_growth` or `near_reported`: no two of the three are ever both true.
     """
-    if floor or not all(_number(value) for value in (growth_pct, change_pct, year_ago_pct)):
+    if floor or not all(_number(value) for value in (change_pct, year_ago_pct)):
         return False
-    return (round(growth_pct, 1) >= niv.DOUBLE_DIGIT_GROWTH_PCT and round(change_pct, 1) >= 0
+    return (_grower(growth_pct) and round(change_pct, 1) >= 0
             and round(year_ago_pct, 1) < niv.DOUBLE_DIGIT_GROWTH_PCT)
 
 
@@ -286,6 +472,7 @@ def build_guidance(loaded: dict[str, Any], filing: dict[str, Any], client: Any, 
     `filing` is the report the page is computed from, `reaction` is `build_reaction()` output (it names
     the announcement), `result` is `report_analysis()` output and `announced` is
     `build_announced_quarter()` output. Any of the last three may be None.
+    With "found", "before" is `previous_guidance()`: what was guided a quarter ago for this quarter, or None.
     "status": "found", "none" (no such figure was found in the announcement), "unclear" (one was found
     and is in doubt, or the quarter of the announcement is), "unchecked" (one was found and the revenue
     of the reported quarter is missing), "no_announcement" or "unavailable" (SEC could not be reached).
@@ -299,10 +486,8 @@ def build_guidance(loaded: dict[str, Any], filing: dict[str, Any], client: Any, 
     newer = _is_newer(announcement, filing)
     report_quarter = fiscal_quarter(loaded.get("facts_json"), filing)
     reported = None if report_quarter is None else report_quarter % 4 + 1 if newer else report_quarter
-    if newer:
-        figures = _quarter_figures((announced or {}).get("comparison"))
-    else:
-        figures = _quarter_figures(((result or {}).get("comparisons") or {}).get("quarter"))
+    source = (announced or {}).get("comparison") if newer else ((result or {}).get("comparisons") or {}).get("quarter")
+    figures = _quarter_figures(source)
     out: dict[str, Any] = {"status": NONE, "filing": announcement, "reported_quarter": reported}
 
     period_end = figures["end"] if figures else None if newer else filing.get("report_date")
@@ -314,6 +499,9 @@ def build_guidance(loaded: dict[str, Any], filing: dict[str, Any], client: Any, 
         log.info("Guidance of %s not shown: %s", announcement.get("accession"), read.reason)
         return out | {"status": NONE if read.reason in (NOT_FOUND, TOO_LARGE) else UNCLEAR, "reason": read.reason}
     guidance, exhibit_url = read
+    if _spread_unread(guidance):         # "1.75 billion plus or minus 50 million" read as 1.75 billion: the range is not known
+        log.info("Guidance of %s not shown: %s", announcement.get("accession"), SPREAD_UNREAD)
+        return out | {"status": UNCLEAR, "reason": SPREAD_UNREAD}
     middle = (guidance.low + guidance.high) / 2
     if not figures:                      # nothing to check the figure against: it is not shown
         log.info("Guidance of %s not shown: %s", announcement.get("accession"), NO_REPORTED)
@@ -325,14 +513,16 @@ def build_guidance(loaded: dict[str, Any], filing: dict[str, Any], client: Any, 
         log.info("Guidance of %s not shown: %s", announcement.get("accession"), EQUALS_REPORTED)
         return out | {"status": UNCLEAR, "reason": EQUALS_REPORTED}
     top = niv.guidance_growth_pct(guidance.high, figures["revenue"])
+    bottom = niv.guidance_growth_pct(guidance.low, figures["revenue"])
     change = niv.guidance_growth_pct(middle, figures["revenue"])
-    if not _number(top) or not _number(change):
+    if not _number(top) or not _number(bottom) or not _number(change):
         return out | {"status": UNCHECKED, "reason": NO_REPORTED}
     out.update({"status": FOUND, "low": guidance.low, "high": guidance.high, "middle": middle, "floor": guidance.floor,
                 "quote": guidance.quote, "exhibit_url": exhibit_url, "year_ago": None,
                 "reported": {"revenue": figures["revenue"], "end": figures["end"]},
-                "change_pct": change, "top_pct": top, "growth_pct": figures["growth_pct"],
-                "breaks_growth": breaks_growth(figures["growth_pct"], change, guidance.floor), "slows_growth": False})
+                "change_pct": change, "top_pct": top, "low_pct": bottom, "growth_pct": figures["growth_pct"],
+                "breaks_growth": breaks_growth(figures["growth_pct"], change, top, guidance.floor),
+                "near_reported": near_reported(figures["growth_pct"], change, top, guidance.floor), "slows_growth": False})
     year_ago_end = _day(figures["year_ago_end"])
     if year_ago_end is not None:
         twin = quarter_after(loaded.get("facts_json"), loaded.get("cik"), figures["concepts"], year_ago_end,
@@ -340,4 +530,9 @@ def build_guidance(loaded: dict[str, Any], filing: dict[str, Any], client: Any, 
         if twin and twin["revenue"] > 0:
             out["year_ago"] = {**twin, "change_pct": niv.revenue_growth_pct(middle, twin["revenue"])}
             out["slows_growth"] = slows_growth(figures["growth_pct"], change, out["year_ago"]["change_pct"], guidance.floor)
+    try:
+        out["before"] = previous_guidance(loaded, filing, client, announcement, newer, reported, figures, source)
+    except Exception:  # noqa: BLE001 - logged; the guidance for the next quarter stands without the one before it
+        log.exception("Reading the guidance of a quarter ago failed")
+        out["before"] = None
     return out

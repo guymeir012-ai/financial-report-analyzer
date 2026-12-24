@@ -115,13 +115,34 @@ def test_guidance_above_the_reported_quarter_is_a_plain_line(nvda_submissions, n
     assert point(html) is None and "צופה ירידה בהכנסות" not in html
 
 
-def test_a_range_whose_middle_is_under_the_reported_quarter_is_emphasised_even_when_its_top_is_above(
+AROUND = release("Revenue is expected to be $95.0 billion, plus or minus 2%.")      # 93.1 to 96.9, against 96.22 reported
+
+
+def test_a_range_that_the_reported_quarter_lies_inside_is_not_emphasised_and_is_a_point_to_follow(
         nvda_submissions, nvda_facts, nvda_announced):
+    # Guy, 22.12.2026: "the middle of the range can mislead, because the guidance aims higher too"
+    html = page(nvda_submissions, nvda_facts, nvda_announced, document=AROUND)
+    shown = block(html)
+    assert 'data-status="found" data-flag="near"' in shown and "say-value bad" not in shown
+    assert re.search(r'say-value neutral"><span class="arrow" aria-hidden="true">▼</span> 1\.3%', shown)
+    text = plain(shown)
+    assert "אמצע הטווח 95 מיליארד דולר, מול 96.22 מיליארד דולר ברבעון שדווח, והקצה העליון של הטווח גבוה ממנו ב- 0.7%" in text
+    item = point(html)
+    assert item and '<a class="say-row" href="#guidance">' in item and "צופה הכנסות סביב הרבעון שדווח" in item
+    said = plain(item)
+    assert "הצפי לרבעון הבא נע בין ירידה של 3.2% לעלייה של 0.7% מול ההכנסות של הרבעון שדווח." in said
+    # what to follow in the next report is asked once, by the card of the next report, and not inside the point
+    assert "בדוח הבא" not in said and "האם החברה עומדת בצפי, בכמה, ומה הצפי להמשך?" in plain(html)
+    assert "צופה ירידה בהכנסות" not in html and "שובר את הנחת הצמיחה" not in html
+
+
+def test_a_range_whose_top_is_under_the_reported_quarter_is_emphasised(nvda_submissions, nvda_facts, nvda_announced):
     html = page(nvda_submissions, nvda_facts, nvda_announced,
-                document=release("Revenue is expected to be $95.0 billion, plus or minus 2%."))
+                document=release("Revenue is expected to be $94.0 billion, plus or minus 2%."))      # 92.12 to 95.88
     shown = block(html)
     assert 'data-flag="yes"' in shown and point(html) is not None and "צופה ירידה בהכנסות" in html
-    assert re.search(r'say-value bad"><span class="arrow" aria-hidden="true">▼</span> 1\.3%', shown)
+    assert re.search(r'say-value bad"><span class="arrow" aria-hidden="true">▼</span> 2\.3%', shown)
+    assert "הקצה העליון" not in shown and "סביב הרבעון שדווח" not in html
 
 
 def slower(nvda_announced, year_ago_quarter=92e9):
@@ -257,7 +278,7 @@ def signed_in(nvda_submissions, nvda_facts, nvda_announced, **kwargs):
     return http, stub
 
 
-@pytest.mark.parametrize("document", [LOWER, HIGHER, release("Gross margin is expected to be 72.0%.")])
+@pytest.mark.parametrize("document", [LOWER, HIGHER, AROUND, release("Gross margin is expected to be 72.0%.")])
 def test_a_saved_page_shows_the_block_exactly_as_it_was_seen(nvda_submissions, nvda_facts, nvda_announced, frozen_today, document):  # noqa: F811
     http, stub = signed_in(nvda_submissions, nvda_facts, nvda_announced, document=document)
     seen = text_of(http.get("/summary/NVDA"))
@@ -283,6 +304,9 @@ def view_of(**changes):
     {"low": 880e6, "high": 920e6, "middle": 900e6, "reported": {"revenue": 991.29e6, "end": "2023-06-30"}, "change_pct": -9.2,
      "year_ago": {"revenue": 836.72e6, "end": "2022-09-30", "change_pct": 7.6}},
     {"status": "none"}, {"status": "unclear"}, {"status": "no_announcement", "filing": None}, {"status": "unavailable"},
+    {"low": 93.1e9, "high": 96.9e9, "middle": 95e9, "change_pct": -1.27, "low_pct": -3.24, "top_pct": 0.71,
+     "breaks_growth": False, "near_reported": True, "year_ago": {"revenue": 57.006e9, "end": "2025-10-26", "change_pct": 66.65}},
+    {"low_pct": -18.5, "top_pct": -15.2},                       # the ends of a range that is all under the quarter
 ])
 def test_a_view_survives_storage_unchanged(changes):
     view = view_of(**changes)
@@ -491,10 +515,100 @@ def test_a_stored_line_about_the_guidance_is_dropped_with_the_emphasis_it_points
     assert kept(flagged | {"change": {"change": "0.00%", "direction": "down", "arrow": "▼"}}) == ["debt"]
 
 
+AROUND_RESULT = {"low": 93.1e9, "high": 96.9e9, "middle": 95e9, "change_pct": -1.27, "low_pct": -3.24, "top_pct": 0.71,
+                 "breaks_growth": False, "near_reported": True,
+                 "year_ago": {"revenue": 57.006e9, "end": "2025-10-26", "change_pct": 66.65}}
+
+
+def test_a_range_around_the_reported_quarter_is_marked_and_never_emphasised():
+    view = view_of(**AROUND_RESULT)
+    assert view["near"] is True and view["flag"] is False and view["year_ago"]["flag"] is False
+    assert view["range"] == {"low": {"change": "3.2%", "direction": "down", "arrow": "▼"},
+                             "top": {"change": "0.7%", "direction": "up", "arrow": "▲"}}
+    # without the rule, as an emphasised fall, or with a top that the page writes as no change, it is not marked
+    assert view_of(**AROUND_RESULT | {"near_reported": False})["near"] is False
+    assert view_of(**AROUND_RESULT | {"breaks_growth": True})["near"] is False
+    assert view_of(**AROUND_RESULT | {"top_pct": 0.04})["near"] is False and view_of(**AROUND_RESULT | {"top_pct": -0.5})["near"] is False
+    assert view_of(**AROUND_RESULT | {"low_pct": None})["range"] is None and view_of(**AROUND_RESULT | {"low_pct": None})["near"] is False
+    single = view_of(low=95e9, high=95e9, middle=95e9, change_pct=-1.27, low_pct=-1.27, top_pct=-1.27, near_reported=True)
+    assert single["range"] is None and single["near"] is False
+    # single-digit growth over a year earlier is not a second emphasis here: the middle is under the reported quarter
+    slow = view_of(**AROUND_RESULT | {"slows_growth": True, "year_ago": {"revenue": 90e9, "end": "2025-10-26", "change_pct": 5.6}})
+    assert slow["near"] is True and slow["year_ago"]["flag"] is False
+    stored = json.loads(json.dumps(slow))
+    stored["year_ago"]["flag"] = True
+    assert clean_guidance_view(stored) == slow
+
+
+@pytest.mark.parametrize("low, high, reported, shown", [
+    (5.80e9, 6.30e9, 6.055e9, "6.055"),         # Texas Instruments: the middle is 6.05, and so was the quarter at two decimals
+    (5.90e9, 6.06e9, 6.0551e9, "6.055"),        # a top that two decimals write as the quarter itself
+    (1.50e9, 1.52e9, 1.5162e9, "1.516"), (2.60e9, 2.70e9, 2.6955e9, "2.696"),
+    (93.1e9, 96.9e9, 96.22e9, "96.22"),         # already between the two at two decimals: written as before
+])
+def test_the_quarter_inside_the_range_is_written_between_the_middle_and_the_top_and_comes_back_from_storage(
+        low, high, reported, shown):
+    middle = (low + high) / 2
+    pct = lambda value: (value / reported - 1) * 100     # noqa: E731
+    view = view_of(low=low, high=high, middle=middle, change_pct=pct(middle), low_pct=pct(low), top_pct=pct(high),
+                   breaks_growth=False, near_reported=True, reported={"revenue": reported, "end": "2026-07-26"},
+                   year_ago={"revenue": middle / 1.368, "end": "2025-10-26", "change_pct": 36.8})
+    assert view["near"] is True and view["reported"]["revenue"] == shown
+    assert float(view["middle"]) <= float(shown) <= float(view["high"])
+    assert clean_guidance_view(json.loads(json.dumps(view))) == view
+
+
+def test_a_stored_block_cannot_be_both_emphasised_and_around_the_quarter():
+    around = json.loads(json.dumps(view_of(**AROUND_RESULT)))
+    cleaned = clean_guidance_view(around | {"flag": True})
+    assert cleaned["flag"] is True and cleaned["near"] is False
+    # and a middle that the stored amounts put above the quarter is not "around" it, whatever the stored change says
+    above = around | {"low": "93.1", "high": "99.5", "middle": "96.3",
+                      "range": around["range"] | {"top": {"change": "3.4%", "direction": "up", "arrow": "▲"}}}
+    cleaned = clean_guidance_view(above)
+    assert cleaned["range"] is not None and cleaned["near"] is False
+
+
+def test_a_stored_range_around_the_quarter_is_restored_only_when_the_stored_amounts_say_it():
+    around = json.loads(json.dumps(view_of(**AROUND_RESULT)))
+    assert clean_guidance_view(around)["near"] is True
+    for value in ("yes", 1, None, False):
+        assert clean_guidance_view(around | {"near": value})["near"] is False
+    # ends that the stored amounts do not give are not kept, and the mark goes with them
+    for ends in (None, "x", {"low": around["range"]["low"]},
+                 around["range"] | {"top": {"change": "9.0%", "direction": "up", "arrow": "▲"}},
+                 around["range"] | {"low": {"change": "3.2%", "direction": "up", "arrow": "▲"}}):
+        cleaned = clean_guidance_view(around | {"range": ends})
+        assert cleaned["range"] is None and cleaned["near"] is False
+    # a block that is all under the reported quarter cannot be marked, whatever is stored in it
+    under = json.loads(json.dumps(view_of(low_pct=-18.5, top_pct=-15.2))) | {"near": True}
+    cleaned = clean_guidance_view(under)
+    assert cleaned["flag"] is True and cleaned["near"] is False
+    plain_rise = json.loads(json.dumps(view_of(change_pct=14.3, low_pct=12.0, top_pct=16.6, breaks_growth=False,
+                                               reported={"revenue": 70e9, "end": "2026-07-26"}))) | {"near": True}
+    assert clean_guidance_view(plain_rise)["near"] is False
+
+
+def test_a_stored_line_about_the_guidance_is_kept_with_a_range_around_the_quarter():
+    line = {"key": "guidance", "title": "צופה הכנסות דומות", "text": "הצפי לרבעון הבא נע בין ירידה לעלייה.", "to": "guidance",
+            "tone": "neutral", "value": None, "arrow": ""}
+    k = {"lead": "שורה פותחת.", "traits": None, "count": None, "strong": [], "check": [line]}
+    base = {"s": {"latest": {}, "rows": []}, "v": {}, "n": {}, "w": {}, "a": None, "k": k}
+
+    def kept(g):
+        views = unpack_snapshot({"snapshot_version": 1, "snapshot": json.loads(json.dumps(base | {"g": g}))})
+        return [item["key"] for item in views["k"]["check"]]
+
+    around = json.loads(json.dumps(view_of(**AROUND_RESULT)))
+    assert kept(around) == ["guidance"]
+    assert kept(around | {"near": False}) == [] and kept(around | {"range": None}) == []
+
+
 def test_a_stored_emphasis_follows_the_middle_of_the_stored_range():
     flagged = json.loads(json.dumps(view_of()))
     assert clean_guidance_view(flagged)["flag"] is True
-    # a top of the range above the reported quarter: the middle is still below it, and that is the comparison
+    # an analysis saved before 22.12.2026 may hold an emphasis on a range whose top is above the reported quarter:
+    # it is shown as it was seen. A new page never gives one (`guidance.breaks_growth`)
     assert view_of(low=78.4e9, high=101.6e9, middle=90e9, change_pct=-6.47, year_ago=None)["flag"] is True
     wide = clean_guidance_view(flagged | {"high": "101.6", "middle": "90", "change": {"change": "6.5%", "direction": "down", "arrow": "▼"},
                                           "year_ago": None})
@@ -557,7 +671,7 @@ def test_a_stored_line_about_the_guidance_is_kept_with_the_second_emphasis():
 
 def test_the_reported_quarter_is_written_as_finely_as_the_guidance_beside_it():
     view = view_of(low=450e3, high=500e3, middle=475e3, reported={"revenue": 480e3, "end": "2026-07-26"}, change_pct=-1.04, year_ago=None)
-    assert view["flag"] is True                                # the middle of the range is below the reported quarter
+    assert view["flag"] is True                                # the rule is `guidance.breaks_growth`; here it is only shown
     assert (view["low"], view["high"], view["middle"], view["reported"]["revenue"]) == ("0.45", "0.5", "0.475", "0.48")
     assert clean_guidance_view(json.loads(json.dumps(view))) == view
     assert view_of()["reported"]["revenue"] == "96.22"
