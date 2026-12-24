@@ -568,7 +568,7 @@ def test_the_card_stands_between_the_cross_check_and_the_conclusions(nvda_submis
     assert shown.count('<li class="say-item"') == 3
     assert [key for key in re.findall(r'data-line="(\w+)"', shown)] == ["guidance", "efficiency", "net_income"]
     text = plain(shown)
-    assert "צפי האם החברה עומדת בצפי, בכמה, ומה הצפי להמשך? היא צופה הכנסות של 93.1 עד 96.9 מיליארד דולר ברבעון הבא, מול 96.22 מיליארד דולר ברבעון שדווח." in text
+    assert "צפי האם החברה עומדת בצפי, בכמה, ומה הצפי להמשך? היא צופה הכנסות של 93.1 עד 96.9 מיליארד דולר (בין ירידה של 3.2% לעלייה של 0.7%) ברבעון הבא, מול 96.22 מיליארד דולר ברבעון שדווח." in text
     # the amounts are the ones the guidance block writes
     block = plain(re.search(r'<div class="guide" id="guidance".*?</div>\s*</div>', html, re.S).group(0))
     assert "93.1" in block and "96.9" in block and "96.22" in block

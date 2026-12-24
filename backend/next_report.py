@@ -44,6 +44,7 @@ from typing import Any
 from backend.conclusions import primary_comparison
 from backend.niv_method import DOUBLE_DIGIT_GROWTH_PCT, format_usd_he
 from backend.short_candidate import _first_comparison, at_the_start
+from backend.views import _guidance_source_url
 
 MAX_LINES = 3
 MAX_TEXT = 300
@@ -142,6 +143,42 @@ def _from_to(prior: float, current: float) -> str | None:
 
 # ---------- the revenue line ----------
 
+def _move_he(move: Any) -> str | None:
+    """One change as the page holds it ({"change": "9.3%", "direction": "up"}) in words, or None when it is not one."""
+    if not isinstance(move, dict) or not isinstance(move.get("change"), str) or not _CHANGE.fullmatch(move["change"]):
+        return None
+    way = move.get("direction")
+    words = {"up": f"עלייה של {move['change']}", "down": f"ירידה של {move['change']}", "flat": "בלי שינוי"}
+    return words.get(way) if isinstance(way, str) else None
+
+
+def _moves_he(low: Any, top: Any, against: str = "", floor: bool = False) -> str:
+    """The rise or fall the guided amounts stand for, in brackets after them (Guy, 24.12.2026); "" when it is not known.
+
+    `low` and `top` are the two ends of a range, each against the same quarter, in the order the amounts are
+    written; a single figure is given as both. `against` names that quarter when the sentence does not.
+    A floor ("at least 650") stands for a rise of at least that much, or a fall of that much at most.
+    """
+    first, last = _move_he(low), _move_he(top)
+    if first is None or last is None:
+        return ""
+    ways, sizes = (low["direction"], top["direction"]), (low["change"], top["change"])
+    if floor:
+        if first != last:
+            return ""                                                         # a floor is one figure
+        said = {"up": f"עלייה של לפחות {sizes[0]}", "down": f"ירידה של עד {sizes[0]}", "flat": "בלי ירידה"}[ways[0]]
+    elif first == last:
+        said = first
+    elif ways[0] == ways[1]:
+        said = f"{first} עד {sizes[1]}"                                       # "עלייה של 9.3% עד 13.7%"
+    elif "flat" in ways:
+        moved = top if ways[0] == "flat" else low
+        said = f"{'עלייה' if moved['direction'] == 'up' else 'ירידה'} של עד {moved['change']}"
+    else:
+        said = f"בין {first} ל{last}"                                         # "בין ירידה של 2.9% לעלייה של 5.7%"
+    return f" ({said}{' ' + against if against else ''})"
+
+
 def guidance_line(shown: dict[str, Any] | None) -> dict[str, str] | None:
     """The question about the company's own guidance, written from the guidance block as the page shows it."""
     shown = shown or {}
@@ -150,12 +187,72 @@ def guidance_line(shown: dict[str, Any] | None) -> dict[str, str] | None:
     if shown.get("status") != "found" or not all(isinstance(part, str) and part for part in (low, unit, revenue)):
         return None
     high = shown.get("high")
+    moves = shown.get("moves") if isinstance(shown.get("moves"), dict) else {}        # `views._next_moves`
     if isinstance(high, str) and high:
-        expects = f"{low} עד {high} {unit}"
+        expects = f"{low} עד {high} {unit}" + _moves_he(moves.get("low"), moves.get("top"))
     else:
-        expects = f"לפחות {low} {unit}" if shown.get("floor") is True else f"{low} {unit}"
-    return _line("guidance", MET_GUIDANCE_HE,
+        floor = shown.get("floor") is True
+        expects = (f"לפחות {low} {unit}" if floor else f"{low} {unit}") + _moves_he(moves.get("low"), moves.get("top"), floor=floor)
+    line = _line("guidance", MET_GUIDANCE_HE,
                  f"היא צופה הכנסות של {expects} ברבעון הבא, מול {revenue} {unit} ברבעון שדווח.")
+    said = _before_he(shown.get("before"))
+    if said:
+        line["basis"] += said
+        line["source"] = shown["before"]["source"]["url"]
+    return line
+
+
+_SHOWN = re.compile(r"[0-9]{1,3}(,[0-9]{3})*(\.[0-9]{1,3})?")
+_BY = re.compile(r"[0-9]{1,3}\.[0-9]%")
+_CHANGE = re.compile(r"[0-9]{1,3}(,[0-9]{3})*\.[0-9]{1,2}%")
+_UNITS_HE = ("מיליון דולר", "מיליארד דולר")
+_AGAINST_BEFORE_HE = "מול הרבעון הקודם"
+
+
+def _before_he(before: Any) -> str:
+    """What the company guided a quarter ago for the reported quarter, and where that quarter ended against it;
+    "" when the guidance block does not show it. `before` is the block as the page holds it (`views._before_view`).
+    It is written only beside the address of the announcement it was read from: the page links to it."""
+    if not isinstance(before, dict):
+        return ""
+    low, high, unit, place, by = (before.get(key) for key in ("low", "high", "unit_he", "place", "by"))
+    is_range, floor = high is not None, before.get("floor") is True
+    if not (isinstance(low, str) and _SHOWN.fullmatch(low)) or unit not in _UNITS_HE or not isinstance(place, str):
+        return ""
+    if is_range and not (isinstance(high, str) and _SHOWN.fullmatch(high)):
+        return ""
+    source = before.get("source") if isinstance(before.get("source"), dict) else {}
+    if _guidance_source_url(source.get("url")) is None:
+        return ""
+    measured = isinstance(by, str) and _BY.fullmatch(by) is not None
+    if not measured and by is not None:
+        return ""
+    moves = before.get("moves") if isinstance(before.get("moves"), dict) else {}
+    stood_for = _moves_he(moves.get("low"), moves.get("top"), _AGAINST_BEFORE_HE, floor and not is_range)
+    if is_range:
+        guided = f"{low} עד {high} {unit}"
+        ended = {"above": f"{by} מעל הקצה העליון של הטווח", "below": f"{by} מתחת לקצה התחתון של הטווח", "inside": "בתוך הטווח",
+                 "top": "בקצה העליון של הטווח", "bottom": "בקצה התחתון של הטווח"}.get(place)
+    elif floor:
+        guided = f"לפחות {low} {unit}"
+        ended = {"above": f"{by} מעל הרף", "below": f"{by} מתחת לרף", "met": "בדיוק ברף"}.get(place)
+    else:
+        guided = f"{low} {unit}"
+        ended = {"above": f"{by} מעל הצפי", "below": f"{by} מתחת לצפי", "met": "כמו בצפי"}.get(place)
+    if ended is None or measured != (place in ("above", "below")):
+        return ""
+    said = f" בדוח הקודם היא צפתה לרבעון הנוכחי {guided}{stood_for}"
+    did = _move_he(moves.get("actual")) if stood_for else None
+    if did is None:
+        return f"{said}, ובפועל ההכנסות היו {ended}."
+    # beside the change the guidance stood for, what the quarter did in the same terms (Guy, 24.12.2026: a range of
+    # 3.4% to 12.6% is very general, and the result is already known); the distance in dollars is then left out,
+    # so that two percentages of different things do not stand side by side
+    actual = moves["actual"]
+    grew = {"up": f"עלו ב-{actual['change']}", "down": f"ירדו ב-{actual['change']}", "flat": "לא השתנו"}[actual["direction"]]
+    where = ({"above": "מעל הקצה העליון של הטווח", "below": "מתחת לקצה התחתון של הטווח"} if is_range
+             else {"above": "מעל הרף", "below": "מתחת לרף"} if floor else {"above": "מעל הצפי", "below": "מתחת לצפי"}).get(place, ended)
+    return f"{said}, ובפועל ההכנסות {grew}, {where}."
 
 
 def _revenue_line(comparison: dict[str, Any], period: str, against: str) -> dict[str, str] | None:
