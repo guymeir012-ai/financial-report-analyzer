@@ -39,7 +39,7 @@ MAX_RANGE_RATIO = 3.0        # "low to high" wider than this is two different th
 
 # ---- why nothing was read (fixed strings; they go to the log, never to the page) ----
 TOO_LARGE = "the document is too large"
-NOT_FOUND = "no revenue guidance for the next quarter found"
+NOT_FOUND = "no revenue guidance for the next quarter found"         # also said of a full year that was not found
 DISAGREE = "the figures found do not agree"
 QUARTER_UNCLEAR = "the announcement does not name the quarter the filings say it reports"
 
@@ -330,6 +330,161 @@ def _fits(text: str, reported: int | None, reported_end: int | None, reported_ye
     return True
 
 
+YEAR_AHEAD_DAYS = 93          # one quarter in the count of `_days`
+YEAR_AHEAD_SLACK = 40
+_YEAR_NAMED = re.compile(r"\b(?:fiscal|full[- ](?:fiscal[- ])?year|calendar|year|fy)[\s'-]*(?:year\s+)?(?:20)?(\d\d)\b|\b20(\d\d)\b", re.I)
+# a year that is not a fiscal year of the company, or is another one: "the next twelve months", "next year"
+_OTHER_YEAR = re.compile(r"\b(?:next|trailing|last|past|rolling|coming|following)\s+(?:twelve|12)[- ]months?\b"
+                         r"|\b(?:next|following|coming|subsequent)\s+(?:fiscal\s+|calendar\s+|full\s+)?year\b|\byear\s+after\b", re.I)
+# guidance that was given before, or that is not the company's own word on its own revenue
+_OLD_GUIDANCE = re.compile(r"\b(?:original(?:ly)?|initial(?:ly)?|prior|previous(?:ly)?|earlier|former(?:ly)?|compares?\s+(?:to|with)|assumed|superseded)\b", re.I)
+_NOT_OURS = re.compile(r"\b(?:adds?|adding|added|contribut\w+|acquisitions?|acquired?|acquiring|divest\w*|had\s+been|street|peers?|competitors?"
+                       r"|industry|market)\b", re.I)
+
+
+_ANNUAL_ONLY = re.compile(r"\bannual(?:ly)?\b", re.I)
+_WHOLE_YEAR = re.compile(r"\b(?:full|fiscal|calendar)[- ](?:fiscal[- ])?year\b|\bfy\b|\byear\s+end(?:ing|s)?\b", re.I)
+
+
+def _years_named(text: str) -> set[int]:
+    """The years `text` writes, as two digits; a date and an amount are not a year."""
+    return {int(a or b) for a, b in _YEAR_NAMED.findall(_AMOUNT.sub(" ", _DATE.sub(" ", text)))}
+
+
+def _words(text: str) -> set[str]:
+    """The words of `text`, lower case, without its dates and its footnote marks."""
+    return set(re.findall(r"[a-z]+", _FOOTNOTE.sub(" ", _DATE.sub(" ", text)).lower()))
+
+
+# The reader of a full year takes a line as what it seems only when every word of it is a word the reader knows.
+# The lists below were gathered from the real announcements the reader was measured on (spec.md, the section on
+# full-year guidance): a word that is not in them is a doubt, and a doubt is a no.
+_FOOTNOTE = re.compile(r"\(\w\)|\(\d+\)|[®™*†‡]")
+_HEADING_WORDS = frozenset("fy fiscal full year annual outlook guidance financial business performance forward looking updated revised "
+                           "reaffirmed raised increased current for the of and quarter q first second third fourth".split())
+_GUIDES = re.compile(r"\b(?:guidance|outlook|expects?|expecting|anticipates?|anticipating|forecasts?|forecasting|targets?|estimates?|projects?"
+                     r"|projecting|expectations)\b", re.I)
+# what a sentence may say after its last word of guidance and still lead in the list under it:
+# "... expects to finish in the upper half of the range across all four key metrics:"
+_LEAD_TAIL_WORDS = frozenset("""for the full fiscal year fy ending as follows following to of its is are include includes report achieve finish in
+    upper lower half end range across all four three two key metrics results provided summarized below table and a s our we will provide
+    additional details during investor conference call scheduled this morning today at am pm et eastern time based on current information available""".split())
+_LEAD_EXTRA = frozenset("following financial providing provided provides issuing today based on current information available revised "
+                        "business conditions trends other factors expectations non quarter first second third fourth".split())
+_THIS_RESULTS_IN = re.compile(r"\bthis results in\b", re.I)
+_SAID_BEFORE = re.compile(r"([a-z]+)\s+(?:expected|anticipated|projected|forecasted|guided|assumed|targeted)\b", re.I)
+_SUBJECTS = frozenset("we i it they company management board had have has".split())
+_PAST_TALK = re.compile(r"\b(?:results?|quarter|period|months|ended|was|were|grew|increased|decreased|compared)\b", re.I)
+_RESULTS = re.compile(r"\b(?:highlights?|reported|achieved|delivered|recorded|generated|posted)\b", re.I)
+
+
+def _said_before(text: str, name: frozenset[str] = frozenset()) -> bool:
+    """Does `text` say what somebody expected, in the past: "we expected", "Acme anticipated"; not "is expected", "now expected"."""
+    return any(found.group(1).lower() in _SUBJECTS | name for found in _SAID_BEFORE.finditer(text))
+
+
+def _own_name(lines: list[str]) -> frozenset[str]:
+    """The words of the company's name, from the opening of its announcement: the headline ("Acme Corp. Reports ...")
+    and the first place it writes where its share is listed ("Acme Corp. (NYSE: ACME)")."""
+    words: set[str] = set()
+    for pattern, find in ((_NAME_LINE, lambda line: _NAME_LINE.match(line)), (_LISTED, lambda line: _LISTED.search(line))):
+        for line in lines[:OPENING_LINES]:
+            found = find(line[:OPENING_LINE_CHARS])
+            if found:
+                words.update(re.findall(r"[a-z]+", found.group(1).lower()))
+                break
+    return frozenset(words)
+
+
+_NAME_LINE = re.compile(r"((?:[A-Za-z0-9][\w&'’.-]*,?\s+){1,6}?)(?i:reports?|announces?|posts?|delivers?|reported|announced)\b")
+_LISTED = re.compile(r"((?:[A-Z0-9][\w&'’.-]*,?\s+){1,6})\(\s*(?:NYSE|Nasdaq|NASDAQ)\b[^)]{0,30}\)")
+
+
+def _is_sentence(line: str) -> bool:
+    return len(line) > MAX_HEADING_CHARS or line.endswith(".") or (line.endswith(":") and len(line.split()) > 7)
+
+
+def _is_heading(line: str) -> bool:
+    """A short line made only of words a heading over guidance is made of: "Full Year 2026 Outlook", "Financial Outlook"."""
+    text = line.strip(_BULLETS).rstrip(":").strip()
+    return (bool(text) and len(line) <= MAX_HEADING_CHARS and " | " not in line and not _HAS_MONEY.search(line) and not line.endswith(".")
+            and not _OTHER_YEAR.search(line) and _words(text) <= _HEADING_WORDS)
+
+
+def _is_lead_in(text: str, name: frozenset[str], listed: bool = False) -> bool:
+    """Is `text` a sentence that leads in the company's own guidance: what follows its last word of guidance is only words
+    such a sentence is made of. Over a table (`listed`) it is enough that the sentence says a table follows and that
+    it does not speak of results."""
+    if not listed:
+        last = _SPLIT.split(text)[-1]                        # "... of 27%. As a result, for the full year 2026, we expect:"
+        text = _THIS_RESULTS_IN.sub(" ", last if _period(last) in ("Y", "both") else text)
+    if _OLD_GUIDANCE.search(text[:MAX_LEAD_CHARS]) or _said_before(text[:MAX_LEAD_CHARS], name) or _OTHER_YEAR.search(text[:MAX_LEAD_CHARS]):
+        return False
+    found = list(islice(_GUIDES.finditer(text[:MAX_LEAD_CHARS]), 40))
+    tail = text[found[-1].end():MAX_LEAD_CHARS] if found else text[:MAX_LEAD_CHARS]
+    if listed:                                               # with "the following", or right over the table with no word of results
+        return bool(found) and not _RESULTS.search(tail) and (bool(_INTRODUCES.search(text)) or not _PAST_TALK.search(tail))
+    head = text[:found[-1].start()] if found else ""
+    return _words(head) <= _LEAD_HEAD_WORDS | name and _words(tail) <= _LEAD_TAIL_WORDS | name
+
+
+NO_YEAR = frozenset({-1})     # a heading the reader does not know stands over the line: "Cloud Outlook", "Outlook for Next Year"
+
+
+def _years_above(lines: list[str], i: int, name: frozenset[str] = frozenset()) -> frozenset[int]:
+    """The years of the nearest line above line `i` that stands over guidance and names a year.
+
+    A heading the reader knows, or a line that leads in the company's guidance, says which year: "Fiscal 2027
+    Outlook", "For fiscal 2027, Acme expects:". A line it does not know ("CY 2027 Outlook", "Cloud Outlook:",
+    "Preliminary Outlook for Next Year") is a doubt about everything under it. The headline of the
+    announcement is not a heading.
+    """
+    years: frozenset[int] = frozenset()
+    found = False
+    for line in lines[max(0, i - MAX_BACK * 2):i][::-1]:
+        if (len(line) > MAX_HEADING_CHARS or " | " in line or _HAS_MONEY.search(line) or line.endswith(".")
+                or (line[:1] in _BULLETS and not line.endswith(":")) or _NAME_LINE.match(line)):
+            if found:
+                break                                        # the lines right over the nearest one are its headings, no further
+            continue
+        if not (_FORWARD.search(line) or _OTHER_YEAR.search(line) or _period(line) in ("Y", "both")):
+            if found:
+                break
+            continue
+        if _OTHER_YEAR.search(line) or not (_is_heading(line) or _words(line) <= _LEAD_WORDS | _METRIC_WORDS | name):
+            return NO_YEAR
+        found, years = True, years or frozenset(_years_named(line))
+    return years
+
+
+def _year_fits(text: str, reported: int | None, reported_end: int | None, reported_year: int | None,
+               above: frozenset[int] | set[int] = frozenset()) -> bool:
+    """May `text`, which names a full year, be naming the fiscal year the company is guiding now.
+
+    That year is the one the reported quarter belongs to, and the next one after a fourth quarter. A year
+    written in the text (in the heading above it, `above`, when the text writes none) must be that year, as
+    the announcement itself numbers its years, and a day the year ends on must be that many quarters after
+    the day the reported period ended. After a fourth quarter a bare "full year" is the year that has ended,
+    so the year must be written. A year or a date that cannot be checked is a doubt, and a doubt is a no.
+    """
+    if reported is None or above == NO_YEAR or _ENDS_UNREAD.search(text) or _OTHER_YEAR.search(text):
+        return False                                         # with no quarter known, "full year" may be the year that ended
+    dates = [_days(_DATE.match(text, found.end())) for found in _ENDS_ON.finditer(text)]
+    if dates:
+        if reported_end is None or reported is None:
+            return False
+        if abs(max(dates) - reported_end - (4 if reported == 4 else 4 - reported) * YEAR_AHEAD_DAYS) > YEAR_AHEAD_SLACK:
+            return False
+    years = _years_named(text) or (set() if dates else set(above))      # a day the year ends on, checked, says more than a heading
+    if not years and _ANNUAL_ONLY.search(text) and not _WHOLE_YEAR.search(text):
+        return False                                         # "Annual Targets": a year, but not said to be this one
+    if not years:
+        return bool(dates) or reported != 4
+    if reported is None or reported_year is None:
+        return False                                         # a year is named and there is nothing to hold it against
+    return years == {(reported_year + (reported == 4)) % 100}
+
+
 def _ordinals(text: str) -> list[int]:
     return [_ORDINALS[m.group(1).lower()] if m.group(1) else int(m.group(2) or m.group(3) or m.group(4))
             for m in _ORDINAL.finditer(text)]
@@ -426,6 +581,98 @@ def _row_below(lines: list[str], i: int) -> str:
             break
         parts.append(text)
     return " ".join(parts) if any(re.search(r"\d", part) for part in parts) else ""
+
+
+# a cell that states an amount with a word before it ("At least $420.0"): the rule of the rows below does not take it in
+_WORDED_CELL = re.compile(r"(?:at least|at most|approximately|approx\.?|about|around|nearly|up to|more than|greater than|less than"
+                          r"|above|below|over|under|~|>|<|≥|≤)\s*\$\s?\d", re.I)
+
+
+def _cell_left_out(lines: list[str], i: int) -> bool:
+    """Does the row whose label is line `i`, and whose cells stand on the lines under it, go on with a cell that
+    was not taken in. Then the amounts that were taken are not all of the row, and their places say nothing."""
+    for line in lines[i + 1:i + 2 + MAX_ROW_LINES]:
+        text = line.replace(" | ", " ")
+        if text == "-" or text == "$" or _JOINS.fullmatch(text) or _SPREAD.match(text) or _STARTS_WITH_AMOUNT.match(text):
+            continue
+        return _WORDED_CELL.match(text) is not None
+    return False
+
+
+# what a line of the header of a table of guidance is made of, and what a row of another measure is named by
+_TABLE_WORDS = frozenset("""fy fiscal full year years quarter q first second third fourth three twelve months month ending end
+    low high mid midpoint point range guidance outlook financial business targets metrics metric measures data summary
+    in millions billions thousands except for per share amounts percentages information and of the as
+    gaap non updated revised reaffirmed raised increased current new unaudited total consolidated company us usd dollars yoy change""".split())
+_METRIC_WORDS = frozenset("""eps earnings margin income loss cash flow billings bookings operating diluted basic net per share shares non gaap
+    free adjusted ebitda arr tax rate outstanding weighted average capital expenditures gross profit expenses expense growth and of the from
+    operations total in millions""".split())
+_GAAP = re.compile(r"\b(non-)?gaap\b", re.I)
+_METRIC = re.compile(r"\b(?:eps|earnings|margin|income|loss|cash|billings|bookings|ebitda|arr|tax|shares|expenditures|profit|expenses?|growth)\b", re.I)
+_AMOUNT_WORDS = frozenset("million billion thousand m b k bn mm to and or approximately about around at least between up more less than "
+                          "flat n a x bps basis points percent".split())
+_STARTS_AS_DATA = re.compile(r"[\s(]*(?:[$\d.]|approximately|about|around|at least|between|up to|n/a|flat)", re.I)
+
+
+def _is_figure(cell: str) -> bool:
+    """Is the cell a figure of a table: "$3,500", "(3)%", "Approximately 295 million"; not "2026 Guidance", not "5G Networks"."""
+    return bool(_STARTS_AS_DATA.match(cell)) and _words(cell) <= _AMOUNT_WORDS
+
+
+def _year_table(lines: list[str], i: int, reported_end: int | None, name: frozenset[str]) -> tuple[bool, frozenset[int]]:
+    """May the row of line `i` be read for a full year, and the years its table names.
+
+    Above the row stand other rows, then the header of the table, then the sentence that leads the table in.
+    Every line of the header must be made of words a header of guidance is made of: under "Aerospace",
+    "Metric | Cloud" or "April Guidance" the figures are another thing. A day in the header that is not after
+    the reported period is the day old guidance was given. And what says the figures are an outlook must be
+    the header itself or the sentence right above it, not a line somewhere over the table.
+    """
+    forward, years, seen = False, set(), False
+    said: set[int] = set()                                   # the years named where the table is said to be an outlook
+    gaap = set()
+    for j in range(i - 1, max(-1, i - 1 - MAX_BACK * 2), -1):
+        line, below = lines[j], lines[j + 1]
+        if line == ".":
+            continue                                         # a line left out of a recorded announcement
+        words, cells = _words(line), _cells(line)
+        data = any(_is_figure(cell) for cell in cells[len(cells) > 1:])
+        if not data and (words <= _TABLE_WORDS if words else bool(_DATE.search(line))):
+            for day in _DATE.finditer(line):                 # a line of the header
+                if reported_end is not None and _days(day) <= reported_end:
+                    return False, frozenset()
+            if _OTHER_YEAR.search(line):
+                return False, frozenset()
+            seen, forward = True, forward or bool(_FORWARD.search(line))
+            years |= _years_named(line)
+            if _FORWARD.search(line):
+                said |= _years_named(line)
+            gaap.update((found.group(1) or "gaap").lower() for cell in cells for found in _GAAP.finditer(cell))
+            continue
+        leads = " | " not in line and not data and (_is_sentence(line) or line.endswith(":")) and _is_lead_in(line, name, listed=True)
+        if leads or (_is_sentence(line) and not data):
+            if leads:
+                forward = True
+                said |= _years_named(line)
+                if _INTRODUCES.search(line):                 # "the following guidance for fiscal 2027:" names the year of the table
+                    years = years or _years_named(line)
+                    over = lines[j - 1] if j else ""
+                    if not years and _is_heading(over):
+                        years = _years_named(over)
+            break
+        if seen and _STARTS_AS_DATA.match(line):
+            break                                            # over the header: a figure of the table before this one, with its note
+        label = " | " not in line and (below == "." or bool(_STARTS_AS_DATA.match(below)))
+        if data or label or (_METRIC.search(line) and words <= _METRIC_WORDS):
+            if seen:
+                break                                        # the rows of the table before this one
+            continue
+        return False, frozenset()
+    if gaap == {"non-"}:
+        return False, frozenset()                            # only non-GAAP figures: not the revenue the filings report
+    if len(years) > 1 and len(said) != 1:
+        return False, frozenset()                            # "Fiscal 2026 | Fiscal 2025" and no word on which is the outlook
+    return forward, frozenset(years)
 
 
 def _table_candidates(lines: list[str], i: int, reported: int | None, reported_end: int | None = None,
@@ -528,7 +775,11 @@ def _table_candidates(lines: list[str], i: int, reported: int | None, reported_e
     for (kind, _, cell), value in pairs:
         if kind == "both":
             if len(pairs) == 1 and len(found) == 2:
-                return [("Q", found[0], quote, False), ("Y", found[1], quote, False)]
+                both: list[Candidate] = [("Q", found[0], quote, False)]
+                known, named = _year_table(lines, i, reported_end, _own_name(lines))
+                if known and _year_fits(cell, reported, reported_end, reported_year, named):
+                    both.append(("Y", found[1], quote, False))
+                return both
             return None
         if _is_over(cell, reported_end) or (kind == "Q" and not _is_next(cell, reported, only=not from_lead)):
             continue                                         # "three months ended": results, not an outlook
@@ -536,6 +787,14 @@ def _table_candidates(lines: list[str], i: int, reported: int | None, reported_e
             continue                                         # "Q3 2026 Consensus", "Q3 2026 Prior Outlook"
         if kind == "Q" and not _fits(cell, reported, reported_end, reported_year):
             continue
+        if kind == "Y":
+            known, named = _year_table(lines, i, reported_end, _own_name(lines))
+            if not (known and _year_fits(cell, reported, reported_end, reported_year, named)):
+                continue
+        if kind == "Y" and len(cells) == 1 and _cell_left_out(lines, i):
+            continue                                         # "$ 108.4 $ 102.9" of the quarter, and under them "At least $420.0" of the year
+        if kind == "Y" and len(periods) > 1 and any(_ENDED.search(p[2]) for p in periods):
+            continue                                         # beside columns of results, which come in pairs, a place says nothing
         out.append((kind, value, quote, False))
     return out
 
@@ -548,6 +807,7 @@ _ALLOWED_PREV = frozenset({
     "", "total", "net", "consolidated", "gaap", "quarter", "expect", "expects", "expected", "of", "generate", "anticipate",
     "anticipates", "our", "company", "a", "forecasting", "the", "that", "report", "its", "for", "quarterly", "delivering", "estimates",
     "is", "worldwide", "increasing", "raising", "projects"})
+_WHOLE_YEAR_BEFORE = re.compile(r"\b(?:full|fiscal)[- ](?:fiscal[- ])?year\s*$", re.I)
 _PERIOD_PREV = re.compile(r"(?:20)?\d\d|f?q[1-4]|[1-4]q|fy'?\d{2,4}")
 _BAD_GAP = re.compile(r"\b(growth|grow|from|less|per|excludes?|excluding|includes?|including|margin|mix|backlog|headwind|tailwind|impact|contribution|recognized|share|decline|increase"
                       r"|revenues?|sales|subscription|bookings|billings|arr|ebitda|income|loss|eps|earnings|expenses?|cash|profit|segment)\b", re.I)
@@ -632,6 +892,90 @@ def _context(lines: list[str], i: int, reported_end: int | None = None) -> tuple
     return None, False
 
 
+_YEAR_AFTER = re.compile(r"\s*,?\s*(?:for|in|during|by|through)\b[^,;()]{0,45}", re.I)      # "of $4.0 billion for fiscal year 2027"
+_INTRODUCES = re.compile(r"\b(?:following|as follows|below)\b|:$", re.I)
+# what a sentence that gives the company's own figure for a full year says before the figure, beside the name of the company
+_YEAR_HEAD_WORDS = frozenset("""
+    year full fiscal fy calendar the a an of for in to is are be will its our we it that this and as at
+    now currently still also more than least greater above approximately about around roughly between range
+    expects expect expected expecting anticipates anticipate anticipated anticipating forecasts forecast forecasting estimates estimate estimated
+    projects projected projecting guidance outlook
+    raises raising raised increases increasing increased updates updating updated tightens tightening narrows narrowing reaffirms reaffirming
+    reaffirmed reiterates reiterating reiterated maintains maintaining lowers lowering lowered continues continue
+    company management total net gaap consolidated revenue revenues sales report result finish higher lower upper toward towards bottom top
+    end ending high low midpoint mid point us usd dollars s""".split())
+_LEAD_HEAD_WORDS = _YEAR_HEAD_WORDS | _LEAD_EXTRA
+_LEAD_WORDS = _LEAD_HEAD_WORDS | _LEAD_TAIL_WORDS            # every word a line that leads in guidance is made of
+_RANGE_REST = re.compile(r"\s*(?:(?:to|and|-|–)\s*\$?\s*[\d.,]+\s*(?:million|billion|mm|bn|[mb])?\b)?", re.I)
+# what may follow the figure: the end of the sentence, or a clause that describes the figure or goes on to another measure
+_TAIL = re.compile(r"\s*\)?\s*(?:$|[.;:]|,?\s*\(?\s*(?:compared|representing|non-gaap|gaap|which\s+(?:includes?|represents?|would|reflects?|implies|is|equates)"
+                   r"|and|growth|up|down|including|an?|at\s+the|reflecting|net|adjusted\d*|prev|previous(?:ly)?|or|versus|vs|with"
+                   r"|for\s+(?:adjusted|non-gaap|gaap|net|operating|diluted|eps|earnings|free)"
+                   r"|(?:for|in|during)\s+(?:the\s+)?(?:full|fiscal|calendar|year|fy|20\d\d|twelve))\b)", re.I)
+
+
+def _leads_in(lines: list[str], i: int, named: str, own: bool, name: frozenset[str]) -> bool:
+    """May `named`, which names a full year and is not the sentence of the figure, say which period the figure of line `i` is for.
+
+    It is a heading the reader knows, or a sentence that leads in the company's guidance; it may open the line of
+    the figure itself ("Full Year 2027: ..."). A sentence that does not end with a colon leads in a list when it
+    says so ("the following guidance"), when the item speaks of the future in its own words (`own`), or when it
+    stands right under a heading of an outlook; it is not itself an item of a list. Between it and the figure
+    stand only items of that list, and a line that leads them in ("The Company expects:").
+    """
+    heading = _is_heading(named)
+    if not heading and not _is_lead_in(named, name):
+        return False
+    above = lines[max(0, i - MAX_BACK * 2):i]
+    if named not in above:
+        return heading or named.endswith(":")                # it opens the line of the figure itself: "Full Year 2027: ..."
+    if not heading and not named.endswith(":"):
+        at = len(above) - 1 - above[::-1].index(named)
+        over = above[at - 1] if at else ""
+        if named[:1] in _BULLETS or not (own or _INTRODUCES.search(named) or (_is_heading(over) and _FORWARD.search(over))):
+            return False
+    for j in range(i - 1, max(-1, i - 1 - MAX_BACK * 2), -1):
+        line = lines[j]
+        if line == named:
+            return True
+        if _BULLET.match(line) or _HAS_MONEY.search(line) or (line[:1] in _BULLETS and not line.endswith(":")):
+            continue                                         # an item of the list
+        if not (line.endswith(":") and _GUIDES.search(line) and _is_lead_in(line, name)):
+            return False
+    return False
+
+
+def _year_sentence(lines: list[str], i: int, sentence: str, named: str, end: int, before: str, reported: int | None,
+                   reported_end: int | None, reported_year: int | None) -> bool:
+    """May the figure that ends at `end` in `sentence` be the company's guidance for the full year it is guiding now.
+
+    `named` is what says the figure is of a full year: the sentence itself, or a line above it. `before` is what
+    the sentence says up to the figure: it must be made of words such a sentence is made of, and of the name of
+    the company, so that "Cloud is expected to deliver", "TSMC forecasts" and "we do not expect" are not read.
+    What follows the figure must describe it or go on to another measure, and may not name a later year.
+    """
+    name = _own_name(lines)
+    if (_OLD_GUIDANCE.search(before) or _NOT_OURS.search(before) or _OTHER_YEAR.search(sentence) or _said_before(before, name)
+            or not _words(before) <= _YEAR_HEAD_WORDS | name):
+        return False
+    rest = _RANGE_REST.match(sentence, end).end()
+    if not _TAIL.match(sentence, rest):
+        return False
+    if reported_year is not None and any((year - reported_year - (reported == 4)) % 100 in range(1, 50) for year in _years_named(sentence[end:])):
+        return False                                         # "..., which we expect to reach in 2028"
+    above = _years_above(lines, i, name)
+    if above == NO_YEAR:
+        return False
+    if named is sentence:
+        after = _YEAR_AFTER.match(sentence, end)             # a year right after the figure is the year of the figure
+        return _year_fits(sentence[:end] + (after.group(0) if after else ""), reported, reported_end, reported_year, above)
+    if not _year_fits(named, reported, reported_end, reported_year, above) or _years_named(sentence[:end]) - _years_named(named) - above:
+        return False
+    # under a heading, the figure is guidance by the word of the heading or by its own: results stand under headings too
+    own = bool(_FORWARD.search(sentence))
+    return _leads_in(lines, i, named, own, name) and (own or bool(_FORWARD.search(named)))
+
+
 def _plain_gap(gap: str) -> bool:
     """True when every word between the label and the amount is one of the few that leave the amount a level of revenue."""
     return all(word in _GAP_WORDS or _GAP_PERIOD.fullmatch(word) for word in re.findall(r"[\w']+", gap.lower()))
@@ -655,6 +999,8 @@ def _sentence_candidates(lines: list[str], i: int, reported: int | None, reporte
             if _SHARE_OF.search(sentence[:match.start("label")]):          # "as a % of revenue"
                 continue
             prev = match.group("prev").lower().strip("•●")
+            if prev == "year" and _WHOLE_YEAR_BEFORE.search(sentence[:match.start("label")]) and _period(sentence) == "Y":
+                prev = ""                              # "full year total revenue": the year is the period, not another measure
             if prev not in _ALLOWED_PREV and not _PERIOD_PREV.fullmatch(prev):
                 continue
             first = _AMOUNT.match(sentence, match.end())
@@ -710,6 +1056,9 @@ def _sentence_candidates(lines: list[str], i: int, reported: int | None, reporte
             # in the sentence itself only what stands before the figure names its quarter: after it come comparisons
             if period == "Q" and not _fits(sentence[:first.end()] if named is sentence else named, reported, reported_end, reported_year):
                 continue
+            if period == "Y" and not _year_sentence(lines, i, sentence, named, first.end(), f"{head} {gap}", reported, reported_end,
+                                                    reported_year):
+                continue
             if period in ("Q", "Y") and forward:
                 low, high = value[0]
                 out.append((period, value[0], sentence.strip(), low == high and bool(_FLOOR.search(gap))))
@@ -731,6 +1080,14 @@ def same_when_rounded(rounded: float, exact: float) -> bool:
     step = 10 ** (len(str(rounded)) - _digits(rounded))      # one unit of the last digit that was written
     return abs(exact - rounded) * 2 <= step
 
+def read_year_guidance(document: str, reported: int | None = None, period_end: str | None = None,
+                       filed: str | None = None) -> Guidance | Refusal:
+    """The revenue guidance for the full fiscal year the company is guiding now: the year the reported quarter
+    belongs to, and the next one after a fourth quarter. Read by the same rules as the quarter (`read_guidance`),
+    from the figures the announcement gives for a full year."""
+    return _read(document, reported, period_end, filed, "Y")
+
+
 def read_guidance(document: str, reported: int | None = None, period_end: str | None = None,
                   filed: str | None = None) -> Guidance | Refusal:
     """The revenue guidance for the quarter after the one the announcement reports.
@@ -742,6 +1099,10 @@ def read_guidance(document: str, reported: int | None = None, period_end: str | 
     ("2026-09-30"), when the caller knows them: a quarter the announcement names with the day it ends
     is read only when that day is one quarter after the reported one.
     """
+    return _read(document, reported, period_end, filed, "Q")
+
+
+def _read(document: str, reported: int | None, period_end: str | None, filed: str | None, wanted: str) -> Guidance | Refusal:
     if not isinstance(document, str) or len(document) > MAX_DOCUMENT_CHARS:
         return Refusal(TOO_LARGE)
     lines = [_US_DOLLAR.sub("$", line) for line in lines_of(document)]         # "US$500 million to US$520 million" is one range
@@ -755,16 +1116,16 @@ def read_guidance(document: str, reported: int | None = None, period_end: str | 
     if any(_FOREIGN_NOTE.search(line[:MAX_LINE_CHARS]) for line in lines[:REPORTED_END_LINES]):
         return Refusal(NOT_FOUND)                            # the amounts of the announcement are in another currency
     reported_end, reported_year = _reported_end(lines, period_end, filed), _opening_year(lines, reported)
-    quarter: list[tuple[tuple[int, int], str, bool]] = []
+    figures: list[tuple[tuple[int, int], str, bool]] = []        # of the period wanted: a quarter or a year
     for i in range(len(lines)):
         table = _table_candidates(lines, i, reported, reported_end, reported_year)
         for kind, (low, high), quote, floor in (table if table is not None
                                                 else _sentence_candidates(lines, i, reported, reported_end, reported_year)):
-            if kind == "Q":
-                quarter.append(((round(low), round(high)), quote, floor))
-    if not quarter:
+            if kind == wanted:
+                figures.append(((round(low), round(high)), quote, floor))
+    if not figures:
         return Refusal(NOT_FOUND)
-    ranges = sorted({value for value, _, _ in quarter})
+    ranges = sorted({value for value, _, _ in figures})
     widest = max(ranges, key=lambda r: r[1] - r[0])
     if widest[0] != widest[1]:
         middle = (widest[0] + widest[1]) / 2
@@ -775,8 +1136,8 @@ def read_guidance(document: str, reported: int | None = None, period_end: str | 
         widest = max(ranges, key=lambda r: _digits(r[0]))
         if any(not same_when_rounded(low, widest[0]) for low, _ in ranges):
             return Refusal(DISAGREE)
-        if any(len({value for value, quote, _ in quarter if quote == text}) > 1 for _, text, _ in quarter):
+        if any(len({value for value, quote, _ in figures if quote == text}) > 1 for _, text, _ in figures):
             return Refusal(DISAGREE)           # two figures in one row or sentence: a low and a high, not a rounding
-    same = [(quote, floor) for value, quote, floor in quarter if value == widest]
+    same = [(quote, floor) for value, quote, floor in figures if value == widest]
     quote = " ".join(same[0][0].replace(" | ", " ").split())[:MAX_QUOTE_CHARS]
     return Guidance(float(widest[0]), float(widest[1]), quote, floor=any(floor for _, floor in same))
