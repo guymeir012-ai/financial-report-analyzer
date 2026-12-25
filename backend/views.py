@@ -9,6 +9,7 @@ from backend import filings as f
 from backend.news import calls_for_action
 from backend.niv_method import DOUBLE_DIGIT_GROWTH_PCT, ROLE_PERIOD_HE
 from backend.ratios import ITEMS_HE, UNAVAILABLE_HE
+from backend.reaction import later_day
 from backend.valuation import relative
 
 PERCENT_KEYS = frozenset({
@@ -766,6 +767,7 @@ REACTION_CHART = {"width": 640, "height": 210, "top": 18, "bottom": 30, "left": 
 REACTION_STATUSES = frozenset({"ok", "waiting", "no_prices", "late", "disputed", "unavailable"})
 REACTION_BASES = frozenset({"announcement", "report"})
 REACTION_WINDOWS = ("month", "quarter", "year")
+REACTION_LATER = ("week", "month")                      # after the reaction day, the shorter first
 REACTION_SESSIONS = frozenset({"before", "during", "after", "closed"})
 REACTION_HOURS = frozenset({"bmo", "dmh", "amc"})
 # the names the page prints are the ones this code knows, never a text read back from a stored analysis
@@ -886,8 +888,21 @@ def build_reaction_view(result: dict[str, Any] | None) -> dict[str, Any] | None:
                  "since": history_from},
         "history_from": history_from,
         "chart": _reaction_chart(result.get("series") or []),
+        "later": _later_rows(result.get("later")),
     })
     return view
+
+
+def _later_rows(measured: Any) -> list[dict[str, Any]]:
+    """The share a week and a month after the reaction day, as the page prints them: only windows that were measured."""
+    rows = []
+    for key in REACTION_LATER:
+        found = next((w for w in measured if isinstance(w, dict) and w.get("key") == key), None) if isinstance(measured, list) else None
+        day = _shown(format_date(found.get("day")), _SHOWN_DATE) if found else None
+        if day is None or not _finite(found.get("change")) or not _finite(found.get("close")):
+            break               # the longer window is never shown without the shorter one
+        rows.append({"key": key, **_move(found["change"]), "day": day, "close": format_price(found["close"])})
+    return rows
 
 
 _SHOWN_DATE = re.compile(r"[0-9]{2}\.[0-9]{2}\.[0-9]{4}")
@@ -918,6 +933,53 @@ def _clean_move(block: Any, dated: bool = True) -> dict[str, Any] | None:
     if change is None or _one_of(direction, _DIRECTIONS) is None or (dated and (day is None or close is None)):
         return None
     return {"change": change, "direction": direction, "arrow": _ARROWS[direction], "day": day, "close": close}
+
+
+_HALF_CENT = 0.005                  # a printed price is within half a cent of the price
+_HALF_TENTH = 0.05 + 1e-9           # and a printed change within half a tenth of a percent of the change
+
+
+def _shown_day(text: str) -> date | None:
+    """The day a printed date names ("19.08.2021"), or None when there is no such day."""
+    try:
+        return date(int(text[6:]), int(text[3:5]), int(text[:2]))
+    except ValueError:
+        return None
+
+
+def _number(text: str) -> float:
+    return float(text.replace(",", "").rstrip("%"))
+
+
+def _clean_later(stored: Any, reaction_day: str, previous_close: str) -> list[dict[str, Any]]:
+    """The stored rows of the share after the reaction day, each checked against the block it stands in.
+
+    A row is kept when it has the shapes the page prints, its day is the one its window ends on by the
+    reaction day of the block, and its change is one its own close can give against the close before the
+    results: both prices are printed to the cent and the change to a tenth of a percent, so the change has
+    to fall between the lowest and the highest the two printed prices allow. A row that says "no change"
+    has to say it with a zero. The first row that fails ends the list.
+    """
+    rows: list[dict[str, Any]] = []
+    start, base = _shown_day(reaction_day), _number(previous_close)
+    if not isinstance(stored, list) or start is None or not math.isfinite(base) or base <= 0:
+        return rows
+    for key in REACTION_LATER:
+        item = next((w for w in stored[:len(REACTION_LATER)] if isinstance(w, dict) and w.get("key") == key), None)
+        clean = _clean_move(item)
+        day = later_day(start, key)
+        if clean is None or day is None or clean["day"] != format_date(day.isoformat()):
+            break
+        close, size = _number(clean["close"]), _number(clean["change"])
+        said = {"up": size, "down": -size, "flat": 0.0}[clean["direction"]]
+        lowest = ((close - _HALF_CENT) / (base + _HALF_CENT) - 1) * 100
+        highest = ((close + _HALF_CENT) / (base - _HALF_CENT) - 1) * 100
+        if not (math.isfinite(close) and math.isfinite(size)) or (clean["direction"] == "flat" and size != 0):
+            break               # a number too long to be a price, or "no change" with a size
+        if not lowest - _HALF_TENTH <= said <= highest + _HALF_TENTH:
+            break
+        rows.append({"key": key, **clean})
+    return rows
 
 
 def _clean_chart(chart: Any) -> dict[str, Any] | None:
@@ -993,6 +1055,7 @@ def clean_reaction_view(block: Any) -> dict[str, Any] | None:
         "same_day": block.get("same_day") is True, "previous_day": previous_day, "previous_close": previous_close,
         "before": before, "high": {**high, "since": since}, "history_from": since,
         "chart": _clean_chart(block.get("chart")),
+        "later": _clean_later(block.get("later"), move["day"], previous_close),
     })
     return view
 

@@ -52,6 +52,7 @@ MAX_OTHERS = 3
 CALENDAR_MARGIN_DAYS = 3
 WINDOWS = (("month", 1), ("quarter", 3), ("year", 12))
 YEAR_MONTHS = 12
+LATER_WINDOWS = (("week", 7, 0), ("month", 0, 1))      # after the reaction day: a calendar week, a calendar month
 
 _ACCEPTED = re.compile(r"[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(\.[0-9]{1,6})?Z")
 # when the provider says the results came out: before the open, during the session, after the close
@@ -329,6 +330,52 @@ def measure_after(bars: list[tuple[str, float, float]], reaction_day: str, react
             "last_day": later[-1][0], "last_close": value, "split_adjusted": had_split}
 
 
+def later_day(start: date, key: str) -> date | None:
+    """The day the window `key` ("week", "month") after the reaction day `start` ends on: the last trading day
+    on or before a calendar week, or a calendar month, after it. None when the calendar cannot tell."""
+    span = next(((days, months) for name, days, months in LATER_WINDOWS if name == key), None)
+    if span is None or not market_calendar.covers(start):
+        return None
+    wanted = _months_back(start, -span[1]) + timedelta(days=span[0])
+    if not market_calendar.covers(wanted):
+        return None
+    last = wanted if market_calendar.is_trading_day(wanted) else market_calendar.before(wanted)
+    return last if last > start else None
+
+
+def measure_later(bars: list[tuple[str, float, float]], reaction_day: str, previous_close: float,
+                  settled: date) -> list[dict[str, Any]]:
+    """Where the share stood a week and a month after the reaction day, against the close before the results.
+
+    The base is the one the reaction itself is measured from, so each figure is what the share did since the
+    results came out, the reaction day included. `bars` are the provider's bars (day, unadjusted close, split
+    factor), any order. The close of a window is that of the last trading day on or before the wanted day
+    (`later_day`). A row is given only when that session has ended and the bars from the reaction day to it
+    are exactly the trading days of the calendar, none with a split: a hole could hide a split, a bar on a
+    day the calendar calls closed means the two do not agree, and after a split the closes are on another
+    share count than the base. A window that cannot be told is left out, never guessed.
+    """
+    start = _day(reaction_day)
+    if start is None or not _positive(previous_close) or not isinstance(bars, list) or not all(_is_bar(b) for b in bars):
+        return []
+    after = sorted((b[0], b[1], b[2]) for b in bars if b[0] > reaction_day)
+    rows: list[dict[str, Any]] = []
+    for key, _, _ in LATER_WINDOWS:
+        last = later_day(start, key)
+        if last is None or last > settled:
+            break               # the windows grow: when the shorter one is not over, the longer one is not either
+        expected, day = [], start
+        while day < last:
+            day = market_calendar.on_or_after(day + timedelta(days=1))
+            expected.append(day.isoformat())
+        window = [bar for bar in after if bar[0] <= last.isoformat()]
+        if [bar[0] for bar in window] != expected or any(bar[2] != 1.0 for bar in window):
+            break               # nothing from here on is surely on the base's share count
+        close = window[-1][1]
+        rows.append({"key": key, "day": last.isoformat(), "close": close, "change": close / previous_close - 1})
+    return rows
+
+
 def _calendar_entries(finnhub: Any, ticker: str, first: date, last: date) -> list[dict[str, Any]]:
     """The provider's own dates and times of day for results between two days, each with the day it would be measured on."""
     if finnhub is None:
@@ -478,4 +525,6 @@ def build_reaction(loaded: dict[str, Any], filing: dict[str, Any], tiingo: Any, 
         return {key: result[key] for key in kept if key in result} | {"status": "late"}
     # what came after the day, from the same answer of the provider: the test of a run reads it
     result["after"] = measure_after(answer.get("bars"), measured["day"], measured["close"], settled)
+    # and where it stood a week and a month later, against the same close the reaction is measured from
+    result["later"] = measure_later(answer.get("bars"), measured["day"], measured["previous_close"], settled)
     return result
