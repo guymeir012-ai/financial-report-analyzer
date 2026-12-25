@@ -1,4 +1,5 @@
-"""Lesson 17, step 3: does the report explain the market reaction, and is the company a short candidate of type 1.
+"""Lesson 17, steps 3 and 4: does the report explain the market reaction, and is the company a short candidate
+of type 1, or of type 2 when its value rests on expectations.
 
 The page already holds three separate things: how the share price reacted (`reaction.py`), what the
 report says (`niv_method.py`, read here and never changed) and what the company guides to
@@ -18,19 +19,35 @@ report says (`niv_method.py`, read here and never changed) and what the company 
 3. A weak report and a rise: when the guidance is above the reported quarter, and above the same
    quarter a year earlier, it explains the rise and the company is not a candidate (Nvidia, the
    first quarter of fiscal 2024).
-4. A company whose value rests on expectations (stages 1 to 3, and it did not fall there from a
-   higher stage): losses and rising expenses are not a weak report there. Only guidance that breaks
-   the growth assumption, after a fall, gives type 1.
-5. Anything else says nothing here: the page stays as it was. That includes every case the lesson
-   sends on to the test of an overpriced company (type 2), which is the next step of this work.
+4. A company at the start of its road (stages 1 to 3, and it did not fall there from a higher
+   stage): losses and rising expenses are not a weak report there. Guidance that breaks the growth
+   assumption, after a fall, gives type 1.
+4a. Step 4, the first slice (Rivian, the third quarter of 2021). When such a company fell on the
+   reaction day, a year ago it was still before its revenue (stage 1 or 2, as the method places the
+   comparable period), and it did not lower its guidance (it gave none, or the one it gave was read
+   and is not under the reported quarter), its value rests on expectations and the state of the
+   market decides: in a market that
+   is weak for a reason, or in a crisis, it is a candidate of type 2; in a bull market it is not a
+   candidate ("the same report in a bull market: not a short"); in a correction the state of the
+   market is not clear and nothing is decided yet (the owner's decision, 25.12.2026: the source
+   does not say); and while nobody has said what the market is, the answer is "cannot decide". The state of the market is what the user chose on the
+   page (`MARKETS`). It is never read from prices and never guessed. Everywhere else in these
+   stages the page says what it said before this slice. A company that stood at stage 3 a year ago
+   as well is not known to be valued on expectations: the method places there every loss whose
+   expenses did not improve (AMC with revenue 84% down, Intel with revenue 0.2% up). A stage a year
+   ago that is not known may have been a higher one. A guidance under the reported quarter keeps
+   its own line, whatever the market; one that could not be read leaves the page silent, because
+   "the company lowered it" is type 1 and nobody checked. And a rise waits for the test of a run.
+5. Anything else says nothing here: the page stays as it was. That includes the other form of
+   type 2, a run with nothing behind it (AMC), which is a later slice of this work.
 
 What is deliberately not here:
 - No threshold for the size of the reaction. Niv gave none, and Guy decided on 19.12.2026 that none
   is added: any fall counts, and the line always states its size and what came before it.
 - "A weak report" is our reading of the lesson, in three plain signs: the company went down a stage,
   its revenue fell, or it moved from a net profit to a net loss.
-- No market state and no type 2 or type 3. Type 3 is taught in the next lesson: `TYPES` keeps its
-  place and nothing computes it.
+- No type 3: by the lesson a stock is never one. `TYPES` keeps its place and nothing computes it.
+- No threshold of any kind tells one state of the market from another: the user says which it is.
 - No recommendation. The output is a classification by the method, with one reason and what would
   cancel it. Entering a trade is a matter for the chart, and is not decided here.
 
@@ -47,23 +64,33 @@ from backend.conclusions import primary_comparison
 from backend.niv_method import DOUBLE_DIGIT_GROWTH_PCT
 from backend.views import _SHOWN_MOVE, _finite, _one_of, _shown, format_move
 
-TYPE_1, UNDECIDED, NOT_A_CANDIDATE = "type1", "undecided", "not_candidate"
-TYPES = (TYPE_1, "type2", "type3")      # 2 is the next step of this work, 3 the next lesson: neither is computed
-STATUSES = frozenset({TYPE_1, UNDECIDED, NOT_A_CANDIDATE})
+TYPE_1, TYPE_2, UNDECIDED, NOT_A_CANDIDATE = "type1", "type2", "undecided", "not_candidate"
+TYPES = (TYPE_1, TYPE_2, "type3")       # a stock is never type 3: nothing computes it
+STATUSES = frozenset({TYPE_1, TYPE_2, UNDECIDED, NOT_A_CANDIDATE})
+
+# The state of the market, as the user chose it on the page. The four are the lesson's own; None is "not known".
+BULL, CORRECTION, WEAK, CRISIS = "bull", "correction", "weak", "crisis"
+MARKETS = (BULL, CORRECTION, WEAK, CRISIS)
+# What it makes of a company whose value rests on expectations. A correction: the source does not say, and the
+# owner decided (25.12.2026) that in a correction the state of the market is not clear, so nothing is decided yet.
+BY_MARKET = {BULL: NOT_A_CANDIDATE, CORRECTION: UNDECIDED, WEAK: TYPE_2, CRISIS: TYPE_2, None: UNDECIDED}
 
 STAGE_DROP, REVENUE_FELL, TURNED_TO_LOSS = "report_stage", "report_revenue", "report_loss"
 REPORT_REASONS = frozenset({STAGE_DROP, REVENUE_FELL, TURNED_TO_LOSS})
 GUIDANCE_FALL, GUIDANCE_SLOWER, EXPENSES_ROSE = "guidance_fall", "guidance_slower", "efficiency"
 NONE_FOUND, GUIDANCE_LOWER, GUIDANCE_EXPLAINS = "none_found", "guidance_lower", "guidance_explains"
 GUIDANCE_NEAR = "guidance_near"         # the reported quarter lies inside the range of the guidance (Guy, 22.12.2026)
+EXPECTATIONS = "expectations"           # the value rests on expectations: the state of the market decides
 REASONS = {
     TYPE_1: REPORT_REASONS | {GUIDANCE_FALL, GUIDANCE_SLOWER},
-    UNDECIDED: frozenset({NONE_FOUND, GUIDANCE_LOWER, GUIDANCE_NEAR, EXPENSES_ROSE}),
-    NOT_A_CANDIDATE: frozenset({GUIDANCE_EXPLAINS}),
+    TYPE_2: frozenset({EXPECTATIONS}),
+    UNDECIDED: frozenset({NONE_FOUND, GUIDANCE_LOWER, GUIDANCE_NEAR, EXPENSES_ROSE, EXPECTATIONS}),
+    NOT_A_CANDIDATE: frozenset({GUIDANCE_EXPLAINS, EXPECTATIONS}),
 }
 READ, NOT_GIVEN, NOT_CHECKED = "read", "none", "unchecked"     # what became of the guidance when no reason was found
 GUIDANCE_STATES = frozenset({READ, NOT_GIVEN, NOT_CHECKED})
 EXPECTATION_STAGES = (1, 2, 3)          # the value of the company rests on expectations, not on its report
+BEFORE_REVENUE = (1, 2)                 # no product that brings money in yet, or the first revenue is still awaited
 TOP_STAGE = 7
 BEFORE_WINDOWS = ("quarter", "year")    # what came before the reaction: the three months and the year up to it
 BASES = frozenset({"quarter", "announced", "year_to_date", "annual"})
@@ -212,16 +239,40 @@ def _same_event(reaction: dict[str, Any], filing: dict[str, Any], basis: str | N
     return newer == (basis == "announced")
 
 
+def market_of(chosen: Any) -> str | None:
+    """The state of the market as the user chose it, or None: anything that is not one of the four is "not known"."""
+    return chosen if isinstance(chosen, str) and chosen in MARKETS else None
+
+
+def on_expectations(start: Any, end: Any, floor: Any, revenue_fell: bool) -> bool:
+    """A company whose value rests on expectations, as far as the report can say: the state of the market decides for it.
+
+    At the start of its road, and a year ago it was still before its revenue (`BEFORE_REVENUE`: the stage the
+    method gives the comparable period, which today is stage 1, no revenue in that period). Stage 3 a year ago
+    is not enough: the method places there every loss whose expenses did not improve, a carmaker in its first
+    year of deliveries and a forty-year-old chip maker alike. With no revenue a year ago there is no growth to
+    measure, so `revenue_fell` cannot be true on the page's own path; it is kept as a guard for any other caller.
+    """
+    return at_the_start(start, end, floor) and _whole(start) and start in BEFORE_REVENUE and not revenue_fell
+
+
+def revenue_fell(comparison: dict[str, Any]) -> bool:
+    """The revenue of the period is under the comparable one, as the page writes it (one decimal)."""
+    growth = comparison.get("revenue_growth_pct")
+    return _finite(growth) and round(growth, 1) < 0
+
+
 def build_candidate(reaction: dict[str, Any] | None, guidance: dict[str, Any] | None,
                     shown_guidance: dict[str, Any] | None, reading_view: dict[str, Any] | None,
                     result: dict[str, Any] | None, announced: dict[str, Any] | None,
-                    filing: dict[str, Any]) -> dict[str, Any] | None:
+                    filing: dict[str, Any], market: Any = None) -> dict[str, Any] | None:
     """The cross-check of the report with the reaction, or None when there is nothing to say.
 
     `reaction` is `reaction.build_reaction()` output, `guidance` is `guidance.build_guidance()` output
     and `shown_guidance` is its view (`views.build_guidance_view()`), `reading_view`, `result` and
     `announced` are what the report reading returned (as for `conclusions.build_conclusions`), and
-    `filing` is the report the page is computed from.
+    `filing` is the report the page is computed from. `market` is the state of the market the user chose
+    (`MARKETS`), or None when it is not known: it decides only for a company whose value rests on expectations.
     """
     if not reaction or reaction.get("status") != "ok" or not _finite(reaction.get("change")):
         return None
@@ -241,12 +292,21 @@ def build_candidate(reaction: dict[str, Any] | None, guidance: dict[str, Any] | 
     lower = _lower_without_growth(read, shown) if state == READ else None
     lower = (_near_reported(read, shown) if state == READ else None) or lower
     if at_the_start(start, end, floor):
-        # losses and rising expenses are not a weak report here; only the company's own guidance can be the reason
-        if direction != "down":
-            return None
-        if broken:
+        # losses and rising expenses are not a weak report here; after a fall the company's own guidance comes first
+        if direction == "down" and broken:
             return out | {"status": TYPE_1, **broken}
-        return out | {"status": UNDECIDED, **lower} if lower else None
+        if direction != "down":
+            return None                 # a rise: the test of a run is a later slice
+        if lower:
+            return out | {"status": UNDECIDED, **lower}     # written, and decides nothing, whatever the market: as before step 4
+        # "the company lowered it = type 1; it did not = the market": only a guidance known not to be lowered goes on.
+        # None was given, or the one that was read is not under the reported quarter (a floor under it is not known either)
+        held = state == NOT_GIVEN or (state == READ and round(read["change_pct"], 1) >= 0)
+        if not held or not on_expectations(start, end, floor, revenue_fell(comparison)):
+            return None                 # as before step 4
+        # the value rests on expectations: whether they can be realised is a matter of the market, and the page offers the choice
+        market = market_of(market)
+        return out | {"status": BY_MARKET[market], "reason": EXPECTATIONS, "stage": end, "asks_market": True, "market": market}
     weak = weak_report(comparison)
     if weak:
         if direction == "down":
@@ -275,7 +335,21 @@ _WHO = {
 }
 _AGAINST = {"quarter": "מול הרבעון המקביל אשתקד", "announced": "מול הרבעון המקביל אשתקד",
             "year_to_date": "מול התקופה המקבילה אשתקד", "annual": "מול השנה הקודמת"}
-TITLES = {TYPE_1: "מועמדת לשורט, סוג 1", UNDECIDED: "אי אפשר להכריע", NOT_A_CANDIDATE: "לא מועמדת לשורט"}
+_YEAR_AGO_HE = {"quarter": "ברבעון המקביל אשתקד", "announced": "ברבעון המקביל אשתקד",
+                "year_to_date": "בתקופה המקבילה אשתקד", "annual": "בשנה הקודמת"}
+_REPORTED_HE = {"quarter": "ברבעון שדווח", "announced": "ברבעון שדווח",
+                "year_to_date": "בתקופה שדווחה", "annual": "בשנה שדווחה"}
+TITLES = {TYPE_1: "מועמדת לשורט, סוג 1", TYPE_2: "מועמדת לשורט, סוג 2", UNDECIDED: "אי אפשר להכריע",
+          NOT_A_CANDIDATE: "לא מועמדת לשורט"}
+MARKET_LABELS_HE = {None: "לא ידוע", BULL: "שורי", CORRECTION: "תיקון", WEAK: "חלש עם סיבה", CRISIS: "משבר"}
+# The reason, in the words of the method: a value that rests on expectations, and whether the market lets them be realised.
+_MARKET_LEAD_HE = {None: "השווי נשען על ציפיות ומצב השוק לא ידוע, ולכן",
+                   BULL: "השווי נשען על ציפיות, והשוק תומך בהן",
+                   CORRECTION: "השווי נשען על ציפיות ומצב השוק לא ברור, ולכן",
+                   WEAK: "השווי נשען על ציפיות שהשוק לא מאפשר לממש",
+                   CRISIS: "השווי נשען על ציפיות שהשוק לא מאפשר לממש"}
+NOT_YET_HE = "לא ניתן להכריע בשלב זה"        # the verdict in a correction, in the owner's words
+STRONGER_MARKET_HE = "כשהשוק מתחזק הוא מתבטל."
 NOT_AN_ENTRY_HE = "סיווג בלבד, לא כניסה לעסקה."
 CANCELS_HE = {
     STAGE_DROP: "כשדוח מחזיר את החברה לשלב שממנו ירדה הוא מתבטל.",
@@ -358,7 +432,15 @@ def words(view: dict[str, Any]) -> dict[str, str | None]:
     moved = f"המניה {_MOVED_HE[view['reaction']['direction']]} {view['reaction']['change']}"
     opening = f"{moved} {who['strong']}" if view["strong_report"] else f"{moved} ביום התגובה"
     lower = f"והצפי לרבעון הבא נמוך ב-{view.get('fall')} מההכנסות של הרבעון שדווח"
-    if status == NOT_A_CANDIDATE:
+    if reason == EXPECTATIONS:
+        lead = _MARKET_LEAD_HE[view["market"]]
+        chosen = f" מצב השוק שנבחר הוא {MARKET_LABELS_HE[view['market']]}." if view["market"] else ""
+        # the fact the line rests on: stage 3 alone is also where an old company that loses money stands. It is said
+        # of the period only: a company may have had revenue in an earlier one (AST SpaceMobile, Joby)
+        origin = (f"בלי הכנסות {_REPORTED_HE[view['basis']]}" if view["stage"] == 1
+                  else f"ו{_YEAR_AGO_HE[view['basis']]} לא היו לה הכנסות")
+        text = f"{moved} ביום התגובה. החברה בשלב {view['stage']} במודל שבעת השלבים, {origin}.{chosen}"
+    elif status == NOT_A_CANDIDATE:
         lead = "הצפי מסביר את העלייה"
         text = (f"{moved} ביום התגובה למרות {_weak_words(view['weak'], against, as_noun=True)}, "
                 f"והצפי לרבעון הבא גבוה ב-{view['rise']} מההכנסות של הרבעון שדווח.")
@@ -386,8 +468,11 @@ def words(view: dict[str, Any]) -> dict[str, str | None]:
         undecided = LOWER_AFTER_A_RISE_HE if rose_before else LOWER_HE
     else:
         undecided = AFTER_A_RISE_HE if rose_before else UNDECIDED_HE
-    note = {TYPE_1: cancel_note(reason), UNDECIDED: undecided}.get(status)
-    return {"title": TITLES[status], "lead": lead, "join": " " if lead.endswith("ולכן") else ": ",
+    note = {TYPE_1: cancel_note(reason), UNDECIDED: undecided, TYPE_2: f"{NOT_AN_ENTRY_HE} {STRONGER_MARKET_HE}"}.get(status)
+    if reason == EXPECTATIONS and status == UNDECIDED:
+        note = None                     # nothing is missing from the numbers: the choice of the market stands under the line
+    title = NOT_YET_HE if reason == EXPECTATIONS and view["market"] == CORRECTION else TITLES[status]
+    return {"title": title, "lead": lead, "join": " " if lead.endswith("ולכן") else ": ",
             "text": text + _before_words(view["before"]), "note": note}
 
 
@@ -417,7 +502,14 @@ def build_candidate_view(result: dict[str, Any] | None) -> dict[str, Any] | None
     before = [{"key": key, **_move(stored_before[key])} for key in BEFORE_WINDOWS if _finite(stored_before.get(key))]
     view: dict[str, Any] = {"status": result["status"], "reason": reason, "basis": result["basis"], "reaction": reaction,
                             "before": before, "strong_report": result.get("strong_report") is True}
-    if reason in REPORT_REASONS:
+    if reason == EXPECTATIONS:
+        market, stage = market_of(result.get("market")), result.get("stage")
+        if (result.get("asks_market") is not True or BY_MARKET[market] != result["status"] or reaction["direction"] != "down"
+                or not _whole(stage) or stage not in EXPECTATION_STAGES):
+            return None
+        # the page offers the choice of the market under this line, and under no other
+        view.update({"stage": stage, "asks_market": True, "market": market})
+    elif reason in REPORT_REASONS:
         view.update(_weak_view(result) or {})
     elif reason in (GUIDANCE_FALL, GUIDANCE_LOWER):
         # written exactly as the guidance block writes the same number
@@ -486,7 +578,9 @@ def _may_stand(status: str, reason: str, weak: Any, stage: tuple[Any, Any], floo
     start, end = stage
     told = weak.get("reason") if status == NOT_A_CANDIDATE and isinstance(weak, dict) else reason
     if at_the_start(start, end, floor):
-        return reason in (GUIDANCE_FALL, GUIDANCE_SLOWER, GUIDANCE_LOWER, GUIDANCE_NEAR)
+        return reason in (GUIDANCE_FALL, GUIDANCE_SLOWER, GUIDANCE_LOWER, GUIDANCE_NEAR, EXPECTATIONS)
+    if reason == EXPECTATIONS:
+        return False                                    # said only of a company at the start of the way
     if _whole(start) and _whole(end) and end < start:
         return told == STAGE_DROP                       # a fall of a stage is the first sign: nothing else is said of it
     if not _whole(end):
@@ -496,6 +590,23 @@ def _may_stand(status: str, reason: str, weak: Any, stage: tuple[Any, Any], floo
 
 def _percent(shown: str) -> float:
     return float(shown.rstrip("%").replace(",", ""))
+
+
+_NO_MEASURE = "none"
+
+
+def _revenue_on(reading_view: Any) -> str | None:
+    """Where the revenue went in the comparison the page shows first: up, down, flat, or "none" when the page has
+    no growth to write (no revenue a year ago). None when the page has no revenue row at all: then nothing is known."""
+    shown = reading_view.get("comparisons") if isinstance(reading_view, dict) else None
+    first = shown[0] if isinstance(shown, list) and shown and isinstance(shown[0], dict) else {}
+    rows = first.get("rows") if isinstance(first.get("rows"), list) else []
+    revenue = next((row for row in rows if isinstance(row, dict) and row.get("key") == "revenue"), None)
+    change = revenue.get("change") if revenue else None
+    if not isinstance(change, dict) or "direction" not in change:
+        return None
+    direction = change["direction"]
+    return _NO_MEASURE if direction is None else _one_of(direction, _DIRECTIONS)
 
 
 def _first_comparison(reading_view: Any) -> tuple[str | None, tuple[Any, Any], Any]:
@@ -514,7 +625,8 @@ def clean_candidate_view(block: Any, reaction_view: dict[str, Any] | None, guida
     sentences are written again from the parts, and the line is kept only while the reaction, the
     guidance and the report reading beside it still say what it says. What has no twin on the page
     (the size of a revenue fall, the two expense figures, the growth of the reported quarter) is
-    checked for its shape and its sense only.
+    checked for its shape and its sense only; a line about expectations is the one that also reads
+    the direction of the revenue from the page.
     """
     if not isinstance(block, dict):
         return None
@@ -530,7 +642,7 @@ def clean_candidate_view(block: Any, reaction_view: dict[str, Any] | None, guida
     shown = reaction_view if isinstance(reaction_view, dict) and reaction_view.get("status") == "ok" else {}
     if (shown.get("change"), shown.get("direction")) != (reaction["change"], reaction["direction"]):
         return None
-    if reaction["direction"] != ("up" if status == NOT_A_CANDIDATE else "down"):
+    if reaction["direction"] != ("up" if status == NOT_A_CANDIDATE and reason != EXPECTATIONS else "down"):
         return None
     before = _clean_before(block.get("before"), shown)
     if before is None:
@@ -541,8 +653,23 @@ def clean_candidate_view(block: Any, reaction_view: dict[str, Any] | None, guida
     view: dict[str, Any] = {"status": status, "reason": reason, "basis": basis, "reaction": reaction, "before": before,
                             "strong_report": strong}
     found = guidance_view if isinstance(guidance_view, dict) and guidance_view.get("status") == "found" else {}
-    change = found.get("change") or {}
-    if reason in REPORT_REASONS:
+    change = found.get("change") if isinstance(found.get("change"), dict) else {}
+    if reason == EXPECTATIONS:
+        # everything but the chosen market is read from the page: the stage, where the company stood a year ago, and
+        # where its revenue went. The classification is the one the rules give for the stored choice
+        market, revenue = block.get("market"), _revenue_on(reading_view)
+        if not (market is None or (isinstance(market, str) and market in MARKETS)) or BY_MARKET[market] != status:
+            return None
+        if revenue is None or not on_expectations(*stage, floor, revenue == "down"):
+            return None
+        # the guidance beside it is one known not to be lowered: none was given, or a figure that is not under the quarter
+        beside = guidance_view.get("status") if isinstance(guidance_view, dict) else None
+        if not (beside == "none" or (found and change)):
+            return None                 # a guidance that was not read: "lowered" is type 1, and nobody checked
+        if _emphasised(found) or found.get("near") or (change.get("direction") == "down" and _counts(change)):
+            return None                 # a guidance under the quarter has its own line, whatever the market
+        view.update({"stage": stage[1], "asks_market": True, "market": market})
+    elif reason in REPORT_REASONS:
         weak = _clean_weak(block, stage)
         if weak is None:
             return None
@@ -559,7 +686,7 @@ def clean_candidate_view(block: Any, reaction_view: dict[str, Any] | None, guida
             growth, direction = block.get("growth"), block.get("growth_direction")
             if growth is None and direction is None:
                 view.update({"growth": None, "growth_direction": None})
-            elif (_shown(growth, _SHOWN_PCT) and direction in _DIRECTIONS and (direction == "flat") == (_percent(growth) == 0)
+            elif (_shown(growth, _SHOWN_PCT) and _one_of(direction, _DIRECTIONS) and (direction == "flat") == (_percent(growth) == 0)
                   and (direction != "up" or _percent(growth) < DOUBLE_DIGIT_GROWTH_PCT)):
                 view.update({"growth": growth, "growth_direction": direction})
             else:

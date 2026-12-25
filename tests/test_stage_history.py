@@ -297,6 +297,9 @@ def test_a_company_that_lost_money_a_year_ago_as_well_is_at_the_start_when_its_o
     monkeypatch.setattr(sc, "primary_comparison", lambda *a, **k: ("quarter", comparison))
     monkeypatch.setattr(sc, "_same_event", lambda *a, **k: True)
     assert sc.build_candidate({"status": "ok", "change": -20.0, "before": []}, None, None, {}, None, None, None) is None
+    # and the state of the market does not decide for it either (step 4): a year ago it may have stood at stage 4
+    for market in sc.MARKETS:
+        assert sc.build_candidate({"status": "ok", "change": -20.0, "before": []}, None, None, {}, None, None, None, market) is None
 
 
 def test_quarters_of_twelve_and_sixteen_weeks_are_the_quarters_of_one_year():

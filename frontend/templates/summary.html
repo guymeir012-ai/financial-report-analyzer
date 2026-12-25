@@ -205,7 +205,7 @@
 {% elif save_state == 'failed' %}
 <p class="save-note save-failed" id="save-note" data-state="failed">הניתוח לא נשמר כרגע.</p>
 {% elif save_state == 'skipped' %}
-<p class="save-note" id="save-note" data-state="skipped">הניתוח לא נשמר ברשימת הניתוחים שלך. <a href="{{ url_for('summary', ticker=s.ticker) }}">שמירה</a></p>
+<p class="save-note" id="save-note" data-state="skipped">הניתוח לא נשמר ברשימת הניתוחים שלך. <a href="{{ url_for('summary', ticker=s.ticker, market=c.market if c and c.asks_market else None) }}">שמירה</a></p>
 {% endif %}
 <section class="panel summary-head">
   <div class="summary-title">
@@ -323,6 +323,14 @@
   <p class="say-lead">{{ c.lead }}{{ c.join }}<mark>{{ c.title }}</mark></p>
   <p class="cross-text">{{ c.text }}</p>
   {% if c.note %}<p class="cross-note">{{ c.note }}{% if c.status == 'undecided' %} <a href="#news">לחדשות על החברה</a>{% endif %}</p>{% endif %}
+  {% if c.asks_market and not saved %}
+  <nav class="market" aria-label="מצב השוק">
+    <span class="market-label">מצב השוק</span>
+    {% for key, label in MARKET_CHOICES %}
+    <a class="market-chip" href="{{ url_for('summary', ticker=s.ticker, market=key) if key else url_for('summary', ticker=s.ticker) }}#candidate"{% if c.market == key %} aria-current="true"{% endif %}>{{ label }}</a>
+    {% endfor %}
+  </nav>
+  {% endif %}
 </section>
 {% endif %}
 

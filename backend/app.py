@@ -24,7 +24,8 @@ from backend.prices import FinnhubClient, TiingoClient
 from backend.niv_method import filing_periods, report_analysis
 from backend.ratios import analyze, load_company
 from backend.reaction import build_reaction
-from backend.short_candidate import build_candidate, build_candidate_view, clean_candidate_view
+from backend.short_candidate import (MARKET_LABELS_HE, MARKETS, build_candidate, build_candidate_view, clean_candidate_view,
+                                     market_of)
 from backend.stage_history import build_history
 from backend.sec_client import (
     InvalidTicker, SecClient, SecError, TickerNotFound,
@@ -127,6 +128,8 @@ def create_app(client: SecClient | None = None, finnhub: Any = _UNSET, tiingo: A
     app.jinja_env.trim_blocks = True
     app.jinja_env.lstrip_blocks = True
     app.jinja_env.filters["turning"] = turning
+    # the choice of the market under the cross-check line: the four states of the lesson, and "not known" last
+    app.jinja_env.globals["MARKET_CHOICES"] = [(key, MARKET_LABELS_HE[key]) for key in MARKETS + (None,)]
     holder: dict[str, Any] = {}
     lock = threading.Lock()
     accounts = setup_accounts(app, supabase, session_secret, site_url=site_url)
@@ -274,14 +277,15 @@ def create_app(client: SecClient | None = None, finnhub: Any = _UNSET, tiingo: A
             return None, None
 
     def candidate_for(reaction: Any, guidance: Any, reading: tuple[dict[str, Any], Any, Any], filing: dict[str, Any],
-                      r: dict[str, Any] | None, g: dict[str, Any] | None) -> dict[str, Any] | None:
+                      r: dict[str, Any] | None, g: dict[str, Any] | None, market: str | None = None) -> dict[str, Any] | None:
         """The line that sets the report against the market reaction; a problem here never takes the page down.
 
         `r` and `g` are the reaction and guidance blocks as the page shows them: the line is written only
-        when it agrees with both, by the same check that a saved analysis goes through.
+        when it agrees with both, by the same check that a saved analysis goes through. `market` is the
+        state of the market the user chose on the page, or None.
         """
         try:
-            view = build_candidate_view(build_candidate(reaction, guidance, g, reading[0], reading[1], reading[2], filing))
+            view = build_candidate_view(build_candidate(reaction, guidance, g, reading[0], reading[1], reading[2], filing, market))
             return clean_candidate_view(view, r, g, reading[0])
         except Exception:  # noqa: BLE001 - logged
             log.exception("The cross-check of the report with the reaction failed")
@@ -359,7 +363,9 @@ def create_app(client: SecClient | None = None, finnhub: Any = _UNSET, tiingo: A
         # reported quarter): it is written only when the page shows one
         emphasised = bool(g and (g.get("flag") or (g.get("year_ago") or {}).get("flag") or g.get("near")))
         views = {"s": s, "v": v, "n": n, "w": w, "a": a, "k": conclusions_for(reading, analysis, valuation, guidance if emphasised else None),
-                 "r": r, "g": g, "c": candidate_for(reaction, guidance, reading, filing, r, g),
+                 "r": r, "g": g,
+                 # the state of the market is the user's own choice, one of four words in the address; anything else is "not known"
+                 "c": candidate_for(reaction, guidance, reading, filing, r, g, market_of(request.args.get("market"))),
                  "x": next_report_for(reading, g)}
         save_state = accounts.save(s["ticker"], s["company"], filing, views) if accounts else None
         return render_template("summary.html", **views, save_state=save_state)
