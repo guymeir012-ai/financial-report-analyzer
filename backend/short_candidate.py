@@ -55,7 +55,8 @@ What is deliberately not here:
   is added: any fall counts, and the line always states its size and what came before it.
 - "A weak report" is our reading of the lesson, in three plain signs: the company went down a stage,
   its revenue fell, or it moved from a net profit to a net loss.
-- No type 3: by the lesson a stock is never one. `TYPES` keeps its place and nothing computes it.
+- No type 3: by lesson 18 it is a short on a correction of an index or a commodity, never of a stock,
+  so the classification of a report has no place for it.
 - No threshold of any kind tells one state of the market from another: the user says which it is.
 - No recommendation. The output is a classification by the method, with one reason and what would
   cancel it. Entering a trade is a matter for the chart, and is not decided here.
@@ -77,7 +78,6 @@ from backend.views import (_SHOWN_DATE, _SHOWN_MOVE, _SHOWN_PRICE, _finite, _one
                            format_price)
 
 TYPE_1, TYPE_2, UNDECIDED, NOT_A_CANDIDATE = "type1", "type2", "undecided", "not_candidate"
-TYPES = (TYPE_1, TYPE_2, "type3")       # a stock is never type 3: nothing computes it
 STATUSES = frozenset({TYPE_1, TYPE_2, UNDECIDED, NOT_A_CANDIDATE})
 
 # The state of the market, as the user chose it on the page. The four are the lesson's own; None is "not known".
