@@ -278,6 +278,20 @@
           </div>
         </li>
       </ul>
+      {% if r.later %}
+      <h3>לאן היא המשיכה</h3>
+      <ul class="say-list react-list" data-list="later">
+        {% for w in r.later %}
+        <li class="say-item" data-later="{{ w.key }}">
+          <div class="say-row">
+            <span class="say-body"><strong class="say-title">{{ {"week": "שבוע אחרי הדוח", "month": "חודש אחרי הדוח"}[w.key] }}</strong>
+              <span class="say-text"><bdi dir="ltr" class="num">{{ w.close }}</bdi> דולר ב-<bdi dir="ltr" class="num">{{ w.day }}</bdi></span></span>
+            <bdi dir="ltr" class="num say-value neutral">{% if w.arrow %}<span class="arrow" aria-hidden="true">{{ w.arrow }}</span> {% endif %}{{ w.change }}</bdi>{% if w.direction != "flat" %}<span class="sr-only">{{ "עלייה" if w.direction == "up" else "ירידה" }}</span>{% endif %}
+          </div>
+        </li>
+        {% endfor %}
+      </ul>
+      {% endif %}
     </div>
     {% if r.chart %}
     {% set ch = r.chart %}

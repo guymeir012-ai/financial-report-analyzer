@@ -536,6 +536,7 @@ a.say-row .say-title { border-bottom: 1px dashed var(--muted); padding-bottom: 1
 .react-sides { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 6fr); gap: 0 44px; margin-top: 26px; align-items: start; }
 .react-side h3 { margin: 0; padding: 0 0 10px; border-bottom: 1px solid var(--border-soft); color: var(--muted); font-size: 13.5px; font-weight: 500; }
 .react-list .say-row { grid-template-columns: minmax(0, 1fr) auto; padding-block: 11px; }
+.react-side .react-list + h3 { margin-top: 26px; }
 .react-side .chart-wrap { margin-top: 14px; }
 .react-chart { width: 100%; height: auto; display: block; }
 .react-chart .axis { stroke: var(--border); stroke-width: 1; }
