@@ -82,7 +82,7 @@ def test_a_company_at_the_start_is_left_undecided_until_the_market_is_chosen(nvd
     html = get(app)
     shown = cross(html)
     assert 'data-status="undecided" data-reason="expectations"' in shown
-    assert '<p class="say-lead">השווי נשען על ציפיות ומצב השוק לא ידוע, ולכן <mark>אי אפשר להכריע</mark></p>' in shown
+    assert '<p class="say-lead">השווי נשען על ציפיות ומצב השוק לא ידוע, ולכן <mark>אי אפשר להכריע לשורט</mark></p>' in shown
     assert ("המניה ירדה 10.0% ביום התגובה. החברה בשלב 3 במודל שבעת השלבים, וברבעון המקביל אשתקד לא היו לה הכנסות. "
             "ברבעון הקודם המניה עלתה 25.0%, וב-12 החודשים האחרונים עלתה 25.0%.") in plain(shown)
     assert 'class="cross-note"' not in shown and "לחדשות על החברה" not in shown
@@ -99,9 +99,9 @@ def test_a_company_at_the_start_is_left_undecided_until_the_market_is_chosen(nvd
 
 @pytest.mark.parametrize("market, status, lead, title, note", [
     # in a correction the state of the market is not clear, and nothing is decided yet (the owner's decision, 25.12.2026)
-    ("correction", "undecided", "השווי נשען על ציפיות ומצב השוק לא ברור, ולכן", "לא ניתן להכריע בשלב זה", False),
-    ("weak", "type2", "השווי נשען על ציפיות שהשוק לא מאפשר לממש", "מועמדת לשורט, סוג 2", True),
-    ("crisis", "type2", "השווי נשען על ציפיות שהשוק לא מאפשר לממש", "מועמדת לשורט, סוג 2", True),
+    ("correction", "undecided", "השווי נשען על ציפיות ומצב השוק לא ברור, ולכן", "לא ניתן להכריע לשורט בשלב זה", False),
+    ("weak", "type2", "השווי נשען על ציפיות שהשוק לא מאפשר לממש", "מועמדת לשורט, סוג 2 (תמחור יתר)", True),
+    ("crisis", "type2", "השווי נשען על ציפיות שהשוק לא מאפשר לממש", "מועמדת לשורט, סוג 2 (תמחור יתר)", True),
     ("bull", "not_candidate", "השווי נשען על ציפיות, והשוק תומך בהן", "לא מועמדת לשורט", False),
 ])
 def test_the_chosen_market_classifies_a_company_at_the_start(nvda_submissions, nvda_facts, nvda_announced, frozen_today,  # noqa: F811
@@ -314,7 +314,7 @@ def test_a_stored_line_is_written_again_from_the_market_it_names(nvda_submission
     stored.update(market="correction", lead=HOSTILE, title=HOSTILE, text=HOSTILE)
     html = main_of(text_of(saved_page(http, stub)))
     shown = cross(html)
-    assert '<p class="say-lead">השווי נשען על ציפיות ומצב השוק לא ברור, ולכן <mark>לא ניתן להכריע בשלב זה</mark></p>' in shown
+    assert '<p class="say-lead">השווי נשען על ציפיות ומצב השוק לא ברור, ולכן <mark>לא ניתן להכריע לשורט בשלב זה</mark></p>' in shown
     assert "מצב השוק שנבחר הוא תיקון." in plain(shown) and "onerror" not in html and chooser(html) is None
 
 

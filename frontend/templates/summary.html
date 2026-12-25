@@ -205,7 +205,7 @@
 {% elif save_state == 'failed' %}
 <p class="save-note save-failed" id="save-note" data-state="failed">הניתוח לא נשמר כרגע.</p>
 {% elif save_state == 'skipped' %}
-<p class="save-note" id="save-note" data-state="skipped">הניתוח לא נשמר ברשימת הניתוחים שלך. <a href="{{ url_for('summary', ticker=s.ticker, market=c.market if c and c.asks_market else None) }}">שמירה</a></p>
+<p class="save-note" id="save-note" data-state="skipped">הניתוח לא נשמר ברשימת הניתוחים שלך. <a href="{{ url_for('summary', ticker=s.ticker, market=c.market if c and c.asks_market else None, news=c.news if c and c.asks_news else None) }}">שמירה</a></p>
 {% endif %}
 <section class="panel summary-head">
   <div class="summary-title">
@@ -319,10 +319,44 @@
 
 {% if c and r and r.status == 'ok' %}
 <section class="panel cross" id="candidate" data-status="{{ c.status }}" data-reason="{{ c.reason }}">
-  <h2 class="say-label">{{ "התוצאות" if c.basis == "announced" else "הדוח" }} מול תגובת השוק</h2>
+  <h2 class="say-label">סיווג לשורט</h2>
   <p class="say-lead">{{ c.lead }}{{ c.join }}<mark>{{ c.title }}</mark></p>
   <p class="cross-text">{{ c.text }}</p>
   {% if c.note %}<p class="cross-note">{{ c.note }}{% if c.status == 'undecided' %} <a href="#news">לחדשות על החברה</a>{% endif %}</p>{% endif %}
+  {% if c.asks_news and not saved %}
+  {% if h is defined and h %}
+  <div class="run-news" data-status="{{ h.status }}">
+    <p class="run-news-head">כותרות מימי העלייה, <bdi dir="ltr" class="num">{{ h.period.start }}</bdi> עד <bdi dir="ltr" class="num">{{ h.period.end }}</bdi>{% if h.status == 'ok' and h.provider %}<span class="run-source">מקור {{ h.provider }}</span>{% endif %}</p>
+    {% if h.status == 'ok' %}
+    <ul class="news-list">
+      {{ news_items(h.top) }}
+    </ul>
+    {% if h.more %}
+    <details class="points news-more">
+      <summary>עוד <bdi dir="ltr" class="num">{{ h.more|length }}</bdi> כתבות</summary>
+      <ul class="news-list">
+        {{ news_items(h.more) }}
+      </ul>
+    </details>
+    {% endif %}
+    {% if h.any_hidden %}
+    <p class="news-note">כותרת שקוראת לפעולה במניה לא מוצגת. הקישור לכתבה נשאר.</p>
+    {% endif %}
+    {% else %}
+    <p class="status">{{ h.status_he }}</p>
+    {% endif %}
+    {% if h.capped %}
+    <p class="news-note news-capped">{{ h.provider }} מחזיר עד כ-<bdi dir="ltr" class="num">250</bdi> כתבות בבקשה, מהחדשה לישנה. ייתכן שכתבות מהימים הראשונים של העלייה לא התקבלו.</p>
+    {% endif %}
+  </div>
+  {% endif %}
+  <nav class="market" aria-label="סיבה לעלייה בחדשות">
+    <span class="market-label">סיבה לעלייה בחדשות</span>
+    {% for key, label in NEWS_CHOICES %}
+    <a class="market-chip" href="{{ url_for('summary', ticker=s.ticker, news=key) if key else url_for('summary', ticker=s.ticker) }}#candidate"{% if c.news == key %} aria-current="true"{% endif %}>{{ label }}</a>
+    {% endfor %}
+  </nav>
+  {% endif %}
   {% if c.asks_market and not saved %}
   <nav class="market" aria-label="מצב השוק">
     <span class="market-label">מצב השוק</span>

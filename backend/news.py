@@ -37,6 +37,11 @@ MAX_URL = 2000
 MAX_RAW_TEXT = 5000
 ISRAEL_TZ = ZoneInfo("Asia/Jerusalem")  # the page shows Israel time, so the period is counted in it
 EMPTY_HE = "לא התקבלו כתבות לתקופה הזו."
+# Measured against the real endpoint (25.12.2026): 66 articles for the last month, none for days 18 months
+# and five years back. The free plan keeps about a year of company news; for older days nothing is asked.
+RUN_NEWS_KEPT_DAYS = 365
+RUN_OLD_HE = "לימים האלה אין כותרות: המקור שומר כתבות של השנה האחרונה בלבד."
+RUN_EMPTY_HE = "לא התקבלו כתבות לימים האלה."
 
 # The words the page tests refuse anywhere in the HTML (tests/test_pages.py, FORBIDDEN_WORDS).
 RECOMMENDATION_WORDS = ("קנייה", "מכירה", "המלצ", "Buy", "Sell")
@@ -240,6 +245,39 @@ def _block(status: str, status_he: str, period: tuple[str, str] | None, **extra:
         "articles": [], "received": 0, "first": None, "last": None, "fetched_at": None,
         "provider_capped": False, **extra,
     }
+
+
+def _today() -> date:
+    return datetime.now(ISRAEL_TZ).date()
+
+
+def build_run_news(ticker: str, start: Any, end: Any, finnhub: Any, today: date | None = None) -> dict[str, Any]:
+    """The headlines of the days of a run, from the reaction day to the day of the highest close.
+
+    Listed as the provider returned them, cleaned by the same rules as the news section: nothing here says
+    whether an article is a reason for the rise. "status": "ok", "empty", "unavailable", or "old" when the
+    days are further back than the provider keeps (then nothing is asked).
+    """
+    first, last = _parse_day(start), _parse_day(end)
+    if first is None or last is None or last < first:
+        return _block("unavailable", UNAVAILABLE_HE, None)
+    period = (first.isoformat(), last.isoformat())
+    if ((today or _today()) - first).days > RUN_NEWS_KEPT_DAYS:
+        return _block("old", RUN_OLD_HE, period)
+    if finnhub is None:
+        return _block("unavailable", UNAVAILABLE_HE, period)
+    try:
+        answer = finnhub.company_news(ticker, period[0], period[1])
+    except PriceError as exc:
+        log.warning("%s news of a run unavailable (status=%s)", PROVIDER, exc.status)
+        return _block("unavailable", UNAVAILABLE_HE, period)
+    raw = answer.get("articles") if isinstance(answer, dict) else None
+    capped = isinstance(raw, list) and len(raw) >= PROVIDER_FULL_ANSWER
+    articles = prepare_articles(raw, period[0], period[1])
+    if not articles:
+        return _block("empty", RUN_EMPTY_HE, period, provider_capped=capped)
+    return _block("ok", "", period, articles=articles[:MAX_ARTICLES], received=len(articles),
+                  first=articles[-1]["published"], last=articles[0]["published"], provider_capped=capped)
 
 
 def unavailable_news(filing: dict[str, Any] | None = None) -> dict[str, Any]:

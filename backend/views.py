@@ -713,6 +713,22 @@ def build_news_view(news: dict[str, Any] | None) -> dict[str, Any]:
     return view
 
 
+RUN_NEWS_OPEN_COUNT = 5
+
+
+def build_run_news_view(news: dict[str, Any] | None) -> dict[str, Any] | None:
+    """View model of the headlines under the line of a run; `news` is `news.build_run_news()` output or None."""
+    if not isinstance(news, dict) or _one_of(news.get("status"), frozenset({"ok", "empty", "old", "unavailable"})) is None:
+        return None
+    period = news.get("period") or {}
+    rows = [_news_article(a) for a in news.get("articles") or []] if news["status"] == "ok" else []
+    status = news["status"] if rows or news["status"] != "ok" else "empty"
+    return {"status": status, "status_he": news.get("status_he") or UNAVAILABLE_HE, "provider": news.get("provider") or "",
+            "period": {"start": format_date(period.get("start")), "end": format_date(period.get("end"))},
+            "top": rows[:RUN_NEWS_OPEN_COUNT], "more": rows[RUN_NEWS_OPEN_COUNT:],
+            "any_hidden": any(r["hidden"] for r in rows), "capped": bool(news.get("provider_capped"))}
+
+
 # ---- results announced after the last filed report ----
 
 def build_announcement_view(result: dict[str, Any] | None, analysed: bool = False) -> dict[str, Any] | None:

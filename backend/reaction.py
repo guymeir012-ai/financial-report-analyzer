@@ -285,6 +285,50 @@ def measure(closes: list[tuple[str, float]], first_day: date, today: date, settl
     }
 
 
+def measure_after(bars: list[tuple[str, float, float]], reaction_day: str, reaction_close: float,
+                  settled: date) -> dict[str, Any]:
+    """What the share did after the reaction day, up to the last close that is final: for the test of a run.
+
+    `bars` are the provider's bars (day, unadjusted close, split factor), any order; `reaction_close` is the
+    close of the reaction day. Later closes are put on the share count of the reaction day, so a split after
+    it is not read as a move. "status": "ok" with the highest close after the day ("peak_day", "peak_close"),
+    its rise over the reaction close ("rise"), the number of trading days it took ("days") and the last final
+    close ("last_day", "last_close"); "none" when no
+    final close after the day exists yet; "gaps" when a trading day is missing from the series or cannot be
+    told (a hole could hide a split or a higher close, so nothing is measured).
+    """
+    start = _day(reaction_day)
+    if start is None or not _positive(reaction_close) or not isinstance(bars, list) or not all(_is_bar(b) for b in bars):
+        return {"status": "gaps"}
+    later = sorted((b[0], b[1], b[2]) for b in bars if reaction_day < b[0] <= settled.isoformat())
+    if not later:
+        return {"status": "none"}
+    expected, day = [], start
+    last = date.fromisoformat(later[-1][0])
+    while True:
+        day = market_calendar.on_or_after(day + timedelta(days=1))
+        if day > last:
+            break
+        if not market_calendar.covers(day):
+            return {"status": "gaps"}
+        expected.append(day.isoformat())
+    if [b[0] for b in later] != expected:
+        return {"status": "gaps"}
+    factor, had_split = 1.0, False
+    peak: tuple[float, str, int] | None = None
+    value = reaction_close
+    for index, (its_day, close, split) in enumerate(later, start=1):
+        if split != 1.0:
+            factor *= split             # from this day on the closes are on a new share count
+            had_split = True
+        value = close * factor
+        if peak is None or value > peak[0]:
+            peak = (value, its_day, index)          # the first day of the highest close
+    return {"status": "ok", "base_day": reaction_day, "base_close": reaction_close,
+            "peak_day": peak[1], "peak_close": peak[0], "rise": peak[0] / reaction_close - 1, "days": peak[2],
+            "last_day": later[-1][0], "last_close": value, "split_adjusted": had_split}
+
+
 def _calendar_entries(finnhub: Any, ticker: str, first: date, last: date) -> list[dict[str, Any]]:
     """The provider's own dates and times of day for results between two days, each with the day it would be measured on."""
     if finnhub is None:
@@ -432,4 +476,6 @@ def build_reaction(loaded: dict[str, Any], filing: dict[str, Any], tiingo: Any, 
         result["checked"] = True
     elif timing["late"]:
         return {key: result[key] for key in kept if key in result} | {"status": "late"}
+    # what came after the day, from the same answer of the provider: the test of a run reads it
+    result["after"] = measure_after(answer.get("bars"), measured["day"], measured["close"], settled)
     return result

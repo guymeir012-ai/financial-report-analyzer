@@ -19,12 +19,13 @@ from backend.next_report import build_next_report, clean_next_report, turning
 from backend.config import (
     ConfigError, get_finnhub_key, get_price_cache_dir, get_sec_cache_dir, get_sec_user_agent, get_tiingo_key, get_trusted_proxies,
 )
-from backend.news import build_news, unavailable_news
+from backend.news import build_news, build_run_news, unavailable_news
 from backend.prices import FinnhubClient, TiingoClient
 from backend.niv_method import filing_periods, report_analysis
 from backend.ratios import analyze, load_company
 from backend.reaction import build_reaction
-from backend.short_candidate import (MARKET_LABELS_HE, MARKETS, build_candidate, build_candidate_view, clean_candidate_view,
+from backend.short_candidate import (MARKET_LABELS_HE, MARKETS, NEWS_CHOICES, NEWS_LABELS_HE, build_candidate, build_candidate_view,
+                                     clean_candidate_view, news_of,
                                      market_of)
 from backend.stage_history import build_history
 from backend.sec_client import (
@@ -32,7 +33,8 @@ from backend.sec_client import (
 )
 from backend.valuation import build_valuation
 from backend.views import (
-    build_announcement_view, build_guidance_view, build_news_view, build_niv_view, build_reaction_view, build_summary,
+    build_announcement_view, build_guidance_view, build_news_view, build_niv_view, build_reaction_view, build_run_news_view,
+    build_summary,
     build_valuation_view, filing_header,
 )
 
@@ -130,6 +132,8 @@ def create_app(client: SecClient | None = None, finnhub: Any = _UNSET, tiingo: A
     app.jinja_env.filters["turning"] = turning
     # the choice of the market under the cross-check line: the four states of the lesson, and "not known" last
     app.jinja_env.globals["MARKET_CHOICES"] = [(key, MARKET_LABELS_HE[key]) for key in MARKETS + (None,)]
+    # the choice under the line of a run: what the reader found in the news of the days of the rise
+    app.jinja_env.globals["NEWS_CHOICES"] = [(key, NEWS_LABELS_HE[key]) for key in NEWS_CHOICES + (None,)]
     holder: dict[str, Any] = {}
     lock = threading.Lock()
     accounts = setup_accounts(app, supabase, session_secret, site_url=site_url)
@@ -277,18 +281,32 @@ def create_app(client: SecClient | None = None, finnhub: Any = _UNSET, tiingo: A
             return None, None
 
     def candidate_for(reaction: Any, guidance: Any, reading: tuple[dict[str, Any], Any, Any], filing: dict[str, Any],
-                      r: dict[str, Any] | None, g: dict[str, Any] | None, market: str | None = None) -> dict[str, Any] | None:
+                      r: dict[str, Any] | None, g: dict[str, Any] | None, market: str | None = None,
+                      news: str | None = None) -> dict[str, Any] | None:
         """The line that sets the report against the market reaction; a problem here never takes the page down.
 
         `r` and `g` are the reaction and guidance blocks as the page shows them: the line is written only
         when it agrees with both, by the same check that a saved analysis goes through. `market` is the
-        state of the market the user chose on the page, or None.
+        state of the market the user chose on the page, or None; `news` is what the reader found in the news of a run.
         """
         try:
-            view = build_candidate_view(build_candidate(reaction, guidance, g, reading[0], reading[1], reading[2], filing, market))
+            view = build_candidate_view(build_candidate(reaction, guidance, g, reading[0], reading[1], reading[2], filing,
+                                                        market, news))
             return clean_candidate_view(view, r, g, reading[0])
         except Exception:  # noqa: BLE001 - logged
             log.exception("The cross-check of the report with the reaction failed")
+            return None
+
+    def run_news_for(loaded: dict[str, Any], c: dict[str, Any] | None, reaction: Any) -> dict[str, Any] | None:
+        """The headlines of the days of a run, only under a line that asks about them; a problem here shows no list."""
+        try:
+            after = reaction.get("after") if isinstance(reaction, dict) else None
+            if not c or c.get("asks_news") is not True or not isinstance(after, dict):
+                return None
+            fh, _ = get_price_clients()
+            return build_run_news_view(build_run_news(loaded["ticker"], after.get("base_day"), after.get("peak_day"), fh))
+        except Exception:  # noqa: BLE001 - logged
+            log.exception("The headlines of a run failed")
             return None
 
     def next_report_for(reading: tuple[dict[str, Any], Any, Any], g: dict[str, Any] | None) -> dict[str, Any] | None:
@@ -365,10 +383,13 @@ def create_app(client: SecClient | None = None, finnhub: Any = _UNSET, tiingo: A
         views = {"s": s, "v": v, "n": n, "w": w, "a": a, "k": conclusions_for(reading, analysis, valuation, guidance if emphasised else None),
                  "r": r, "g": g,
                  # the state of the market is the user's own choice, one of four words in the address; anything else is "not known"
-                 "c": candidate_for(reaction, guidance, reading, filing, r, g, market_of(request.args.get("market"))),
+                 # and so is what the reader found in the news of a run: one of two words, anything else is "not known"
+                 "c": candidate_for(reaction, guidance, reading, filing, r, g, market_of(request.args.get("market")),
+                                    news_of(request.args.get("news"))),
                  "x": next_report_for(reading, g)}
         save_state = accounts.save(s["ticker"], s["company"], filing, views) if accounts else None
-        return render_template("summary.html", **views, save_state=save_state)
+        # the headlines are fetched for the page and are not part of a saved analysis
+        return render_template("summary.html", **views, save_state=save_state, h=run_news_for(loaded, views["c"], reaction))
 
     # ---- JSON API ----
 
