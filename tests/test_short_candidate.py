@@ -832,10 +832,11 @@ def test_the_words_keep_the_rules_of_the_page():
         assert (views[name]["status"], views[name]["reason"]) == (sc.UNDECIDED, reason)
 
 
-def test_type_3_has_a_place_and_nothing_computes_it():
-    # by the lesson a stock is never type 3: it belongs to indices and commodities
-    assert sc.TYPES == ("type1", "type2", "type3")
-    assert "type3" not in sc.STATUSES and all(kind(name)[0]["status"] != "type3" for name in KINDS)
+def test_there_is_no_type_3_for_a_stock():
+    # lesson 18: type 3 is a short on a correction of an index or a commodity ("I will not do such a thing on stocks"),
+    # so the classification of a report holds no place for it, not even an empty one
+    assert sc.STATUSES == {"type1", "type2", "undecided", "not_candidate"} and not hasattr(sc, "TYPES")
+    assert all(kind(name)[0]["status"] in sc.STATUSES for name in KINDS)
     assert set(sc.BY_MARKET) == {None, *sc.MARKETS} and set(sc.BY_MARKET.values()) <= sc.STATUSES - {sc.TYPE_1}
     assert set(sc.MARKET_LABELS_HE) == set(sc.BY_MARKET)
 
