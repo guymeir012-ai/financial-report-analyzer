@@ -33,12 +33,16 @@ THIRD_TYPE = re.compile(r"type_?3|סוג\s*3|סוג\s+שלישי", re.I)
 @pytest.mark.parametrize("news", [None, *sc.NEWS_CHOICES])
 @pytest.mark.parametrize("guidance", [guidance_of(), NOT_GIVEN, None])
 def test_a_share_that_rose_on_a_sound_report_is_no_candidate_whatever_the_market(market, news, guidance):
+    # the expected answer of the case is "not a candidate", and since 25.12.2026 the card says it (the owner's decision)
     sound = comparison()                                        # up a stage, revenue up 30%, a larger profit
     for change in (0.0, 0.004, 0.03):                           # no fall on the day after the report
         for reaction in (reaction_of(change=change, year=0.50),                 # up 50% in the year before it
                          run_of(rise=0.50, change=change, year=0.50),           # and up 50% more after it
                          run_of(rise=3.0, change=change, year=0.50)):           # even a share that went on to quadruple
-            assert candidate(sound, reaction=reaction, guidance=guidance, market=market, news=news) is None
+            out = candidate(sound, reaction=reaction, guidance=guidance, market=market, news=news)
+            assert (out["status"], out["reason"]) == (sc.NOT_A_CANDIDATE, sc.NO_SIGN)
+            assert not {"asks_market", "market", "asks_news", "news", "run", "weak"} & set(out)
+            assert sc.build_candidate_view(out)["title"] == "לא מועמדת לשורט"
 
 
 def test_no_status_and_no_title_of_the_classification_is_a_third_type():

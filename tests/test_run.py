@@ -153,7 +153,11 @@ def test_each_sign_of_a_weak_report_does_not_support_the_rise(c, weak):
 
 @pytest.mark.parametrize("c", [comparison(), comparison(start=7, end=7, growth=3.0), comparison(start=4, end=5, growth=0.0)])
 def test_a_report_that_is_not_weak_is_never_a_run_whatever_the_rise(c):
-    assert run(c, news=sc.NO_NEWS) is None and run(c, reaction=run_of(rise=20.0), news=sc.NO_NEWS) is None
+    # the share did not fall on the day either (5.7% up), so the card says what lesson 18 expects: not a candidate
+    for out in (run(c, news=sc.NO_NEWS), run(c, reaction=run_of(rise=20.0), news=sc.NO_NEWS)):
+        assert (out["status"], out["reason"]) == (sc.NOT_A_CANDIDATE, sc.NO_SIGN) and "run" not in out
+    for out in (run(c, reaction=run_of(change=-0.03), news=sc.NO_NEWS), run(c, reaction=run_of(rise=20.0, change=-0.03), news=sc.NO_NEWS)):
+        assert out["reason"] != sc.RUN and "run" not in out          # after a fall the cross-check speaks, never a run
 
 
 def test_at_the_start_of_the_road_only_revenue_that_fell_is_a_weak_report():
@@ -407,7 +411,7 @@ def test_every_run_line_that_the_rules_give_comes_back_as_it_was_written():
         c["stage"]["from_at_least"] = floor
         for news in (None, sc.NO_NEWS, sc.HAS_NEWS):
             out = run(c, news=news)
-            if out is None:
+            if out is None or out["reason"] != sc.RUN:
                 continue
             lines += 1
             view = sc.build_candidate_view(out)
@@ -670,10 +674,13 @@ def test_a_share_that_did_not_double_and_a_report_that_is_not_weak_leave_the_pag
     app, _ = run_site(nvda_submissions, nvda_facts, nvda_announced, rows=ran(peak=1.99))
     html = get(app, "?news=none")
     assert cross(html) is None and 'class="run-news"' not in html and "כותרות מימי העלייה" not in html
-    # the same tripling after a report whose revenue doubled: a rise that the report supports
+    # the same tripling after a report whose revenue doubled: a rise that the report supports. Nothing about a run,
+    # and since 25.12.2026 the card says that the share is not a candidate (tests/test_no_sign.py)
     strong, finnhub = run_site(nvda_submissions, nvda_facts, nvda_announced, weak=False)
     html = get(strong, "?news=none")
-    assert cross(html) is None and "המניה עלתה" in html and 'class="run-news"' not in html
+    shown = cross(html)
+    assert 'data-status="not_candidate" data-reason="no_sign"' in shown and chooser(shown) is None
+    assert "המניה עלתה" in html and 'class="run-news"' not in html and "כותרות מימי העלייה" not in html
     assert [call for call in finnhub.calls if call[0] == "company_news" and call[2] == "2026-08-26"] == []
 
 

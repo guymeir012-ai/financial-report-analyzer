@@ -515,11 +515,13 @@ def test_a_weak_report_and_a_rise_is_not_a_candidate_only_when_the_guidance_is_a
         assert candidate(weak, reaction=reaction_of(change=0.244), guidance=guidance) is None   # that is the test of step 4
 
 
-def test_a_rise_after_a_report_that_is_not_weak_and_an_unchanged_close_say_nothing():
+def test_a_rise_with_a_guidance_that_points_down_and_an_unchanged_close_after_a_weak_report_say_nothing():
     assert candidate(comparison(), reaction=reaction_of(change=0.07), guidance=guidance_of(change=-9.0, breaks=True)) is None
-    assert candidate(comparison(), reaction=reaction_of(change=0.0)) is None
-    assert candidate(comparison(), reaction=reaction_of(change=0.00001)) is None             # shown as 0.0%: no direction
-    assert candidate(comparison(start=6, end=5), reaction=reaction_of(change=-0.00001)) is None
+    assert candidate(comparison(start=6, end=5), reaction=reaction_of(change=0.0)) is None
+    assert candidate(comparison(start=6, end=5), reaction=reaction_of(change=-0.00001)) is None    # shown as 0.0%: no direction
+    # a report that is not weak and a close that did not fall is its own line (tests/test_no_sign.py)
+    assert candidate(comparison(), reaction=reaction_of(change=0.0))["reason"] == sc.NO_SIGN
+    assert sc.build_candidate_view(candidate(comparison(), reaction=reaction_of(change=0.0)) | {"reaction": -0.05}) is None
 
 
 def test_there_is_no_threshold_for_the_size_of_the_fall():
@@ -745,6 +747,8 @@ WEAK = comparison(start=6, end=6, growth=-13.2)
 EARLY = comparison(start=1, end=3, growth=None, net=(-10.0, -40.0), efficiency=(None, 3.0))
 STAGE_3_FELL = comparison(start=3, end=3, growth=-84.2, net=(-2176.3, -567.2), efficiency=(1.9, 3.9))      # AMC, Q1 2021
 KINDS = {
+    "no_sign": (comparison(), guidance_of(), reaction_of(change=0.07)),
+    "no_sign_flat": (comparison(start=7, end=7, growth=0.0), NOT_GIVEN, reaction_of(change=0.0)),
     "stage": (comparison(start=6, end=5), None, reaction_of()),
     "revenue": (comparison(start=6, end=6, growth=-4.26), None, reaction_of()),
     "loss": (comparison(start=None, end=4, net=(20.0, -5.0)), None, reaction_of()),
