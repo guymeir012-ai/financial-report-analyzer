@@ -528,3 +528,137 @@ def test_a_figure_of_a_table_is_told_from_a_header_that_opens_with_a_number():
                     ("Billings", "+4%", "+6%", "+3%", "+5%"), ("Revenue", "$133M", "$136M", "$500M", "$503M")))
     assert figure(body, reported=3, period_end="2026-09-30",
                   opening=OPENING.replace("Second", "Third").replace("July 30", "October 29")) == (500 * M, 503 * M)
+
+
+# ---------- what the third review found (26.12.2026): whose figure it is, and of which column ----------
+
+def test_a_year_named_after_the_figure_for_another_measure_does_not_make_the_figure_the_years():
+    quarter = "<p>Third Quarter 2026 Outlook</p>"
+    assert refusal(quarter + "<p>We expect revenue of $900 million and full year EPS of $3.00.</p>", **Q2) == NOT_FOUND
+    assert refusal(quarter + "<p>We expect revenue of $880 million to $920 million, up 12% on an annual basis.</p>", **Q2) == NOT_FOUND
+    assert refusal("<p>Outlook</p><p>Turning to the third quarter, demand is strong. We expect revenue of $900 million and "
+                   "full year EPS of $3.00.</p>", **Q2) == NOT_FOUND
+
+
+@pytest.mark.parametrize("tail", [
+    " in fiscal 2026 from this contract", " in fiscal 2026 from Beta", " for the full year from Cloud", " in full year 2026 in Europe",
+    " in fiscal 2026's second half", " for fiscal 2026 for Zylora", " for fiscal 2026 excluding Beta", " for fiscal 2026 on a non-GAAP basis",
+    " for fiscal 2026 above our plan",
+])
+def test_what_follows_the_year_after_the_figure_may_only_describe_the_figure(tail):
+    assert refusal(f"<p>Outlook</p><p>We expect revenue of $700 million{tail}.</p>", **Q2) == NOT_FOUND
+
+
+def test_the_year_may_stand_after_the_figure():
+    assert figure("<p>Outlook</p><p>We expect revenue of $3.5 billion for fiscal year 2026.</p>", **Q2) == (3.5 * B, 3.5 * B)
+    assert figure("<p>Outlook</p><p>We expect revenue of $3.5 billion in fiscal 2026.</p>", **Q2) == (3.5 * B, 3.5 * B)
+
+
+@pytest.mark.parametrize("basis", [" with Globex", ", adjusted to exclude Beta", ", non-GAAP basis"])
+def test_a_partner_or_a_basis_after_the_figure_is_not_the_revenue_the_filings_report(basis):
+    assert refusal(f"<p>Outlook</p><p>We expect full year 2026 revenue of $3.3 billion{basis}.</p>", **Q2) == NOT_FOUND
+
+
+@pytest.mark.parametrize("over", ["Cloud", "Cloud:", "Zylora joint venture"])
+def test_a_short_line_the_reader_does_not_know_over_the_sentence_says_whose_figure_it_is(over):
+    assert refusal(f"<p>{over}</p><p>For the full year 2026, we expect revenue of $700 million.</p>", **Q2) == NOT_FOUND
+    assert refusal(f"<p>{over}</p><p>Bookings grew in the quarter, with more large orders.</p>"
+                   "<p>We expect full year 2026 revenue of $700 million.</p>", **Q2) == NOT_FOUND
+    assert refusal(f"<p>{over}</p><ul><li>Full year 2026 revenue is expected to be $700 million</li></ul>", **Q2) == NOT_FOUND
+
+
+def test_a_line_of_the_opening_or_a_known_heading_over_the_sentence_does_not_stop_the_reading():
+    sentence = "<p>We expect full year 2026 revenue of $3.5 billion.</p>"
+    for over in ("Business Outlook", "Third Quarter 2026 Overview", "FOR IMMEDIATE RELEASE"):
+        assert figure(f"<p>{over}</p>{sentence}", **Q2) == (3.5 * B, 3.5 * B)
+
+
+@pytest.mark.parametrize("sentence", [
+    "This is expected to result in full year 2026 net sales of $200 million.",
+    "It expects full year 2026 revenue of $200 million.",
+    "We are raising our full year 2026 revenue guidance of $3.5 billion, reflecting the strong first half.",
+])
+def test_a_sentence_that_points_back_or_gives_the_figure_it_is_raised_from_is_not_read(sentence):
+    assert refusal(f"<p>Outlook</p><p>We launched Zylora in June. {sentence}</p>", **Q2) == NOT_FOUND
+
+
+def test_guidance_that_is_raised_to_a_figure_is_read():
+    assert figure("<p>Outlook</p><p>We are raising our full year 2026 revenue guidance to $3.7 billion.</p>", **Q2) == (3.7 * B, 3.7 * B)
+
+
+@pytest.mark.parametrize("label", [
+    "Full Year 2026 Guidance Raised", "Full-Year 2026 Outlook Reaffirmed", "Increased Fiscal 2026 Outlook", "Raising Full Year 2026 Guidance:",
+])
+def test_a_line_that_only_says_the_guidance_changed_does_not_make_single_figures_under_it_guidance(label):
+    assert refusal(f"<p>{label}</p>{RESULTS}", **Q2) == NOT_FOUND
+
+
+def test_a_line_that_says_the_guidance_changed_leads_in_a_range():
+    body = "<p>Updated Fiscal Year 2026 Guidance:</p><ul><li>Net Sales: $3.4 billion to $3.6 billion</li><li>Adjusted EPS: $4.84 to $5.16</li></ul>"
+    assert figure(body, **Q2) == (3.4 * B, 3.6 * B)
+
+
+def test_the_figure_of_last_year_is_not_taken_when_the_cell_of_this_year_is_a_rate_or_empty():
+    for row in (("Revenue", "5% - 7%", "$3,100 million"), ("Revenue", "", "$3,100 million")):
+        body = "<p>Fiscal 2026 Outlook</p>" + table(("", "Full Year 2026", "Full Year 2025"), row)
+        assert refusal(body, **Q2) == NOT_FOUND
+
+
+def test_a_row_of_bare_years_is_a_header_and_its_years_count():
+    after_q4 = dict(reported=4, period_end="2026-12-31", opening=FOURTH)
+    assert refusal("<p>Fiscal 2027 Outlook</p>" + table(("(in millions)", "2027", "2026"), ("Net sales", "5% - 7%", "$3,500")), **after_q4) == NOT_FOUND
+    assert refusal("<p>Fiscal 2027 Outlook</p>" + table(("(in millions)", "2026", "Growth"), ("Net sales", "$3,500", "5% - 7%")), **after_q4) == NOT_FOUND
+
+
+@pytest.mark.parametrize("lead", [
+    "Cloud Full Year 2026 Outlook:", "The following table sets forth our full year 2026 guidance for Zylora:",
+    "Globex provided the following guidance for the full year 2026:", "The following is the full year 2026 guidance that we gave in April:",
+    "Cloud guidance is shown in the table.",
+])
+def test_a_line_that_leads_a_table_in_must_be_one_the_reader_knows(lead):
+    assert refusal(f"<p>{lead}</p>" + table(("", "Full Year 2026 Outlook"), ("Revenue", "$1,800 - $1,900 million")), **Q2) == NOT_FOUND
+
+
+def test_a_name_over_a_header_that_opens_with_a_number_is_not_a_row_of_the_table():
+    body = "<p>Cloud</p><p>2026 Outlook</p>" + table(("Revenue", "$1,800 - $1,900 million"))
+    assert refusal(body, **Q2) == NOT_FOUND
+    assert refusal(table(("", "US"), ("Full Year 2026 Outlook", ""), ("Revenue", "$1,800 - $1,900 million")), **Q2) == NOT_FOUND
+
+
+def test_a_part_of_the_name_alone_is_a_part_of_the_company():
+    opening = OPENING.replace("Acme Corp.", "Acme International")
+    assert refusal("<p>Outlook</p><p>International is expected to report full year 2026 revenue of $700 million.</p>", opening=opening, **Q2) == NOT_FOUND
+    assert refusal("<p>International Full Year 2026 Outlook:</p><ul><li>Revenue of $700 million to $720 million</li></ul>", opening=opening, **Q2) == NOT_FOUND
+    assert figure("<p>Outlook</p><p>Acme International expects full year 2026 revenue of $3.5 billion.</p>", opening=opening, **Q2) == (3.5 * B, 3.5 * B)
+
+
+def test_the_first_share_the_announcement_names_is_the_companys_own_or_no_name_is_taken():
+    opening = ('<p>Acme Second Quarter 2026 Results</p><p>SAN JOSE, July 30, 2026. Acme Corp. ("Acme" or the "Company") (NYSE: ACME) today '
+               "reported results.</p><p>In June we extended our supply agreement with Globex Inc. (NASDAQ: GLX).</p>")
+    assert refusal("<p>Outlook</p><p>Globex expects full year 2026 revenue of $70 million.</p>", opening=opening, **Q2) == NOT_FOUND
+
+
+def test_guidance_dated_before_the_reported_quarter_ended_is_old():
+    assert refusal("<p>Outlook</p><p>As of April 30, 2026, the Company expects full year 2026 revenue of $3.4 billion.</p>", **Q2) == NOT_FOUND
+    assert refusal("<p>Guidance as of April 30, 2026</p><p>We expect full year 2026 revenue of $3.4 billion.</p>", **Q2) == NOT_FOUND
+
+
+def test_half_a_range_is_not_read_as_the_whole():
+    body = "<p>Full Year 2026 Guidance</p>" + table(("(in millions)", "Low", "High"), ("Revenue", "$3,500", "3,600"))
+    result = read(body, **Q2)
+    assert isinstance(result, Refusal) or (result.low, result.high) == (3500 * M, 3600 * M)
+
+
+def test_an_item_of_a_list_that_names_a_part_stops_the_items_under_it():
+    body = "<p>Full Year 2026 Guidance</p><p>• Cloud</p><p>• Revenue of $1.8 billion to $1.9 billion</p>"
+    assert refusal(body, **Q2) == NOT_FOUND
+
+
+def test_a_long_document_is_read_in_the_time_the_quarters_reader_took_before():
+    import time
+    opening = "".join(f"<p>{' '.join(['Alpha Beta Gamma Delta Epsilon Zeta Eta Theta'] * 6)}</p>" for _ in range(39))
+    body = "".join(f"<p>We expect full year 2026 revenue of ${3000 + k} million.</p>" for k in range(2900))
+    started = time.perf_counter()
+    read_guidance(f"<html><body>{opening}{body}</body></html>", 2, period_end="2026-06-30")
+    read_year_guidance(f"<html><body>{opening}{body}</body></html>", 2, period_end="2026-06-30")
+    assert time.perf_counter() - started < 5                # it took 33 seconds when the name was looked up for every figure
