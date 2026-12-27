@@ -553,6 +553,7 @@ a.say-row .say-title { border-bottom: 1px dashed var(--muted); padding-bottom: 1
 /* ---- the company's guidance for the next quarter: the second line of the conclusions ---- */
 .guide { margin-top: 26px; scroll-margin-top: 20px; }
 .guide h3 { margin: 0; padding: 0 0 10px; border-bottom: 1px solid var(--border-soft); color: var(--muted); font-size: 13.5px; font-weight: 500; }
+.guide h3.guide-year { margin-top: 22px; }
 .guide .say-list { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 44px; }
 .guide .say-item + .say-item { border-top: 0; }
 .guide-quote {

@@ -190,7 +190,26 @@
   {% endif %}
   {% if g.source.date and g.status in ('found', 'none', 'unclear', 'unchecked') %}
   {% if g.status == 'found' and g.source.quote %}<q class="guide-quote" dir="ltr" lang="en">{{ g.source.quote }}</q>{% endif %}
-  <p class="react-source">{% if g.status == 'found' %}מתוך הודעת התוצאות שהוגשה ל-SEC ב-<bdi dir="ltr" class="num">{{ g.source.date }}</bdi>.{% else %}נבדקה הודעת התוצאות שהוגשה ל-SEC ב-<bdi dir="ltr" class="num">{{ g.source.date }}</bdi>.{% endif %}{% if g.source.url %} <a href="{{ g.source.url }}" target="_blank" rel="noopener noreferrer">הודעת התוצאות באתר SEC ↗</a>{% endif %}</p>
+  {% if g.annual %}
+  <h3 class="guide-year">צפי שנתי</h3>
+  <ul class="say-list react-list">
+    <li class="say-item" data-line="annual">
+      <div class="say-row">
+        <span class="say-body"><strong class="say-title">הכנסות של {% if g.annual.floor %}לפחות {% endif %}<bdi dir="ltr" class="num">{{ g.annual.low }}</bdi>{% if g.annual.high %} עד <bdi dir="ltr" class="num">{{ g.annual.high }}</bdi>{% endif %} {{ g.annual.unit_he }}</strong>
+          {% if g.annual.middle %}<span class="say-text">אמצע הטווח <bdi dir="ltr" class="num">{{ g.annual.middle }}</bdi> {{ g.annual.unit_he }}</span>{% endif %}</span>
+      </div>
+    </li>
+    <li class="say-item" data-line="year_before">
+      <div class="say-row">
+        <span class="say-body"><strong class="say-title">מול השנה הקודמת</strong>
+          <span class="say-text"><bdi dir="ltr" class="num">{{ g.annual.previous.revenue }}</bdi> {{ g.annual.unit_he }} בשנה שהסתיימה ב-<bdi dir="ltr" class="num">{{ g.annual.previous.end }}</bdi></span></span>
+        <bdi dir="ltr" class="num say-value neutral">{% if g.annual.change.arrow %}<span class="arrow" aria-hidden="true">{{ g.annual.change.arrow }}</span> {% endif %}{{ g.annual.change.change }}</bdi>{% if g.annual.change.direction != "flat" %}<span class="sr-only">{{ "עלייה" if g.annual.change.direction == "up" else "ירידה" }}</span>{% endif %}
+      </div>
+    </li>
+  </ul>
+  {% if g.annual.quote %}<q class="guide-quote" dir="ltr" lang="en">{{ g.annual.quote }}</q>{% endif %}
+  {% endif %}
+  <p class="react-source">{% if g.status == 'found' or g.annual %}מתוך הודעת התוצאות שהוגשה ל-SEC ב-<bdi dir="ltr" class="num">{{ g.source.date }}</bdi>.{% else %}נבדקה הודעת התוצאות שהוגשה ל-SEC ב-<bdi dir="ltr" class="num">{{ g.source.date }}</bdi>.{% endif %}{% if g.source.url %} <a href="{{ g.source.url }}" target="_blank" rel="noopener noreferrer">הודעת התוצאות באתר SEC ↗</a>{% endif %}{% if g.annual and g.annual.url %} <a href="{{ g.annual.url }}" target="_blank" rel="noopener noreferrer">המסמך של הצפי השנתי ↗</a>{% endif %}</p>
   {% endif %}
 </div>
 {% endmacro %}
