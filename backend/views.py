@@ -1318,6 +1318,134 @@ def _clean_before(block: Any, revenue: str, unit_he: str, current_date: str | No
     return kept
 
 
+ANNUAL_BESIDE = frozenset({"found", "none", "unclear", "unchecked"})      # the announcement was read: the year may stand beside it
+# an amount exactly as the page writes one: no zeros before it, none after its last decimal
+_SHOWN_GUIDANCE_AMOUNT = re.compile(r"(0|[1-9][0-9]{0,2}(,[0-9]{3})*)(\.[0-9]{0,2}[1-9])?")
+
+
+def _shown_decimals(shown: str) -> int:
+    return len(shown.partition(".")[2])
+
+
+def _annual_agrees(view: dict[str, Any]) -> bool:
+    """Is the change the block shows one that its own shown amounts give: the middle of the guidance (or the
+    single figure) against the year before. The year before is a rounded amount, so the question is whether a
+    revenue that is written that way gives the change, to half of the last digit each is written with. A block
+    that would say something else is not shown, live or saved."""
+    centre, previous = _amount_value(view["middle"] or view["low"]), _amount_value(view["previous"]["revenue"])
+    move = view["change"]
+    if not centre or not previous or move.get("direction") not in _DIRECTIONS or not isinstance(move.get("change"), str):
+        return False
+    written = move["change"].rstrip("%")
+    size = _amount_value(written)
+    if size is None or (size == 0) != (move["direction"] == "flat"):
+        return False
+    if _shown_decimals(written) == 2 and size > 0.05:
+        return False                                         # two decimals are written only for a change too small for one
+    signed = size * {"up": 1, "down": -1, "flat": 0}[move["direction"]]
+    # the filings' figure is written as finely as the guidance beside it, and no more coarsely than the unit's own rounding
+    places = max(2 if view["unit_he"] == GUIDANCE_UNITS_HE[1] else 1, _shown_decimals(view["low"]), _shown_decimals(view["high"] or ""),
+                 _shown_decimals(view["previous"]["revenue"]))
+    half, middle_half = 0.5 * 10 ** -places, 0.5 * 10 ** -MAX_WRITTEN_DECIMALS if view["middle"] else 0.0
+    if previous - half <= 0:
+        return False
+    least = ((centre - middle_half) / (previous + half) - 1) * 100
+    most = ((centre + middle_half) / (previous - half) - 1) * 100
+    slack = 0.5 * 10 ** -_shown_decimals(written) + 1e-9
+    return least - slack <= signed <= most + slack
+
+
+def _shortly_before(ended: str | None, announced: str | None) -> bool:
+    """Did the year before end before the day of the announcement, and not long before it (both as the page shows days)?"""
+    day, then = _shown_day(announced or ""), _shown_day(ended or "")
+    return day is not None and then is not None and 0 < (day - then).days <= MAX_YEAR_BEFORE_DAYS
+
+
+def _annual_view(annual: Any, announced: str | None) -> dict[str, Any] | None:
+    """View model of the guidance for the full year; `annual` is `guidance.annual_guidance()` output or None,
+    `announced` the day of the announcement as the block shows it."""
+    if not isinstance(annual, dict):
+        return None
+    low, high, middle, change = annual.get("low"), annual.get("high"), annual.get("middle"), annual.get("change_pct")
+    previous = annual.get("previous") if isinstance(annual.get("previous"), dict) else {}
+    ended = format_date(previous.get("end")) or None
+    if not all(_finite(v) and v > 0 for v in (low, high, middle, previous.get("revenue"))) or not _finite(change) or high < low or not ended:
+        return None
+    if not _shortly_before(ended, announced):
+        return None                                          # the same bound a saved block is read back with
+    unit, is_range = _guidance_unit([low, high, middle]), high > low
+    places = [_written_decimals(value, unit) for value in (low, high, middle)]
+    if None in places[:2]:
+        return None                                          # an amount the page cannot write exactly is not shown
+    beside = max(2 if unit == 1 else 1, places[0], places[1])
+    view = {
+        "low": _guidance_amount(low, unit, places[0]), "high": _guidance_amount(high, unit, places[1]) if is_range else None,
+        "middle": _guidance_amount(middle, unit, places[2] if places[2] is not None else MAX_WRITTEN_DECIMALS) if is_range else None,
+        "unit_he": GUIDANCE_UNITS_HE[unit], "floor": annual.get("floor") is True and not is_range,
+        "previous": {"revenue": _guidance_amount(previous["revenue"], unit, beside), "end": ended},
+        "change": _move(change / 100), "quote": _guidance_quote(annual.get("quote")),
+        "url": _guidance_source_url(annual.get("exhibit_url")),
+    }
+    def reads_the_same() -> bool:
+        # "4 billion against 4 billion, a fall of 0.1%": the change is shown, and the two amounts read alike
+        written = _amount_value(view["previous"]["revenue"])
+        if view["change"]["direction"] != "flat" and _amount_value(view["middle"] or view["low"]) == written:
+            return True
+        # the low end of a range is under the year before, and rounding the year before hides it
+        return is_range and low < previous["revenue"] and not _amount_value(view["low"]) < written
+
+    while beside < MAX_WRITTEN_DECIMALS and reads_the_same():
+        # the year before is written finely enough to show what the guidance does against it
+        beside += 1
+        view["previous"]["revenue"] = _guidance_amount(previous["revenue"], unit, beside)
+    return view if _annual_agrees(view) else None
+
+
+MAX_YEAR_BEFORE_DAYS = 500           # from the end of the year before to an announcement of the third quarter after it, and more
+
+
+def _clean_annual(block: Any, announced: str | None = None) -> dict[str, Any] | None:
+    """The guidance for the full year read back from a saved analysis, in the shape the template expects, or None.
+    `announced` is the day of the announcement as the block shows it: the year before ended before that day."""
+    if not isinstance(block, dict):
+        return None
+
+    def amount(value: Any) -> str | None:
+        shown = _shown(value, _SHOWN_GUIDANCE_AMOUNT)
+        return shown if shown and len(shown) <= MAX_SHOWN_AMOUNT_CHARS and _amount_value(shown) > 0 else None
+
+    low, high, middle, unit = amount(block.get("low")), amount(block.get("high")), amount(block.get("middle")), block.get("unit_he")
+    previous = block.get("previous") if isinstance(block.get("previous"), dict) else {}
+    revenue, ended = amount(previous.get("revenue")), _real_date(_shown(previous.get("end"), _SHOWN_DATE))
+    change = _clean_guidance_move(block.get("change"))
+    if low is None or unit not in GUIDANCE_UNITS_HE or (high is None) != (middle is None) or revenue is None or ended is None or change is None:
+        return None
+    if not _shortly_before(ended, announced):
+        return None                                          # a year "before" that ended after the announcement, or long before it
+    if high is not None and (not _amount_value(low) < _amount_value(high)
+                             or abs(_amount_value(middle) - (_amount_value(low) + _amount_value(high)) / 2) > 0.00051):
+        return None                                          # a middle that is not the middle of its own range
+    view = {"low": low, "high": high, "middle": middle, "unit_he": unit, "floor": block.get("floor") is True and high is None,
+            "previous": {"revenue": revenue, "end": ended}, "change": change, "quote": _guidance_quote(block.get("quote")),
+            "url": _guidance_source_url(block.get("url"))}
+    return view if _annual_agrees(view) else None
+
+
+def _beside_the_quarter(view: dict[str, Any]) -> None:
+    """The year beside the quarter as the block ends up showing it: one line that gave both is quoted once,
+    and one document that gave both is linked once. A year that stands alone is the source of the block."""
+    annual = view.get("annual")
+    if not annual:
+        return
+    if view["status"] == "found":
+        if annual["quote"] == view["source"]["quote"]:
+            annual["quote"] = None
+    elif annual["url"]:
+        view["source"]["url"], annual["url"] = annual["url"], None
+    if annual["url"] == view["source"]["url"]:
+        annual["url"] = None
+
+
 def build_guidance_view(result: dict[str, Any] | None) -> dict[str, Any] | None:
     """View model of the "guidance for the next quarter" block; `result` is `guidance.build_guidance()` output or None."""
     if not result or _one_of(result.get("status"), GUIDANCE_STATUSES) is None:
@@ -1328,6 +1456,16 @@ def build_guidance_view(result: dict[str, Any] | None) -> dict[str, Any] | None:
         "url": _guidance_source_url(result.get("exhibit_url")) or _guidance_source_url(filing.get("url")),
         "quote": _guidance_quote(result.get("quote")),
     }}
+    if result["status"] in ANNUAL_BESIDE and view["source"]["date"]:
+        view["annual"] = _annual_view(result.get("annual"), view["source"]["date"])
+    view = _quarter_view(view, result)
+    if view is not None:
+        _beside_the_quarter(view)
+    return view
+
+
+def _quarter_view(view: dict[str, Any], result: dict[str, Any]) -> dict[str, Any] | None:
+    """`view` with what the block shows of the guidance for the next quarter; None when the result is not whole."""
     if result["status"] != "found":
         return view
     low, high, middle = result["low"], result["high"], result["middle"]
@@ -1421,6 +1559,19 @@ def clean_guidance_view(block: Any) -> dict[str, Any] | None:
         "date": _real_date(_shown(stored.get("date"), _SHOWN_DATE)), "url": _guidance_source_url(stored.get("url")),
         "quote": _guidance_quote(stored.get("quote")),
     }}
+    if block["status"] in ANNUAL_BESIDE and view["source"]["date"]:
+        view["annual"] = _clean_annual(block.get("annual"), view["source"]["date"])
+    view = _clean_quarter(view, block)
+    if view is not None and view.get("annual"):
+        if view["status"] == "found" and view["annual"]["quote"] == view["source"]["quote"]:
+            view["annual"]["quote"] = None
+        if view["annual"]["url"] == view["source"]["url"]:
+            view["annual"]["url"] = None
+    return view
+
+
+def _clean_quarter(view: dict[str, Any], block: dict[str, Any]) -> dict[str, Any] | None:
+    """`view` with the stored guidance for the next quarter, field by field; None when the stored block is not whole."""
     if block["status"] != "found":
         return view
     def amount(value: Any) -> str | None:

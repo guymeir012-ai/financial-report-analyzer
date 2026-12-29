@@ -48,7 +48,16 @@ report says (`niv_method.py`, read here and never changed) and what the company 
    and no answer are "cannot decide". The tool never judges a headline. The state of the market
    has no part in it ("not related", by the lesson). At the start of the road only revenue that
    fell is a weak report: a company before its revenue may rise like this in its own right.
-5. Anything else says nothing here: the page stays as it was.
+5. Lesson 18, case 6 (the owner, 25.12.2026: "the card says it"): a report that is not weak and a share that
+   did not fall on the reaction day. No rule here gives a candidate then: type 1 asks for a fall, and type 2
+   for a value that rests on expectations or for a run after a weak report. The card says "not a short
+   candidate" and names what it rests on. It is said only where all of it was checked: a company past the
+   start of its road that went up a stage, or that is at the top stage (a company standing at a lower stage
+   "may be looked at for a short" by the method, so nothing is said of it), whose revenue did not fall and
+   that did not turn from a profit to a loss, with no part of its guidance pointing down. A guidance under the reported quarter, or one that
+   breaks the growth assumption, is a sign of its own that the method does not weigh on a day without a
+   fall: the page stays silent. A guidance that was not given, or not checked, is written as such.
+6. Anything else says nothing here: the page stays as it was.
 
 What is deliberately not here:
 - No threshold for the size of the reaction. Niv gave none, and Guy decided on 19.12.2026 that none
@@ -91,7 +100,9 @@ STAGE_DROP, REVENUE_FELL, TURNED_TO_LOSS = "report_stage", "report_revenue", "re
 REPORT_REASONS = frozenset({STAGE_DROP, REVENUE_FELL, TURNED_TO_LOSS})
 GUIDANCE_FALL, GUIDANCE_SLOWER, EXPENSES_ROSE = "guidance_fall", "guidance_slower", "efficiency"
 NONE_FOUND, GUIDANCE_LOWER, GUIDANCE_EXPLAINS = "none_found", "guidance_lower", "guidance_explains"
+NO_SIGN = "no_sign"                     # a report that is not weak, and a share that did not fall on it (lesson 18, case 6)
 GUIDANCE_NEAR = "guidance_near"         # the reported quarter lies inside the range of the guidance (Guy, 22.12.2026)
+GUIDANCE_YEAR_LOWER = "guidance_year_lower"     # the guidance for the full year is under the revenue of the year before
 EXPECTATIONS = "expectations"           # the value rests on expectations: the state of the market decides
 RUN = "run"                             # the share at least doubled after a report that does not support the rise
 # What the reader found in the news of the days of the rise; None is "not known". The tool brings the headlines
@@ -106,8 +117,8 @@ MAX_RUN_DAYS = 400                      # more trading days than any stretch bet
 REASONS = {
     TYPE_1: REPORT_REASONS | {GUIDANCE_FALL, GUIDANCE_SLOWER},
     TYPE_2: frozenset({EXPECTATIONS, RUN}),
-    UNDECIDED: frozenset({NONE_FOUND, GUIDANCE_LOWER, GUIDANCE_NEAR, EXPENSES_ROSE, EXPECTATIONS, RUN}),
-    NOT_A_CANDIDATE: frozenset({GUIDANCE_EXPLAINS, EXPECTATIONS}),
+    UNDECIDED: frozenset({NONE_FOUND, GUIDANCE_LOWER, GUIDANCE_NEAR, GUIDANCE_YEAR_LOWER, EXPENSES_ROSE, EXPECTATIONS, RUN}),
+    NOT_A_CANDIDATE: frozenset({GUIDANCE_EXPLAINS, EXPECTATIONS, NO_SIGN}),
 }
 READ, NOT_GIVEN, NOT_CHECKED = "read", "none", "unchecked"     # what became of the guidance when no reason was found
 GUIDANCE_STATES = frozenset({READ, NOT_GIVEN, NOT_CHECKED})
@@ -260,6 +271,45 @@ def _explains_a_rise(guidance: dict[str, Any], shown: dict[str, Any]) -> dict[st
     return {"rise_pct": guidance["change_pct"]}
 
 
+def _annual_beside(shown: Any) -> dict[str, Any] | None:
+    """The company's guidance for the full year as the guidance block beside the line shows it, or None.
+
+    `change` and `direction` are the block's own: the middle of a range, or the single figure, against the
+    revenue of the year before. `under` says that some part of it points down, however small: the change itself,
+    or the low end of a range that is under the year before, as the two amounts are written. A floor ("at
+    least") under the year before points nowhere that is known, and counts as pointing down. `around` is a
+    range that holds the year before: its low end is under it and its middle is not.
+    """
+    annual = shown.get("annual") if isinstance(shown, dict) else None
+    if not isinstance(annual, dict):
+        return None
+    move = _clean_shown_move(annual.get("change"))
+    previous = annual.get("previous") if isinstance(annual.get("previous"), dict) else {}
+    low, year_before = _float_or_none(annual.get("low")), _float_or_none(previous.get("revenue"))
+    if move is None or low is None or year_before is None or not 0 < low or not 0 < year_before:
+        return None
+    ranged = annual.get("high") is not None
+    reaches_under = ranged and low < year_before
+    return {"change": move["change"], "direction": move["direction"], "floor": annual.get("floor") is True and not ranged,
+            "under": move["direction"] == "down" or reaches_under, "around": reaches_under and move["direction"] != "down"}
+
+
+def _annual_part(annual: Any) -> dict[str, Any] | None:
+    """What the line writes of the guidance for the year: its change against the year before, as the block shows it."""
+    if not isinstance(annual, dict):
+        return None
+    move = _clean_shown_move(annual)
+    if move is None:
+        return None
+    floor, around = annual.get("floor") is True, annual.get("around") is True
+    return move | {"floor": floor and not around, "around": around and move["direction"] != "down"}
+
+
+def _year_is_lower(annual: dict[str, Any] | None) -> bool:
+    """The guidance for the year is under the year before by a change the rules count; a floor says no such thing."""
+    return bool(annual) and annual["direction"] == "down" and not annual["floor"] and _counts(annual)
+
+
 def _same_event(reaction: dict[str, Any], filing: dict[str, Any], basis: str | None) -> bool:
     """The reaction was measured on the results that the comparison on the page is about."""
     event = reaction.get("filing")
@@ -308,9 +358,48 @@ def build_candidate(reaction: dict[str, Any] | None, guidance: dict[str, Any] | 
     `news` is what the reader found in the news of the days of the rise (`NEWS_CHOICES`), or None.
     """
     found = _by_the_reaction(reaction, guidance, shown_guidance, reading_view, result, announced, filing, market)
-    if found is not None:
-        return found
-    return _after_a_run(reaction, guidance, shown_guidance, reading_view, result, announced, filing, news)
+    if found is None:
+        found = _after_a_run(reaction, guidance, shown_guidance, reading_view, result, announced, filing, news)
+    if found is None:
+        found = _no_sign(reaction, guidance, shown_guidance, reading_view, result, announced, filing)
+    return found
+
+
+def _no_sign(reaction: dict[str, Any] | None, guidance: dict[str, Any] | None,
+             shown_guidance: dict[str, Any] | None, reading_view: dict[str, Any] | None,
+             result: dict[str, Any] | None, announced: dict[str, Any] | None,
+             filing: dict[str, Any]) -> dict[str, Any] | None:
+    """A report that is not weak and a share that did not fall on it: not a candidate, and the line says what it rests on.
+
+    Read last, after the two tests above said nothing. Every part has to be known: a company that went up a
+    stage past the start of the road, or that is at the top stage (`_sound_stages`), revenue that did not fall,
+    and no move from a profit to a loss. A guidance with any part that points down (`_guidance_not_down`) is a
+    sign the method does not weigh without a fall, so nothing is said of it here.
+    """
+    if not reaction or reaction.get("status") != "ok" or not _finite(reaction.get("change")):
+        return None
+    basis, comparison = primary_comparison(reading_view, result, announced)
+    if not comparison or basis not in BASES or not _same_event(reaction, filing, basis):
+        return None
+    _, direction = format_move(reaction["change"])
+    if direction not in ("up", "flat"):
+        return None
+    stage = comparison.get("stage") or {}
+    start, end = stage.get("from_stage"), stage.get("to_stage")
+    if not _report_is_not_weak(comparison, reading_view):
+        return None
+    growth = comparison["revenue_growth_pct"]
+    state, read, shown = _read_guidance(guidance, shown_guidance)
+    if state == READ and (_broken_assumption(read, shown) or read["change_pct"] < 0 or not _guidance_not_down(shown)):
+        return None
+    annual = _annual_beside(shown_guidance)
+    if annual and annual["under"]:
+        return None                     # a guidance for the year that points down is a sign as well: nothing is said
+    before = {w["key"]: w["change"] for w in reaction.get("before") or []
+              if isinstance(w, dict) and w.get("key") in BEFORE_WINDOWS and _finite(w.get("change"))}
+    return {"basis": basis, "reaction": reaction["change"], "before": before, "strong_report": False,
+            "status": NOT_A_CANDIDATE, "reason": NO_SIGN, "from": start, "to": end,
+            "revenue": "up" if round(growth, 1) > 0 else "flat", "guidance": state, "annual": _annual_part(annual)}
 
 
 def _after_a_run(reaction: dict[str, Any] | None, guidance: dict[str, Any] | None,
@@ -365,6 +454,24 @@ def _after_a_run(reaction: dict[str, Any] | None, guidance: dict[str, Any] | Non
             "run": {"rise": rise, "days": days, "from_day": after.get("base_day"), "from_close": after.get("base_close"),
                     "peak_day": after.get("peak_day"), "peak_close": after.get("peak_close"), "last_close": last,
                     "last_day": after.get("last_day")}}
+
+
+def _report_is_not_weak(comparison: dict[str, Any], reading_view: dict[str, Any] | None) -> bool:
+    """Whether the page may write "the report is not weak": every part of it is known, and none speaks against it.
+
+    The company went up a stage past the start of its road or is at the top stage (`_sound_stages`), no other
+    comparison of the same report stands or falls (the page would write "may be looked at for a short" beside
+    the line), and the revenue and the two net incomes are numbers that show no weak sign.
+    """
+    stage = comparison.get("stage") or {}
+    start, end, floor = stage.get("from_stage"), stage.get("to_stage"), stage.get("from_at_least")
+    if not _sound_stages(start, end, stage.get("returned")) or at_the_start(start, end, floor):
+        return False
+    if _another_comparison_stands_or_falls(reading_view):
+        return False
+    growth, (prior, current) = comparison.get("revenue_growth_pct"), _pair(comparison, "net_income")
+    # a sign that could not be checked is not a sign that is absent
+    return _finite(growth) and _finite(prior) and _finite(current) and not weak_report(comparison)
 
 
 def _by_the_reaction(reaction: dict[str, Any] | None, guidance: dict[str, Any] | None,
@@ -429,15 +536,26 @@ def _by_the_reaction(reaction: dict[str, Any] | None, guidance: dict[str, Any] |
         return out | {"status": UNDECIDED, **expenses}
     if lower:
         return out | {"status": UNDECIDED, **lower}     # written, and decides nothing
-    return out | {"status": UNDECIDED, "reason": NONE_FOUND, "guidance": state}
+    annual = _annual_part(_annual_beside(shown_guidance))
+    if _year_is_lower(annual):
+        # the line says "the report is not weak" against the guidance (owner, 29.12.2026): of a report the page cannot
+        # call so, nothing is said, and the block of the guidance and the conclusions speak for themselves
+        if not _report_is_not_weak(comparison, reading_view):
+            return None
+        # written, and decides nothing: the guidance for the year is shown beside the line, and classifies nothing
+        return out | {"status": UNDECIDED, "reason": GUIDANCE_YEAR_LOWER, "guidance": state, "annual": annual,
+                      "quarter_holds": state == READ and _guidance_not_down(shown)}
+    return out | {"status": UNDECIDED, "reason": NONE_FOUND, "guidance": state, "annual": annual}
 
 
 # ---------- the words ----------
 
 _WHO = {
-    False: {"explains": "הדוח מסביר", "strong": "אחרי דוח שנראה חזק", "in": "בדוח", "weak": "אחרי דוח חלש", "after": "אחרי הדוח"},
+    False: {"explains": "הדוח מסביר", "strong": "אחרי דוח שנראה חזק", "in": "בדוח", "weak": "אחרי דוח חלש", "after": "אחרי הדוח",
+            "sound": "הדוח לא חלש", "after_it": "אחריו", "itself": "הדוח עצמו לא חלש", "no_support": "והדוח לא תומך בו"},
     True: {"explains": "התוצאות מסבירות", "strong": "אחרי תוצאות שנראות חזקות", "in": "בתוצאות", "weak": "אחרי תוצאות חלשות",
-           "after": "אחרי התוצאות"},
+           "after": "אחרי התוצאות", "sound": "התוצאות לא חלשות", "after_it": "אחריהן", "itself": "התוצאות עצמן לא חלשות",
+           "no_support": "והתוצאות לא תומכות בו"},
 }
 _AGAINST = {"quarter": "מול הרבעון המקביל אשתקד", "announced": "מול הרבעון המקביל אשתקד",
             "year_to_date": "מול התקופה המקבילה אשתקד", "annual": "מול השנה הקודמת"}
@@ -479,6 +597,13 @@ LOWER_AFTER_A_RISE_HE = "זה יכול להיות גם מימוש רווחים �
 _NO_REASON_HE = {READ: "לא נמצאה סיבה לירידה {where} או בצפי",
                  NOT_GIVEN: "לא נמצאה סיבה לירידה {where}, ולא נמצא צפי לרבעון הבא",
                  NOT_CHECKED: "לא נמצאה סיבה לירידה {where}, והצפי לרבעון הבא לא נבדק"}
+# what became of the guidance, beside a report that is not weak: said as it is, and never more than was checked
+_GUIDANCE_BESIDE_HE = {READ: " הצפי לרבעון הבא לא נמוך מההכנסות של הרבעון שדווח.",
+                       NOT_GIVEN: " לא נמצא צפי לרבעון הבא.",
+                       NOT_CHECKED: " הצפי לרבעון הבא לא נבדק."}
+# beside a guidance for the year, "the guidance" in the title is named as the one for the quarter
+_NO_REASON_BESIDE_YEAR_HE = "לא נמצאה סיבה לירידה {where} או בצפי לרבעון הבא"
+_YEAR_BEFORE_HE = "מההכנסות של השנה הקודמת"
 _BEFORE_HE = {"quarter": "ברבעון הקודם", "year": "ב-12 החודשים האחרונים"}
 _MOVED_HE = {"up": "עלתה", "down": "ירדה"}
 _DIRECTIONS = frozenset({"up", "down", "flat"})
@@ -526,6 +651,33 @@ def _growth_words(view: dict[str, Any]) -> str:
     return f" ההכנסות גדלו ב-{view['growth']} מול הרבעון המקביל אשתקד, פחות מצמיחה דו-ספרתית."
 
 
+def _annual_words(annual: dict[str, Any] | None) -> str:
+    """The guidance for the full year in one sentence that names it as such, or nothing.
+
+    A range that holds the year before is said to move around it: its middle alone would say more than the
+    company did. A change too small for the rules to count is "almost the same", in either direction. A floor
+    ("at least") is said only when it is above the year before: under it, it says nothing of where the year is
+    going. A year under the year before by a change that counts is never said here: it has a line of its own.
+    """
+    if not annual:
+        return ""
+    if annual["around"]:
+        return " הצפי השנתי של החברה נע סביב ההכנסות של השנה הקודמת."
+    if annual["floor"]:
+        return f" הצפי השנתי של החברה גבוה לפחות ב-{annual['change']} {_YEAR_BEFORE_HE}." if annual["direction"] == "up" else ""
+    if not _counts(annual):
+        return " הצפי השנתי של החברה כמעט זהה להכנסות של השנה הקודמת."
+    return f" הצפי השנתי של החברה גבוה ב-{annual['change']} {_YEAR_BEFORE_HE}." if annual["direction"] == "up" else ""
+
+
+def _quarter_beside_a_lower_year(view: dict[str, Any]) -> str:
+    """What became of the guidance for the quarter, beside a year that is lower. One that was read is said only
+    when no part of its block points down; otherwise its own block says what it is, and the line adds nothing."""
+    if view["guidance"] == READ:
+        return _GUIDANCE_BESIDE_HE[READ] if view["quarter_holds"] else ""
+    return _GUIDANCE_BESIDE_HE[view["guidance"]]
+
+
 def _before_words(before: list[dict[str, str]]) -> str:
     """What the share price did before the reaction day, in one sentence, or nothing."""
     parts = []
@@ -540,6 +692,7 @@ def words(view: dict[str, Any]) -> dict[str, str | None]:
 
     `lead` is the reason and `title` is the classification: the page writes them as one line that
     opens with the reason, with `join` between them (a colon, or a space after "ולכן": the verdict is said once). `text` is the reaction, the numbers behind the reason and what came before.
+    `head` and `tail` are `text` cut at the place where the page links to its conclusions, or None when the line has no such place.
     """
     who, against = _WHO[view["basis"] == "announced"], _AGAINST[view["basis"]]
     status, reason = view["status"], view["reason"]
@@ -551,10 +704,21 @@ def words(view: dict[str, Any]) -> dict[str, str | None]:
         text = (f"המניה עלתה {run['rise']} {took} {who['after']}, מ-{run['from_close']} דולר ב-{run['from_day']} "
                 f"ל-{run['peak_close']} דולר ב-{run['peak_day']}{since}. {_weak_words(view['weak'], against, as_noun=False)}.")
         lead = _NEWS_LEAD_HE[view["news"]].format(weak=who["weak"])
-        return {"title": TITLES[status], "lead": lead, "join": " " if lead.endswith("ולכן") else ": ", "text": text,
+        return {"title": TITLES[status], "lead": lead, "join": " " if lead.endswith("ולכן") else ": ", "text": text, "head": None, "tail": None,
                 "note": f"{NOT_AN_ENTRY_HE} {A_REASON_APPEARS_HE}" if status == TYPE_2 else None}
+    if reason == NO_SIGN:
+        rose = view["reaction"]["direction"] == "up"
+        went = f"עלתה {view['reaction']['change']}" if rose else "נסגרה בלי שינוי"
+        stood = (f"בשלב {view['to']}" if view["from"] is None else f"נשארה בשלב {view['to']}" if view["from"] == view["to"]
+                 else f"עלתה משלב {view['from']} לשלב {view['to']}")         # staying is said of the top stage only
+        revenue = "גדלו" if view["revenue"] == "up" else "כמעט לא השתנו"
+        return {"title": TITLES[status], "lead": f"{who['sound']} והמניה {'עלתה' if rose else 'לא ירדה'} {who['after_it']}",
+                "join": ": ", "note": None, "head": None, "tail": None,
+                "text": (f"המניה {went} ביום התגובה. החברה {stood} במודל שבעת השלבים, וההכנסות {revenue} {against}."
+                         f"{_GUIDANCE_BESIDE_HE[view['guidance']]}{_annual_words(view['annual'])}")}
     moved = f"המניה {_MOVED_HE[view['reaction']['direction']]} {view['reaction']['change']}"
     opening = f"{moved} {who['strong']}" if view["strong_report"] else f"{moved} ביום התגובה"
+    head = None                         # the words of the text after which the page points at the conclusions, when it has them
     lower = f"והצפי לרבעון הבא נמוך ב-{view.get('fall')} מההכנסות של הרבעון שדווח"
     if reason == EXPECTATIONS:
         lead = _MARKET_LEAD_HE[view["market"]]
@@ -569,8 +733,17 @@ def words(view: dict[str, Any]) -> dict[str, str | None]:
         text = (f"{moved} ביום התגובה למרות {_weak_words(view['weak'], against, as_noun=True)}, "
                 f"והצפי לרבעון הבא גבוה ב-{view['rise']} מההכנסות של הרבעון שדווח.")
     elif reason == NONE_FOUND:
-        lead = _NO_REASON_HE[view["guidance"]].format(where=who["in"])
-        text = f"{opening}."
+        year = _annual_words(view["annual"])
+        lead = (_NO_REASON_BESIDE_YEAR_HE if year and view["guidance"] == READ else _NO_REASON_HE[view["guidance"]]).format(where=who["in"])
+        text = f"{opening}.{year}"
+    elif reason == GUIDANCE_YEAR_LOWER:
+        # two signs that pull apart, and neither is named as the cause (owner, 29.12.2026): the report is not called strong
+        # beside a year that is guided down, the stage it rests on is one click away, and the line also says what it is not
+        lead = f"{who['sound']}, אבל הצפי השנתי נמוך"
+        head = f"{moved} ביום התגובה. {who['itself']}"
+        text = (f"{head}, אבל הצפי השנתי של החברה נמוך ב-{view['annual']['change']} {_YEAR_BEFORE_HE}."
+                f"{_quarter_beside_a_lower_year(view)} הצפי השנתי הנמוך הוא סימן לשורט, {who['no_support']}."
+                f" עם צפי שנתי כזה היא גם לא מעניינת ללונג.")
     elif reason == GUIDANCE_LOWER:
         lead = "הצפי נמוך מהרבעון שדווח, ולכן"
         text = f"{opening}, {lower}.{_growth_words(view)}"
@@ -588,7 +761,7 @@ def words(view: dict[str, Any]) -> dict[str, str | None]:
         lead = "הצפי שובר את הנחת הצמיחה"
         text = f"{opening}, {lower if reason == GUIDANCE_FALL else _slower_words(view)}."
     rose_before = any(window["direction"] == "up" for window in view["before"])
-    if reason in (GUIDANCE_LOWER, GUIDANCE_NEAR, EXPENSES_ROSE):
+    if reason in (GUIDANCE_LOWER, GUIDANCE_NEAR, GUIDANCE_YEAR_LOWER, EXPENSES_ROSE):
         undecided = LOWER_AFTER_A_RISE_HE if rose_before else LOWER_HE
     else:
         undecided = AFTER_A_RISE_HE if rose_before else UNDECIDED_HE
@@ -596,8 +769,9 @@ def words(view: dict[str, Any]) -> dict[str, str | None]:
     if reason == EXPECTATIONS and status == UNDECIDED:
         note = None                     # nothing is missing from the numbers: the choice of the market stands under the line
     title = NOT_YET_HE if reason == EXPECTATIONS and view["market"] == CORRECTION else TITLES[status]
-    return {"title": title, "lead": lead, "join": " " if lead.endswith("ולכן") else ": ",
-            "text": text + _before_words(view["before"]), "note": note}
+    text += _before_words(view["before"])
+    return {"title": title, "lead": lead, "join": " " if lead.endswith("ולכן") else ": ", "text": text,
+            "head": head, "tail": text[len(head):] if head else None, "note": note}
 
 
 # ---------- the view, and the view read back from a saved analysis ----------
@@ -682,7 +856,7 @@ def build_candidate_view(result: dict[str, Any] | None) -> dict[str, Any] | None
     reaction = _move(result.get("reaction"))
     reason, stored_before = result["reason"], result.get("before") or {}
     # a run is measured after the reaction day: the day itself may have been flat
-    if reaction is None or (reaction["direction"] == "flat" and reason != RUN) or result.get("basis") not in BASES:
+    if reaction is None or (reaction["direction"] == "flat" and reason not in (RUN, NO_SIGN)) or result.get("basis") not in BASES:
         return None
     before = [{"key": key, **_move(stored_before[key])} for key in BEFORE_WINDOWS if _finite(stored_before.get(key))]
     view: dict[str, Any] = {"status": result["status"], "reason": reason, "basis": result["basis"], "reaction": reaction,
@@ -719,8 +893,22 @@ def build_candidate_view(result: dict[str, Any] | None) -> dict[str, Any] | None
                      "growth": _pct(result["growth_pct"]), "doubled": result["growth_pct"] > 100})
     elif reason == EXPENSES_ROSE:
         view.update({"was": f"{result['was']:,.1f}", "now": f"{result['now']:,.1f}"})
-    elif reason == NONE_FOUND:
-        view["guidance"] = result.get("guidance") if result.get("guidance") in GUIDANCE_STATES else NOT_CHECKED
+    elif reason in (NONE_FOUND, GUIDANCE_YEAR_LOWER):
+        annual = _annual_part(result.get("annual"))
+        if _year_is_lower(annual) != (reason == GUIDANCE_YEAR_LOWER):
+            return None                 # a year under the year before has its own line, and that line needs such a year
+        if reason == GUIDANCE_YEAR_LOWER and reaction["direction"] != "down":
+            return None                 # it is the line of a fall
+        state = result.get("guidance") if result.get("guidance") in GUIDANCE_STATES else NOT_CHECKED
+        view.update({"guidance": state, "annual": annual})
+        if reason == GUIDANCE_YEAR_LOWER:
+            view["quarter_holds"] = state == READ and result.get("quarter_holds") is True
+    elif reason == NO_SIGN:
+        start, end, annual = result.get("from"), result.get("to"), _annual_part(result.get("annual"))
+        if (reaction["direction"] not in _NOT_DOWN or not _sound_stages(start, end) or result.get("revenue") not in _NOT_DOWN
+                or result.get("guidance") not in GUIDANCE_STATES or (annual and (annual["direction"] == "down" or annual["around"]))):
+            return None
+        view.update({"from": start, "to": end, "revenue": result["revenue"], "guidance": result["guidance"], "annual": annual})
     else:
         weak = _weak_view(result.get("weak") or {})
         if weak is None:
@@ -758,6 +946,40 @@ def _clean_before(stored: Any, shown: dict[str, Any]) -> list[dict[str, str]] | 
     expected = [{"key": key, **on_page[key]} for key in BEFORE_WINDOWS if on_page.get(key)]
     named = [{"key": w.get("key"), **(_clean_shown_move(w) or {})} if isinstance(w, dict) else None for w in stored]
     return expected if named == expected else None
+
+
+_NOT_DOWN = ("up", "flat")
+
+
+def _sound_stages(start: Any, end: Any, returned: Any = False) -> bool:
+    """The company went up a stage past the start of its road, or it is at the top stage.
+
+    A company that stands at the same stage under the top is left out: of it the method says "may be looked at
+    for a short", so this line would speak against the page. At the top stage the one a year ago may be unknown
+    (wherever the company came from, it did not go down to it), but a company that went down during the year
+    and came back (`returned`) is left out as well.
+    """
+    if not _whole(end) or not 1 <= end <= TOP_STAGE:
+        return False
+    if end == TOP_STAGE and (start is None or start == end):
+        return returned is not True and (start is None or _whole(start))
+    return _whole(start) and 1 <= start < end and not at_the_start(start, end)
+
+
+def _guidance_not_down(shown: Any) -> bool:
+    """No part of the guidance block points down: the figure against the reported quarter (however small the
+    fall), the low end of a range, the figure against the same quarter a year earlier, or an emphasis."""
+    if not isinstance(shown, dict):
+        return False
+    change, ends, twin = shown.get("change"), shown.get("range"), shown.get("year_ago")
+    if not isinstance(change, dict) or change.get("direction") not in _NOT_DOWN or (twin is not None and not isinstance(twin, dict)):
+        return False
+    if _emphasised(shown) or shown.get("near"):
+        return False
+    if ends is not None and (not isinstance(ends, dict) or not isinstance(ends.get("low"), dict)
+                             or ends["low"].get("direction") not in _NOT_DOWN):
+        return False
+    return twin is None or (isinstance(twin, dict) and twin.get("direction") in _NOT_DOWN)
 
 
 def _counts(move: Any) -> bool:
@@ -842,6 +1064,32 @@ def _weak_is_on_the_page(weak: dict[str, Any], reading_view: Any) -> bool:
     return True
 
 
+def _profit_kept_on(reading_view: Any) -> bool | None:
+    """True when the table of the page shows no move from a net profit to a net loss; None when it cannot be told
+    (no row, a figure that is not a number, or one too small for the table, which writes a small profit or
+    loss as 0.0)."""
+    row = _row_on(reading_view, "net_income")
+    prior, current = (_float_or_none(row.get(side).get("text")) if isinstance(row.get(side), dict) else None
+                      for side in ("prior", "current"))
+    if prior is None or current is None:
+        return None
+    if prior < 0:
+        return True                     # a loss a year ago: whatever came, it is no move from a profit
+    if current > 0:
+        return True
+    return False if prior > 0 and current < 0 else None
+
+
+_SHOWN_AMOUNT = re.compile(r"[-−]?\d{1,3}(?:,\d{3})*(?:\.\d+)?|[-−]?\d+(?:\.\d+)?")
+
+
+def _float_or_none(text: Any) -> float | None:
+    """An amount as the table writes it, or None for anything else."""
+    if not isinstance(text, str) or len(text) > 40 or not _SHOWN_AMOUNT.fullmatch(text):
+        return None
+    return float(text.replace(",", "").replace("−", "-"))
+
+
 def _revenue_on(reading_view: Any) -> str | None:
     """Where the revenue went in the comparison the page shows first: up, down, flat, or "none" when the page has
     no growth to write (no revenue a year ago). None when the page has no revenue row at all: then nothing is known."""
@@ -854,6 +1102,42 @@ def _revenue_on(reading_view: Any) -> str | None:
         return None
     direction = change["direction"]
     return _NO_MEASURE if direction is None else _one_of(direction, _DIRECTIONS)
+
+
+def _not_weak_on(stage: tuple[Any, Any], floor: Any, reading_view: Any) -> bool:
+    """`_report_is_not_weak`, read from the page itself: the two stages, where the revenue went and the two net incomes."""
+    return (_sound_stages(*stage, _returned_on(reading_view)) and not at_the_start(*stage, floor)
+            and _revenue_on(reading_view) in _NOT_DOWN and _profit_kept_on(reading_view) is True
+            and not _another_comparison_stands_or_falls(reading_view))
+
+
+def _another_comparison_stands_or_falls(reading_view: Any) -> bool:
+    """One of the comparisons of the same report (the quarter, the year to date, the year) went down a stage or
+    stands at the same stage under the top: under it the page writes the method's "may be looked at for a short".
+
+    When the page reads announced results first, the comparisons under them are of the older report, the one
+    before the results the line is about, and they are not weighed.
+    """
+    shown = reading_view.get("comparisons") if isinstance(reading_view, dict) else None
+    shown = shown if isinstance(shown, list) else []
+    if shown and isinstance(shown[0], dict) and shown[0].get("basis") == "announced":
+        shown = shown[:1]
+    for comparison in shown:
+        stage = comparison.get("stage") if isinstance(comparison, dict) else None
+        if not isinstance(stage, dict):
+            continue
+        start, end = stage.get("from"), stage.get("to")
+        if _whole(start) and _whole(end) and (end < start or (end == start and end != TOP_STAGE)):
+            return True
+    return False
+
+
+def _returned_on(reading_view: Any) -> bool:
+    """The page says that the company came back to its stage during the year ("חזרה לשלב")."""
+    shown = reading_view.get("comparisons") if isinstance(reading_view, dict) else None
+    first = shown[0] if isinstance(shown, list) and shown and isinstance(shown[0], dict) else {}
+    stage = first.get("stage") if isinstance(first.get("stage"), dict) else {}
+    return stage.get("returned") is not False and stage.get("returned") is not None
 
 
 def _first_comparison(reading_view: Any) -> tuple[str | None, tuple[Any, Any], Any]:
@@ -890,7 +1174,10 @@ def clean_candidate_view(block: Any, reaction_view: dict[str, Any] | None, guida
     shown = reaction_view if isinstance(reaction_view, dict) and reaction_view.get("status") == "ok" else {}
     if (shown.get("change"), shown.get("direction")) != (reaction["change"], reaction["direction"]):
         return None
-    if reason != RUN and reaction["direction"] != ("up" if status == NOT_A_CANDIDATE and reason != EXPECTATIONS else "down"):
+    if reason == NO_SIGN:
+        if reaction["direction"] not in _NOT_DOWN:
+            return None                 # the line is about a share that did not fall
+    elif reason != RUN and reaction["direction"] != ("up" if status == NOT_A_CANDIDATE and reason != EXPECTATIONS else "down"):
         return None                     # a run is measured after the day: the day itself may have gone any way
     before = _clean_before(block.get("before"), shown)
     if before is None:
@@ -984,14 +1271,39 @@ def clean_candidate_view(block: Any, reaction_view: dict[str, Any] | None, guida
         if _emphasised(found):
             return None                 # a guidance that breaks the growth assumption comes before the expenses
         view.update({"was": was, "now": now})
-    elif reason == NONE_FOUND:
+    elif reason in (NONE_FOUND, GUIDANCE_YEAR_LOWER):
         state = _one_of(block.get("guidance"), GUIDANCE_STATES)
         beside = guidance_view.get("status") if isinstance(guidance_view, dict) else None
         if state is None or (state == READ) != bool(found) or (state == NOT_GIVEN) != (beside == "none"):
             return None
         if _emphasised(found) or (change.get("direction") == "down" and not found.get("floor") and _counts(change)):
             return None
-        view["guidance"] = state
+        # the guidance for the year is read from the block beside the line, never from the stored line; a year
+        # under the year before has its own line, and that line needs such a year beside it
+        annual = _annual_part(_annual_beside(guidance_view))
+        if _year_is_lower(annual) != (reason == GUIDANCE_YEAR_LOWER):
+            return None
+        view.update({"guidance": state, "annual": annual})
+        if reason == GUIDANCE_YEAR_LOWER:
+            # the line says "the report is not weak": what that rests on is read from the page, as for "not a candidate"
+            if not _not_weak_on(stage, floor, reading_view):
+                return None
+            view["quarter_holds"] = state == READ and _guidance_not_down(found)
+    elif reason == NO_SIGN:
+        # everything the line rests on is read from the page: the two stages, where the revenue went, the two net
+        # incomes, and the guidance block beside it. Only what became of a guidance that is not on the page is stored
+        revenue, state = _revenue_on(reading_view), _one_of(block.get("guidance"), GUIDANCE_STATES)
+        beside = guidance_view.get("status") if isinstance(guidance_view, dict) else None
+        if not _not_weak_on(stage, floor, reading_view):
+            return None
+        if state is None or (state == READ) != bool(found) or (state == NOT_GIVEN) != (beside == "none"):
+            return None
+        if state == READ and not _guidance_not_down(found):
+            return None                 # a guidance that points down is a sign of its own: nothing is said
+        annual = _annual_beside(guidance_view)
+        if annual and annual["under"]:
+            return None                 # and so is a guidance for the year that points down
+        view.update({"from": stage[0], "to": stage[1], "revenue": revenue, "guidance": state, "annual": _annual_part(annual)})
     else:
         rise, weak = _shown(block.get("rise"), _SHOWN_PCT), _clean_weak(block.get("weak"), stage)
         twin = found.get("year_ago") or {}

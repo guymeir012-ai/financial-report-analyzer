@@ -1,0 +1,3159 @@
+{
+ "A": {
+  "floor": false,
+  "high": 8150000000.0,
+  "low": 8000000000.0,
+  "outcome": "correct",
+  "refused": []
+ },
+ "AAL": {
+  "floor": false,
+  "high": null,
+  "low": null,
+  "outcome": "unread",
+  "refused": []
+ },
+ "AAPL": {
+  "floor": false,
+  "high": null,
+  "low": null,
+  "outcome": "unread",
+  "refused": []
+ },
+ "ABBV": {
+  "floor": false,
+  "high": null,
+  "low": null,
+  "outcome": "unread",
+  "refused": []
+ },
+ "ABNB": {
+  "floor": false,
+  "high": null,
+  "low": null,
+  "outcome": "unread",
+  "refused": []
+ },
+ "ABT": {
+  "floor": false,
+  "high": null,
+  "low": null,
+  "outcome": "unread",
+  "refused": []
+ },
+ "ACLS": {
+  "floor": false,
+  "high": null,
+  "low": null,
+  "outcome": "unread",
+  "refused": []
+ },
+ "ACMR": {
+  "floor": false,
+  "high": 1280000000.0,
+  "low": 1240000000.0,
+  "outcome": "correct",
+  "refused": []
+ },
+ "ADBE": {
+  "floor": false,
+  "high": 28100000000.0,
+  "low": 27900000000.0,
+  "outcome": "correct",
+  "refused": []
+ },
+ "ADI": {
+  "floor": false,
+  "high": null,
+  "low": null,
+  "outcome": "unread",
+  "refused": []
+ },
+ "ADP": {
+  "floor": false,
+  "high": null,
+  "low": null,
+  "outcome": "unread",
+  "refused": []
+ },
+ "ADSK": {
+  "floor": false,
+  "high": 8375000000.0,
+  "low": 8360000000.0,
+  "outcome": "correct",
+  "refused": []
+ },
+ "AEHR": {
+  "floor": false,
+  "high": 150000000.0,
+  "low": 150000000.0,
+  "outcome": "correct",
+  "refused": []
+ },
+ "AEIS": {
+  "floor": false,
+  "high": null,
+  "low": null,
+  "outcome": "unread",
+  "refused": []
+ },
+ "AEO": {
+  "floor": false,
+  "high": null,
+  "low": null,
+  "outcome": "unread",
+  "refused": []
+ },
+ "AFRM": {
+  "floor": false,
+  "high": null,
+  "low": null,
+  "outcome": "unread",
+  "refused": []
+ },
+ "AI": {
+  "floor": false,
+  "high": null,
+  "low": null,
+  "outcome": "unread",
+  "refused": []
+ },
+ "AKAM": {
+  "floor": false,
+  "high": 4465000000.0,
+  "low": 4440000000.0,
+  "outcome": "correct",
+  "refused": []
+ },
+ "ALAB": {
+  "floor": false,
+  "high": null,
+  "low": null,
+  "outcome": "unread",
+  "refused": []
+ },
+ "ALGM": {
+  "floor": false,
+  "high": null,
+  "low": null,
+  "outcome": "unread",
+  "refused": []
+ },
+ "ALGN": {
+  "floor": false,
+  "high": null,
+  "low": null,
+  "outcome": "unread",
+  "refused": []
+ },
+ "ALRM": {
+  "floor": false,
+  "high": 1111300000.0,
+  "low": 1101100000.0,
+  "outcome": "correct",
+  "refused": []
+ },
+ "AMAT": {
+  "floor": false,
+  "high": null,
+  "low": null,
+  "outcome": "unread",
+  "refused": []
+ },
+ "AMBA": {
+  "floor": false,
+  "high": null,
+  "low": null,
+  "outcome": "unread",
+  "refused": []
+ },
+ "AMC": {
+  "floor": false,
+  "high": null,
+  "low": null,
+  "outcome": "unread",
+  "refused": []
+ },
+ "AMC:amc_q1_2021": {
+  "floor": false,
+  "high": null,
+  "low": null,
+  "outcome": "unread",
+  "refused": []
+ },
+ "AMD": {
+  "floor": false,
+  "high": null,
+  "low": null,
+  "outcome": "correct_none",
+  "refused": []
+ },
+ "AMGN": {
+  "floor": false,
+  "high": 39700000000.0,
+  "low": 38900000000.0,
+  "outcome": "correct",
+  "refused": []
+ },
+ "AMKR": {
+  "floor": false,
+  "high": null,
+  "low": null,
+  "outcome": "unread",
+  "refused": []
+ },
+ "AMPL": {
+  "floor": false,
+  "high": 418200000.0,
+  "low": 415800000.0,
+  "outcome": "correct",
+  "refused": []
+ },
+ "AMZN": {
+  "floor": false,
+  "high": null,
+  "low": null,
+  "outcome": "unread",
+  "refused": []
+ },
+ "AN": {
+  "floor": false,
+  "high": null,
+  "low": null,
+  "outcome": "unread",
+  "refused": []
+ },
+ "ANET": {
+  "floor": false,
+  "high": null,
+  "low": null,
+  "outcome": "correct_none",
+  "refused": []
+ },
+ "ANF": {
+  "floor": false,
+  "high": null,
+  "low": null,
+  "outcome": "correct_none",
+  "refused": []
+ },
+ "ANGI": {
+  "floor": false,
+  "high": null,
+  "low": null,
+  "outcome": "correct_none",
+  "refused": []
+ },
+ "AOSL": {
+  "floor": false,
+  "high": null,
+  "low": null,
+  "outcome": "unread",
+  "refused": []
+ },
+ "APH": {
+  "floor": false,
+  "high": 37100000000.0,
+  "low": 36900000000.0,
+  "outcome": "correct",
+  "refused": []
+ },
+ "APP": {
+  "floor": false,
+  "high": null,
+  "low": null,
+  "outcome": "unread",
+  "refused": []
+ },
+ "APPF": {
+  "floor": false,
+  "high": null,
+  "low": null,
+  "outcome": "unread",
+  "refused": []
+ },
+ "APPN": {
+  "floor": false,
+  "high": 877000000.0,
+  "low": 873000000.0,
+  "outcome": "correct",
+  "refused": []
+ },
+ "ARLO": {
+  "floor": false,
+  "high": null,
+  "low": null,
+  "outcome": "correct_none",
+  "refused": []
+ },
+ "ARRY": {
+  "floor": false,
+  "high": 1400000000.0,
+  "low": 1340000000.0,
+  "outcome": "correct",
+  "refused": []
+ },
+ "ASAN": {
+  "floor": false,
+  "high": 864000000.0,
+  "low": 862000000.0,
+  "outcome": "correct",
+  "refused": []
+ },
+ "ATRC": {
+  "floor": false,
+  "high": 610000000.0,
+  "low": 606000000.0,
+  "outcome": "correct",
+  "refused": []
+ },
+ "AVAV": {
+  "floor": false,
+  "high": 2275000000.0,
+  "low": 2175000000.0,
+  "outcome": "correct",
+  "refused": []
+ },
+ "AVGO": {
+  "floor": false,
+  "high": null,
+  "low": null,
+  "outcome": "correct_none",
+  "refused": []
+ },
+ "AVPT": {
+  "floor": false,
+  "high": 513300000.0,
+  "low": 511300000.0,
+  "outcome": "correct",
+  "refused": []
+ },
+ "AXON": {
+  "floor": false,
+  "high": null,
+  "low": null,
+  "outcome": "missed",
+  "refused": []
+ },
+ "AXP": {
+  "floor": false,
+  "high": null,
+  "low": null,
+  "outcome": "correct_none",
+  "refused": []
+ },
+ "AZO": {
+  "floor": false,
+  "high": null,
+  "low": null,
+  "outcome": "unread",
+  "refused": []
+ },
+ "AZTA": {
+  "floor": false,
+  "high": null,
+  "low": null,
+  "outcome": "unread",
+  "refused": []
+ },
+ "BA": {
+  "floor": false,
+  "high": null,
+  "low": null,
+  "outcome": "correct_none",
+  "refused": []
+ },
+ "BAND": {
+  "floor": false,
+  "high": 910000000.0,
+  "low": 905000000.0,
+  "outcome": "correct",
+  "refused": []
+ },
+ "BAX": {
+  "floor": false,
+  "high": null,
+  "low": null,
+  "outcome": "unread",
+  "refused": []
+ },
+ "BBY": {
+  "floor": false,
+  "high": 43300000000.0,
+  "low": 43000000000.0,
+  "outcome": "correct",
+  "refused": []
+ },
+ "BDX": {
+  "floor": false,
+  "high": null,
+  "low": null,
+  "outcome": "correct_none",
+  "refused": []
+ },
+ "BE": {
+  "floor": false,
+  "high": 4600000000.0,
+  "low": 4400000000.0,
+  "outcome": "correct",
+  "refused": []
+ },
+ "BHE": {
+  "floor": false,
+  "high": null,
+  "low": null,
+  "outcome": "unread",
+  "refused": []
+ },
+ "BILL": {
+  "floor": false,
+  "high": 1463500000.0,
+  "low": 1433500000.0,
+  "outcome": "correct",
+  "refused": []
+ },
+ "BKNG": {
+  "floor": false,
+  "high": null,
+  "low": null,
+  "outcome": "unread",
+  "refused": []
+ },
+ "BL": {
+  "floor": false,
+  "high": 761500000.0,
+  "low": 759500000.0,
+  "outcome": "correct",
+  "refused": []
+ },
+ "BLK": {
+  "floor": false,
+  "high": null,
+  "low": null,
+  "outcome": "unread",
+  "refused": []
+ },
+ "BLKB": {
+  "floor": false,
+  "high": 1179000000.0,
+  "low": 1173000000.0,
+  "outcome": "correct",
+  "refused": []
+ },
+ "BLNK": {
+  "floor": false,
+  "high": null,
+  "low": null,
+  "outcome": "missed",
+  "refused": []
+ },
+ "BMBL": {
+  "floor": false,
+  "high": null,
+  "low": null,
+  "outcome": "unread",
+  "refused": []
+ },
+ "BMY": {
+  "floor": false,
+  "high": null,
+  "low": null,
+  "outcome": "unread",
+  "refused": []
+ },
+ "BOX": {
+  "floor": false,
+  "high": 1300000000.0,
+  "low": 1300000000.0,
+  "outcome": "correct",
+  "refused": []
+ },
+ "BR": {
+  "floor": false,
+  "high": null,
+  "low": null,
+  "outcome": "correct_none",
+  "refused": []
+ },
+ "BRKR": {
+  "floor": false,
+  "high": null,
+  "low": null,
+  "outcome": "missed",
+  "refused": []
+ },
+ "BRZE": {
+  "floor": false,
+  "high": null,
+  "low": null,
+  "outcome": "unread",
+  "refused": []
+ },
+ "BSX": {
+  "floor": false,
+  "high": null,
+  "low": null,
+  "outcome": "correct_none",
+  "refused": []
+ },
+ "BURL": {
+  "floor": false,
+  "high": null,
+  "low": null,
+  "outcome": "unread",
+  "refused": []
+ },
+ "BYND": {
+  "floor": false,
+  "high": null,
+  "low": null,
+  "outcome": "correct_none",
+  "refused": []
+ },
+ "CALX": {
+  "floor": false,
+  "high": null,
+  "low": null,
+  "outcome": "correct_none",
+  "refused": []
+ },
+ "CARG": {
+  "floor": false,
+  "high": 1016500000.0,
+  "low": 1011500000.0,
+  "outcome": "correct",
+  "refused": []
+ },
+ "CARS": {
+  "floor": false,
+  "high": null,
+  "low": null,
+  "outcome": "unread",
+  "refused": []
+ },
+ "CAT": {
+  "floor": false,
+  "high": null,
+  "low": null,
+  "outcome": "unread",
+  "refused": []
+ },
+ "CCL": {
+  "floor": false,
+  "high": null,
+  "low": null,
+  "outcome": "correct_none",
+  "refused": []
+ },
+ "CDNS": {
+  "floor": false,
+  "high": 6417000000.0,
+  "low": 6387000000.0,
+  "outcome": "correct",
+  "refused": []
+ },
+ "CELH": {
+  "floor": false,
+  "high": null,
+  "low": null,
+  "outcome": "unread",
+  "refused": []
+ },
+ "CEVA": {
+  "floor": false,
+  "high": null,
+  "low": null,
+  "outcome": "unread",
+  "refused": []
+ },
+ "CGNX": {
+  "floor": false,
+  "high": null,
+  "low": null,
+  "outcome": "missed",
+  "refused": []
+ },
+ "CHGG": {
+  "floor": false,
+  "high": null,
+  "low": null,
+  "outcome": "unread",
+  "refused": []
+ },
+ "CHPT": {
+  "floor": false,
+  "high": null,
+  "low": null,
+  "outcome": "unread",
+  "refused": []
+ },
+ "CHWY": {
+  "floor": false,
+  "high": null,
+  "low": null,
+  "outcome": "unread",
+  "refused": []
+ },
+ "CIEN": {
+  "floor": false,
+  "high": 8800000000.0,
+  "low": 8400000000.0,
+  "outcome": "correct",
+  "refused": []
+ },
+ "CL": {
+  "floor": false,
+  "high": null,
+  "low": null,
+  "outcome": "unread",
+  "refused": []
+ },
+ "CLF": {
+  "floor": false,
+  "high": null,
+  "low": null,
+  "outcome": "unread",
+  "refused": []
+ },
+ "CMG": {
+  "floor": false,
+  "high": null,
+  "low": null,
+  "outcome": "correct_none",
+  "refused": []
+ },
+ "COHR": {
+  "floor": false,
+  "high": null,
+  "low": null,
+  "outcome": "unread",
+  "refused": []
+ },
+ "COHU": {
+  "floor": false,
+  "high": null,
+  "low": null,
+  "outcome": "unread",
+  "refused": []
+ },
+ "COIN": {
+  "floor": false,
+  "high": null,
+  "low": null,
+  "outcome": "correct_none",
+  "refused": []
+ },
+ "COP": {
+  "floor": false,
+  "high": null,
+  "low": null,
+  "outcome": "unread",
+  "refused": []
+ },
+ "COST": {
+  "floor": false,
+  "high": null,
+  "low": null,
+  "outcome": "unread",
+  "refused": []
+ },
+ "COUR": {
+  "floor": false,
+  "high": null,
+  "low": null,
+  "outcome": "unread",
+  "refused": []
+ },
+ "CRDO": {
+  "floor": false,
+  "high": null,
+  "low": null,
+  "outcome": "unread",
+  "refused": []
+ },
+ "CRM": {
+  "floor": false,
+  "high": 46400000000.0,
+  "low": 46250000000.0,
+  "outcome": "correct",
+  "refused": []
+ },
+ "CROX": {
+  "floor": false,
+  "high": null,
+  "low": null,
+  "outcome": "correct_none",
+  "refused": []
+ },
+ "CRSR": {
+  "floor": false,
+  "high": 1486000000.0,
+  "low": 1456000000.0,
+  "outcome": "correct",
+  "refused": []
+ },
+ "CRUS": {
+  "floor": false,
+  "high": null,
+  "low": null,
+  "outcome": "unread",
+  "refused": []
+ },
+ "CRWD": {
+  "floor": false,
+  "high": 6084100000.0,
+  "low": 6078100000.0,
+  "outcome": "correct",
+  "refused": []
+ },
+ "CSCO": {
+  "floor": false,
+  "high": 75800000000.0,
+  "low": 74800000000.0,
+  "outcome": "correct",
+  "refused": []
+ },
+ "CVLT": {
+  "floor": false,
+  "high": null,
+  "low": null,
+  "outcome": "unread",
+  "refused": []
+ },
+ "CVNA": {
+  "floor": false,
+  "high": null,
+  "low": null,
+  "outcome": "unread",
+  "refused": []
+ },
+ "CVX": {
+  "floor": false,
+  "high": null,
+  "low": null,
+  "outcome": "unread",
+  "refused": []
+ },
+ "CXM": {
+  "floor": false,
+  "high": 863800000.0,
+  "low": 862800000.0,
+  "outcome": "correct",
+  "refused": []
+ },
+ "DAL": {
+  "floor": false,
+  "high": null,
+  "low": null,
+  "outcome": "correct_none",
+  "refused": []
+ },
+ "DASH": {
+  "floor": false,
+  "high": null,
+  "low": null,
+  "outcome": "unread",
+  "refused": []
+ },
+ "DBX": {
+  "floor": false,
+  "high": null,
+  "low": null,
+  "outcome": "unread",
+  "refused": []
+ },
+ "DDOG": {
+  "floor": false,
+  "high": 4525000000.0,
+  "low": 4515000000.0,
+  "outcome": "correct",
+  "refused": []
+ },
+ "DE": {
+  "floor": false,
+  "high": null,
+  "low": null,
+  "outcome": "unread",
+  "refused": []
+ },
+ "DECK": {
+  "floor": false,
+  "high": null,
+  "low": null,
+  "outcome": "missed",
+  "refused": []
+ },
+ "DELL": {
+  "floor": false,
+  "high": 202000000000.0,
+  "low": 202000000000.0,
+  "outcome": "correct",
+  "refused": []
+ },
+ "DG": {
+  "floor": false,
+  "high": null,
+  "low": null,
+  "outcome": "unread",
+  "refused": []
+ },
+ "DH": {
+  "floor": false,
+  "high": null,
+  "low": null,
+  "outcome": "unread",
+  "refused": []
+ },
+ "DHR": {
+  "floor": false,
+  "high": null,
+  "low": null,
+  "outcome": "unread",
+  "refused": []
+ },
+ "DIOD": {
+  "floor": false,
+  "high": null,
+  "low": null,
+  "outcome": "unread",
+  "refused": []
+ },
+ "DIS": {
+  "floor": false,
+  "high": null,
+  "low": null,
+  "outcome": "unread",
+  "refused": []
+ },
+ "DKNG": {
+  "floor": false,
+  "high": 6550000000.0,
+  "low": 6350000000.0,
+  "outcome": "correct",
+  "refused": []
+ },
+ "DKS": {
+  "floor": false,
+  "high": null,
+  "low": null,
+  "outcome": "unread",
+  "refused": []
+ },
+ "DLTR": {
+  "floor": false,
+  "high": null,
+  "low": null,
+  "outcome": "unread",
+  "refused": []
+ },
+ "DOCN": {
+  "floor": false,
+  "high": 1211000000.0,
+  "low": 1208000000.0,
+  "outcome": "correct",
+  "refused": []
+ },
+ "DOCS": {
+  "floor": false,
+  "high": 683000000.0,
+  "low": 678000000.0,
+  "outcome": "correct",
+  "refused": []
+ },
+ "DOCU": {
+  "floor": false,
+  "high": null,
+  "low": null,
+  "outcome": "unread",
+  "refused": []
+ },
+ "DPZ": {
+  "floor": false,
+  "high": null,
+  "low": null,
+  "outcome": "unread",
+  "refused": []
+ },
+ "DRI": {
+  "floor": false,
+  "high": 13750000000.0,
+  "low": 13750000000.0,
+  "outcome": "correct",
+  "refused": []
+ },
+ "DT": {
+  "floor": false,
+  "high": null,
+  "low": null,
+  "outcome": "unread",
+  "refused": []
+ },
+ "DUK": {
+  "floor": false,
+  "high": null,
+  "low": null,
+  "outcome": "unread",
+  "refused": []
+ },
+ "DUOL": {
+  "floor": false,
+  "high": 1221000000.0,
+  "low": 1221000000.0,
+  "outcome": "correct",
+  "refused": []
+ },
+ "DXC": {
+  "floor": false,
+  "high": null,
+  "low": null,
+  "outcome": "unread",
+  "refused": []
+ },
+ "DXCM": {
+  "floor": false,
+  "high": null,
+  "low": null,
+  "outcome": "unread",
+  "refused": []
+ },
+ "EBAY": {
+  "floor": false,
+  "high": 12670000000.0,
+  "low": 12620000000.0,
+  "outcome": "correct",
+  "refused": []
+ },
+ "EEFT": {
+  "floor": false,
+  "high": null,
+  "low": null,
+  "outcome": "unread",
+  "refused": []
+ },
+ "EFX": {
+  "floor": false,
+  "high": null,
+  "low": null,
+  "outcome": "missed",
+  "refused": []
+ },
+ "EGHT": {
+  "floor": false,
+  "high": null,
+  "low": null,
+  "outcome": "unread",
+  "refused": []
+ },
+ "EL": {
+  "floor": false,
+  "high": null,
+  "low": null,
+  "outcome": "unread",
+  "refused": []
+ },
+ "ELF": {
+  "floor": false,
+  "high": null,
+  "low": null,
+  "outcome": "unread",
+  "refused": []
+ },
+ "EMR": {
+  "floor": false,
+  "high": null,
+  "low": null,
+  "outcome": "correct_none",
+  "refused": []
+ },
+ "ENPH": {
+  "floor": false,
+  "high": null,
+  "low": null,
+  "outcome": "unread",
+  "refused": []
+ },
+ "ENTG": {
+  "floor": false,
+  "high": null,
+  "low": null,
+  "outcome": "unread",
+  "refused": []
+ },
+ "EPAM": {
+  "floor": false,
+  "high": null,
+  "low": null,
+  "outcome": "unread",
+  "refused": []
+ },
+ "ESTC": {
+  "floor": false,
+  "high": 2008000000.0,
+  "low": 2000000000.0,
+  "outcome": "correct",
+  "refused": []
+ },
+ "ETN": {
+  "floor": false,
+  "high": null,
+  "low": null,
+  "outcome": "unread",
+  "refused": []
+ },
+ "ETSY": {
+  "floor": false,
+  "high": null,
+  "low": null,
+  "outcome": "unread",
+  "refused": []
+ },
+ "EVCM": {
+  "floor": false,
+  "high": 600000000.0,
+  "low": 600000000.0,
+  "outcome": "correct",
+  "refused": []
+ },
+ "EVGO": {
+  "floor": false,
+  "high": 400000000.0,
+  "low": 375000000.0,
+  "outcome": "correct",
+  "refused": []
+ },
+ "EW": {
+  "floor": false,
+  "high": null,
+  "low": null,
+  "outcome": "unread",
+  "refused": []
+ },
+ "EXFY": {
+  "floor": false,
+  "high": null,
+  "low": null,
+  "outcome": "unread",
+  "refused": []
+ },
+ "EXPE": {
+  "floor": false,
+  "high": null,
+  "low": null,
+  "outcome": "unread",
+  "refused": []
+ },
+ "EXTR": {
+  "floor": false,
+  "high": 1412300000.0,
+  "low": 1402300000.0,
+  "outcome": "correct",
+  "refused": []
+ },
+ "F": {
+  "floor": false,
+  "high": null,
+  "low": null,
+  "outcome": "correct_none",
+  "refused": []
+ },
+ "FCEL": {
+  "floor": false,
+  "high": null,
+  "low": null,
+  "outcome": "unread",
+  "refused": []
+ },
+ "FDX": {
+  "floor": false,
+  "high": null,
+  "low": null,
+  "outcome": "unread",
+  "refused": []
+ },
+ "FFIV": {
+  "floor": false,
+  "high": null,
+  "low": null,
+  "outcome": "unread",
+  "refused": []
+ },
+ "FICO": {
+  "floor": false,
+  "high": null,
+  "low": null,
+  "outcome": "correct_none",
+  "refused": []
+ },
+ "FIS": {
+  "floor": false,
+  "high": 13505000000.0,
+  "low": 13445000000.0,
+  "outcome": "correct",
+  "refused": []
+ },
+ "FISV": {
+  "floor": false,
+  "high": null,
+  "low": null,
+  "outcome": "unread",
+  "refused": []
+ },
+ "FIVE": {
+  "floor": false,
+  "high": null,
+  "low": null,
+  "outcome": "unread",
+  "refused": []
+ },
+ "FIVN": {
+  "floor": false,
+  "high": 1275000000.0,
+  "low": 1269000000.0,
+  "outcome": "correct",
+  "refused": []
+ },
+ "FLEX": {
+  "floor": false,
+  "high": 35900000000.0,
+  "low": 34900000000.0,
+  "outcome": "correct",
+  "refused": []
+ },
+ "FLYW": {
+  "floor": false,
+  "high": null,
+  "low": null,
+  "outcome": "unread",
+  "refused": []
+ },
+ "FORM": {
+  "floor": false,
+  "high": null,
+  "low": null,
+  "outcome": "correct_none",
+  "refused": []
+ },
+ "FOUR": {
+  "floor": false,
+  "high": null,
+  "low": null,
+  "outcome": "correct_none",
+  "refused": []
+ },
+ "FROG": {
+  "floor": false,
+  "high": 682000000.0,
+  "low": 680000000.0,
+  "outcome": "correct",
+  "refused": []
+ },
+ "FRSH": {
+  "floor": false,
+  "high": 966000000.0,
+  "low": 965000000.0,
+  "outcome": "correct",
+  "refused": []
+ },
+ "FSLR": {
+  "floor": false,
+  "high": null,
+  "low": null,
+  "outcome": "unread",
+  "refused": []
+ },
+ "FSLY": {
+  "floor": false,
+  "high": 748000000.0,
+  "low": 744000000.0,
+  "outcome": "correct",
+  "refused": []
+ },
+ "FTNT": {
+  "floor": false,
+  "high": 8215000000.0,
+  "low": 8125000000.0,
+  "outcome": "correct",
+  "refused": []
+ },
+ "FTV": {
+  "floor": false,
+  "high": null,
+  "low": null,
+  "outcome": "unread",
+  "refused": []
+ },
+ "FUBO": {
+  "floor": false,
+  "high": null,
+  "low": null,
+  "outcome": "unread",
+  "refused": []
+ },
+ "GD": {
+  "floor": false,
+  "high": null,
+  "low": null,
+  "outcome": "unread",
+  "refused": []
+ },
+ "GDRX": {
+  "floor": false,
+  "high": 850000000.0,
+  "low": 844000000.0,
+  "outcome": "correct",
+  "refused": []
+ },
+ "GDYN": {
+  "floor": false,
+  "high": null,
+  "low": null,
+  "outcome": "unread",
+  "refused": []
+ },
+ "GE": {
+  "floor": false,
+  "high": null,
+  "low": null,
+  "outcome": "unread",
+  "refused": []
+ },
+ "GEN": {
+  "floor": false,
+  "high": 5515000000.0,
+  "low": 5465000000.0,
+  "outcome": "correct",
+  "refused": []
+ },
+ "GH": {
+  "floor": false,
+  "high": 1370000000.0,
+  "low": 1360000000.0,
+  "outcome": "correct",
+  "refused": []
+ },
+ "GILD": {
+  "floor": false,
+  "high": null,
+  "low": null,
+  "outcome": "unread",
+  "refused": []
+ },
+ "GIS": {
+  "floor": false,
+  "high": null,
+  "low": null,
+  "outcome": "unread",
+  "refused": []
+ },
+ "GKOS": {
+  "floor": false,
+  "high": null,
+  "low": null,
+  "outcome": "missed",
+  "refused": []
+ },
+ "GLW": {
+  "floor": false,
+  "high": null,
+  "low": null,
+  "outcome": "correct_none",
+  "refused": []
+ },
+ "GME": {
+  "floor": false,
+  "high": null,
+  "low": null,
+  "outcome": "unread",
+  "refused": []
+ },
+ "GOOGL": {
+  "floor": false,
+  "high": null,
+  "low": null,
+  "outcome": "unread",
+  "refused": []
+ },
+ "GPN": {
+  "floor": false,
+  "high": null,
+  "low": null,
+  "outcome": "correct_none",
+  "refused": []
+ },
+ "GPRO": {
+  "floor": false,
+  "high": null,
+  "low": null,
+  "outcome": "unread",
+  "refused": []
+ },
+ "GRMN": {
+  "floor": false,
+  "high": 8150000000.0,
+  "low": 8150000000.0,
+  "outcome": "correct",
+  "refused": []
+ },
+ "GRPN": {
+  "floor": false,
+  "high": 503000000.0,
+  "low": 500000000.0,
+  "outcome": "correct",
+  "refused": []
+ },
+ "GTLB": {
+  "floor": false,
+  "high": 1158000000.0,
+  "low": 1156000000.0,
+  "outcome": "correct",
+  "refused": []
+ },
+ "GWRE": {
+  "floor": false,
+  "high": null,
+  "low": null,
+  "outcome": "missed",
+  "refused": []
+ },
+ "HAL": {
+  "floor": false,
+  "high": null,
+  "low": null,
+  "outcome": "unread",
+  "refused": []
+ },
+ "HAS": {
+  "floor": false,
+  "high": null,
+  "low": null,
+  "outcome": "unread",
+  "refused": []
+ },
+ "HD": {
+  "floor": false,
+  "high": null,
+  "low": null,
+  "outcome": "unread",
+  "refused": []
+ },
+ "HIMS": {
+  "floor": false,
+  "high": 3150000000.0,
+  "low": 3130000000.0,
+  "outcome": "correct",
+  "refused": []
+ },
+ "HLIT": {
+  "floor": false,
+  "high": 555000000.0,
+  "low": 545000000.0,
+  "outcome": "correct",
+  "refused": []
+ },
+ "HLT": {
+  "floor": false,
+  "high": null,
+  "low": null,
+  "outcome": "unread",
+  "refused": []
+ },
+ "HON": {
+  "floor": false,
+  "high": null,
+  "low": null,
+  "outcome": "unread",
+  "refused": []
+ },
+ "HOOD": {
+  "floor": false,
+  "high": null,
+  "low": null,
+  "outcome": "unread",
+  "refused": []
+ },
+ "HPE": {
+  "floor": false,
+  "high": null,
+  "low": null,
+  "outcome": "unread",
+  "refused": []
+ },
+ "HPQ": {
+  "floor": false,
+  "high": null,
+  "low": null,
+  "outcome": "unread",
+  "refused": []
+ },
+ "HSY": {
+  "floor": false,
+  "high": null,
+  "low": null,
+  "outcome": "unread",
+  "refused": []
+ },
+ "HUBS": {
+  "floor": false,
+  "high": 3687000000.0,
+  "low": 3685000000.0,
+  "outcome": "correct",
+  "refused": []
+ },
+ "IBM": {
+  "floor": false,
+  "high": null,
+  "low": null,
+  "outcome": "unread",
+  "refused": []
+ },
+ "ICHR": {
+  "floor": false,
+  "high": null,
+  "low": null,
+  "outcome": "unread",
+  "refused": []
+ },
+ "ILMN": {
+  "floor": false,
+  "high": null,
+  "low": null,
+  "outcome": "unread",
+  "refused": []
+ },
+ "IMAX": {
+  "floor": false,
+  "high": null,
+  "low": null,
+  "outcome": "unread",
+  "refused": []
+ },
+ "INDI": {
+  "floor": false,
+  "high": null,
+  "low": null,
+  "outcome": "unread",
+  "refused": []
+ },
+ "INSP": {
+  "floor": false,
+  "high": null,
+  "low": null,
+  "outcome": "unread",
+  "refused": []
+ },
+ "INTA": {
+  "floor": false,
+  "high": 662200000.0,
+  "low": 658200000.0,
+  "outcome": "correct",
+  "refused": []
+ },
+ "INTC": {
+  "floor": false,
+  "high": null,
+  "low": null,
+  "outcome": "unread",
+  "refused": []
+ },
+ "INTU": {
+  "floor": false,
+  "high": null,
+  "low": null,
+  "outcome": "unread",
+  "refused": []
+ },
+ "IOT": {
+  "floor": false,
+  "high": 2077000000.0,
+  "low": 2075000000.0,
+  "outcome": "correct",
+  "refused": []
+ },
+ "IPGP": {
+  "floor": false,
+  "high": null,
+  "low": null,
+  "outcome": "unread",
+  "refused": []
+ },
+ "IR": {
+  "floor": false,
+  "high": null,
+  "low": null,
+  "outcome": "unread",
+  "refused": []
+ },
+ "IRTC": {
+  "floor": false,
+  "high": 895000000.0,
+  "low": 890000000.0,
+  "outcome": "correct",
+  "refused": []
+ },
+ "ISRG": {
+  "floor": false,
+  "high": null,
+  "low": null,
+  "outcome": "correct_none",
+  "refused": []
+ },
+ "ITW": {
+  "floor": false,
+  "high": null,
+  "low": null,
+  "outcome": "unread",
+  "refused": []
+ },
+ "JBL": {
+  "floor": false,
+  "high": 50400000000.0,
+  "low": 50400000000.0,
+  "outcome": "correct",
+  "refused": []
+ },
+ "JKHY": {
+  "floor": false,
+  "high": null,
+  "low": null,
+  "outcome": "missed",
+  "refused": []
+ },
+ "JNJ": {
+  "floor": false,
+  "high": null,
+  "low": null,
+  "outcome": "unread",
+  "refused": []
+ },
+ "JPM": {
+  "floor": false,
+  "high": null,
+  "low": null,
+  "outcome": "unread",
+  "refused": []
+ },
+ "KEYS": {
+  "floor": false,
+  "high": null,
+  "low": null,
+  "outcome": "unread",
+  "refused": []
+ },
+ "KHC": {
+  "floor": false,
+  "high": null,
+  "low": null,
+  "outcome": "correct_none",
+  "refused": []
+ },
+ "KLAC": {
+  "floor": false,
+  "high": null,
+  "low": null,
+  "outcome": "unread",
+  "refused": []
+ },
+ "KLIC": {
+  "floor": false,
+  "high": null,
+  "low": null,
+  "outcome": "unread",
+  "refused": []
+ },
+ "KMX": {
+  "floor": false,
+  "high": null,
+  "low": null,
+  "outcome": "unread",
+  "refused": []
+ },
+ "KN": {
+  "floor": false,
+  "high": 689000000.0,
+  "low": 689000000.0,
+  "outcome": "correct",
+  "refused": []
+ },
+ "KO": {
+  "floor": false,
+  "high": null,
+  "low": null,
+  "outcome": "unread",
+  "refused": []
+ },
+ "KOSS": {
+  "floor": false,
+  "high": null,
+  "low": null,
+  "outcome": "unread",
+  "refused": []
+ },
+ "KR": {
+  "floor": false,
+  "high": null,
+  "low": null,
+  "outcome": "correct_none",
+  "refused": []
+ },
+ "KTOS": {
+  "floor": false,
+  "high": null,
+  "low": null,
+  "outcome": "unread",
+  "refused": []
+ },
+ "KVYO": {
+  "floor": false,
+  "high": 1541000000.0,
+  "low": 1537000000.0,
+  "outcome": "correct",
+  "refused": []
+ },
+ "LAD": {
+  "floor": false,
+  "high": null,
+  "low": null,
+  "outcome": "unread",
+  "refused": []
+ },
+ "LASR": {
+  "floor": false,
+  "high": null,
+  "low": null,
+  "outcome": "unread",
+  "refused": []
+ },
+ "LCID": {
+  "floor": false,
+  "high": null,
+  "low": null,
+  "outcome": "unread",
+  "refused": []
+ },
+ "LITE": {
+  "floor": false,
+  "high": null,
+  "low": null,
+  "outcome": "correct_none",
+  "refused": []
+ },
+ "LLY": {
+  "floor": false,
+  "high": null,
+  "low": null,
+  "outcome": "unread",
+  "refused": []
+ },
+ "LMAT": {
+  "floor": false,
+  "high": null,
+  "low": null,
+  "outcome": "unread",
+  "refused": []
+ },
+ "LMND": {
+  "floor": false,
+  "high": null,
+  "low": null,
+  "outcome": "unread",
+  "refused": []
+ },
+ "LMT": {
+  "floor": false,
+  "high": null,
+  "low": null,
+  "outcome": "unread",
+  "refused": []
+ },
+ "LOGI": {
+  "floor": false,
+  "high": null,
+  "low": null,
+  "outcome": "unread",
+  "refused": []
+ },
+ "LOW": {
+  "floor": false,
+  "high": 92500000000.0,
+  "low": 92500000000.0,
+  "outcome": "correct",
+  "refused": []
+ },
+ "LRCX": {
+  "floor": false,
+  "high": null,
+  "low": null,
+  "outcome": "unread",
+  "refused": []
+ },
+ "LSCC": {
+  "floor": false,
+  "high": null,
+  "low": null,
+  "outcome": "unread",
+  "refused": []
+ },
+ "LULU": {
+  "floor": false,
+  "high": 10360000000.0,
+  "low": 10260000000.0,
+  "outcome": "correct",
+  "refused": []
+ },
+ "LUV": {
+  "floor": false,
+  "high": null,
+  "low": null,
+  "outcome": "unread",
+  "refused": []
+ },
+ "LVS": {
+  "floor": false,
+  "high": null,
+  "low": null,
+  "outcome": "unread",
+  "refused": []
+ },
+ "LYFT": {
+  "floor": false,
+  "high": null,
+  "low": null,
+  "outcome": "correct_none",
+  "refused": []
+ },
+ "LYV": {
+  "floor": false,
+  "high": null,
+  "low": null,
+  "outcome": "correct_none",
+  "refused": []
+ },
+ "MA": {
+  "floor": false,
+  "high": null,
+  "low": null,
+  "outcome": "unread",
+  "refused": []
+ },
+ "MANH": {
+  "floor": false,
+  "high": null,
+  "low": null,
+  "outcome": "missed",
+  "refused": []
+ },
+ "MAR": {
+  "floor": false,
+  "high": null,
+  "low": null,
+  "outcome": "unread",
+  "refused": []
+ },
+ "MAT": {
+  "floor": false,
+  "high": null,
+  "low": null,
+  "outcome": "unread",
+  "refused": []
+ },
+ "MCD": {
+  "floor": false,
+  "high": null,
+  "low": null,
+  "outcome": "unread",
+  "refused": []
+ },
+ "MCHP": {
+  "floor": false,
+  "high": null,
+  "low": null,
+  "outcome": "unread",
+  "refused": []
+ },
+ "MCO": {
+  "floor": false,
+  "high": null,
+  "low": null,
+  "outcome": "unread",
+  "refused": []
+ },
+ "MDB": {
+  "floor": false,
+  "high": 3060000000.0,
+  "low": 3055000000.0,
+  "outcome": "correct",
+  "refused": []
+ },
+ "MDLZ": {
+  "floor": false,
+  "high": null,
+  "low": null,
+  "outcome": "unread",
+  "refused": []
+ },
+ "MDT": {
+  "floor": false,
+  "high": null,
+  "low": null,
+  "outcome": "unread",
+  "refused": []
+ },
+ "META": {
+  "floor": false,
+  "high": null,
+  "low": null,
+  "outcome": "unread",
+  "refused": []
+ },
+ "MGM": {
+  "floor": false,
+  "high": null,
+  "low": null,
+  "outcome": "correct_none",
+  "refused": []
+ },
+ "MGNI": {
+  "floor": false,
+  "high": null,
+  "low": null,
+  "outcome": "unread",
+  "refused": []
+ },
+ "MKSI": {
+  "floor": false,
+  "high": null,
+  "low": null,
+  "outcome": "correct_none",
+  "refused": []
+ },
+ "MMM": {
+  "floor": false,
+  "high": null,
+  "low": null,
+  "outcome": "unread",
+  "refused": []
+ },
+ "MNST": {
+  "floor": false,
+  "high": null,
+  "low": null,
+  "outcome": "unread",
+  "refused": []
+ },
+ "MO": {
+  "floor": false,
+  "high": null,
+  "low": null,
+  "outcome": "correct_none",
+  "refused": []
+ },
+ "MPWR": {
+  "floor": false,
+  "high": null,
+  "low": null,
+  "outcome": "unread",
+  "refused": []
+ },
+ "MRK": {
+  "floor": false,
+  "high": 67300000000.0,
+  "low": 66800000000.0,
+  "outcome": "correct",
+  "refused": []
+ },
+ "MRVL": {
+  "floor": false,
+  "high": null,
+  "low": null,
+  "outcome": "unread",
+  "refused": []
+ },
+ "MSCI": {
+  "floor": false,
+  "high": null,
+  "low": null,
+  "outcome": "unread",
+  "refused": []
+ },
+ "MSFT": {
+  "floor": false,
+  "high": null,
+  "low": null,
+  "outcome": "unread",
+  "refused": []
+ },
+ "MTCH": {
+  "floor": false,
+  "high": null,
+  "low": null,
+  "outcome": "unread",
+  "refused": []
+ },
+ "MTD": {
+  "floor": false,
+  "high": null,
+  "low": null,
+  "outcome": "unread",
+  "refused": []
+ },
+ "MTSI": {
+  "floor": false,
+  "high": null,
+  "low": null,
+  "outcome": "unread",
+  "refused": []
+ },
+ "MU": {
+  "floor": false,
+  "high": null,
+  "low": null,
+  "outcome": "unread",
+  "refused": []
+ },
+ "MXL": {
+  "floor": false,
+  "high": null,
+  "low": null,
+  "outcome": "unread",
+  "refused": []
+ },
+ "NABL": {
+  "floor": false,
+  "high": 542000000.0,
+  "low": 541000000.0,
+  "outcome": "correct",
+  "refused": []
+ },
+ "NCNO": {
+  "floor": false,
+  "high": 647000000.0,
+  "low": 645000000.0,
+  "outcome": "correct",
+  "refused": []
+ },
+ "NET": {
+  "floor": false,
+  "high": 2964000000.0,
+  "low": 2963000000.0,
+  "outcome": "correct",
+  "refused": []
+ },
+ "NFLX": {
+  "floor": false,
+  "high": null,
+  "low": null,
+  "outcome": "unread",
+  "refused": []
+ },
+ "NKE": {
+  "floor": false,
+  "high": null,
+  "low": null,
+  "outcome": "unread",
+  "refused": []
+ },
+ "NOC": {
+  "floor": false,
+  "high": 44250000000.0,
+  "low": 43750000000.0,
+  "outcome": "correct",
+  "refused": []
+ },
+ "NOVT": {
+  "floor": false,
+  "high": 1140000000.0,
+  "low": 1135000000.0,
+  "outcome": "correct",
+  "refused": []
+ },
+ "NOW": {
+  "floor": false,
+  "high": null,
+  "low": null,
+  "outcome": "correct_none",
+  "refused": []
+ },
+ "NTAP": {
+  "floor": false,
+  "high": 9175000000.0,
+  "low": 8925000000.0,
+  "outcome": "correct",
+  "refused": []
+ },
+ "NTGR": {
+  "floor": false,
+  "high": null,
+  "low": null,
+  "outcome": "correct_none",
+  "refused": []
+ },
+ "NTNX": {
+  "floor": false,
+  "high": 3230000000.0,
+  "low": 3180000000.0,
+  "outcome": "correct",
+  "refused": []
+ },
+ "NTRA": {
+  "floor": false,
+  "high": null,
+  "low": null,
+  "outcome": "unread",
+  "refused": []
+ },
+ "NVCR": {
+  "floor": false,
+  "high": 743000000.0,
+  "low": 736000000.0,
+  "outcome": "correct",
+  "refused": []
+ },
+ "NVDA": {
+  "floor": false,
+  "high": null,
+  "low": null,
+  "outcome": "unread",
+  "refused": []
+ },
+ "NVDA:nvda_q1_fy2024": {
+  "floor": false,
+  "high": null,
+  "low": null,
+  "outcome": "unread",
+  "refused": []
+ },
+ "NVDA:nvda_q2_fy2025_after_split": {
+  "floor": false,
+  "high": null,
+  "low": null,
+  "outcome": "unread",
+  "refused": []
+ },
+ "NVTS": {
+  "floor": false,
+  "high": null,
+  "low": null,
+  "outcome": "unread",
+  "refused": []
+ },
+ "NXPI": {
+  "floor": false,
+  "high": null,
+  "low": null,
+  "outcome": "unread",
+  "refused": []
+ },
+ "OFIX": {
+  "floor": false,
+  "high": null,
+  "low": null,
+  "outcome": "unread",
+  "refused": []
+ },
+ "OKTA": {
+  "floor": false,
+  "high": null,
+  "low": null,
+  "outcome": "unread",
+  "refused": []
+ },
+ "OLED": {
+  "floor": false,
+  "high": null,
+  "low": null,
+  "outcome": "unread",
+  "refused": []
+ },
+ "ON": {
+  "floor": false,
+  "high": null,
+  "low": null,
+  "outcome": "unread",
+  "refused": []
+ },
+ "ONTO": {
+  "floor": false,
+  "high": null,
+  "low": null,
+  "outcome": "correct_none",
+  "refused": []
+ },
+ "OPEN": {
+  "floor": false,
+  "high": null,
+  "low": null,
+  "outcome": "unread",
+  "refused": []
+ },
+ "ORCL": {
+  "floor": true,
+  "high": 90000000000.0,
+  "low": 90000000000.0,
+  "outcome": "correct",
+  "refused": []
+ },
+ "ORLY": {
+  "floor": false,
+  "high": 19300000000.0,
+  "low": 19000000000.0,
+  "outcome": "correct",
+  "refused": []
+ },
+ "OSCR": {
+  "floor": false,
+  "high": null,
+  "low": null,
+  "outcome": "unread",
+  "refused": []
+ },
+ "OXY": {
+  "floor": false,
+  "high": null,
+  "low": null,
+  "outcome": "correct_none",
+  "refused": []
+ },
+ "PANW": {
+  "floor": false,
+  "high": 14570000000.0,
+  "low": 14520000000.0,
+  "outcome": "correct",
+  "refused": []
+ },
+ "PATH": {
+  "floor": false,
+  "high": null,
+  "low": null,
+  "outcome": "correct_none",
+  "refused": []
+ },
+ "PAYC": {
+  "floor": false,
+  "high": 2218000000.0,
+  "low": 2213000000.0,
+  "outcome": "correct",
+  "refused": []
+ },
+ "PAYO": {
+  "floor": false,
+  "high": null,
+  "low": null,
+  "outcome": "unread",
+  "refused": []
+ },
+ "PAYX": {
+  "floor": false,
+  "high": null,
+  "low": null,
+  "outcome": "unread",
+  "refused": []
+ },
+ "PBI": {
+  "floor": false,
+  "high": null,
+  "low": null,
+  "outcome": "unread",
+  "refused": []
+ },
+ "PCOR": {
+  "floor": false,
+  "high": 1559000000.0,
+  "low": 1557000000.0,
+  "outcome": "correct",
+  "refused": []
+ },
+ "PCTY": {
+  "floor": false,
+  "high": 1925000000.0,
+  "low": 1910000000.0,
+  "outcome": "correct",
+  "refused": []
+ },
+ "PD": {
+  "floor": false,
+  "high": 497500000.0,
+  "low": 495500000.0,
+  "outcome": "correct",
+  "refused": []
+ },
+ "PDFS": {
+  "floor": false,
+  "high": null,
+  "low": null,
+  "outcome": "correct_none",
+  "refused": []
+ },
+ "PEGA": {
+  "floor": false,
+  "high": null,
+  "low": null,
+  "outcome": "unread",
+  "refused": []
+ },
+ "PEN": {
+  "floor": false,
+  "high": null,
+  "low": null,
+  "outcome": "unread",
+  "refused": []
+ },
+ "PEP": {
+  "floor": false,
+  "high": null,
+  "low": null,
+  "outcome": "unread",
+  "refused": []
+ },
+ "PFE": {
+  "floor": false,
+  "high": null,
+  "low": null,
+  "outcome": "unread",
+  "refused": []
+ },
+ "PG": {
+  "floor": false,
+  "high": null,
+  "low": null,
+  "outcome": "unread",
+  "refused": []
+ },
+ "PGY": {
+  "floor": false,
+  "high": null,
+  "low": null,
+  "outcome": "unread",
+  "refused": []
+ },
+ "PH": {
+  "floor": false,
+  "high": null,
+  "low": null,
+  "outcome": "unread",
+  "refused": []
+ },
+ "PHR": {
+  "floor": false,
+  "high": null,
+  "low": null,
+  "outcome": "unread",
+  "refused": []
+ },
+ "PI": {
+  "floor": false,
+  "high": null,
+  "low": null,
+  "outcome": "unread",
+  "refused": []
+ },
+ "PINS": {
+  "floor": false,
+  "high": null,
+  "low": null,
+  "outcome": "correct_none",
+  "refused": []
+ },
+ "PLAB": {
+  "floor": false,
+  "high": null,
+  "low": null,
+  "outcome": "unread",
+  "refused": []
+ },
+ "PLTK": {
+  "floor": false,
+  "high": null,
+  "low": null,
+  "outcome": "unread",
+  "refused": []
+ },
+ "PLTR": {
+  "floor": false,
+  "high": 8534000000.0,
+  "low": 8530000000.0,
+  "outcome": "correct",
+  "refused": []
+ },
+ "PLUG": {
+  "floor": false,
+  "high": null,
+  "low": null,
+  "outcome": "unread",
+  "refused": []
+ },
+ "PLXS": {
+  "floor": false,
+  "high": null,
+  "low": null,
+  "outcome": "unread",
+  "refused": []
+ },
+ "PM": {
+  "floor": false,
+  "high": null,
+  "low": null,
+  "outcome": "unread",
+  "refused": []
+ },
+ "PODD": {
+  "floor": false,
+  "high": null,
+  "low": null,
+  "outcome": "correct_none",
+  "refused": []
+ },
+ "POWI": {
+  "floor": false,
+  "high": null,
+  "low": null,
+  "outcome": "unread",
+  "refused": []
+ },
+ "PRGS": {
+  "floor": false,
+  "high": null,
+  "low": null,
+  "outcome": "unread",
+  "refused": []
+ },
+ "PTC": {
+  "floor": false,
+  "high": null,
+  "low": null,
+  "outcome": "unread",
+  "refused": []
+ },
+ "PTON": {
+  "floor": false,
+  "high": 2400000000.0,
+  "low": 2300000000.0,
+  "outcome": "correct",
+  "refused": []
+ },
+ "PUBM": {
+  "floor": false,
+  "high": 314000000.0,
+  "low": 312000000.0,
+  "outcome": "correct",
+  "refused": []
+ },
+ "PYPL": {
+  "floor": false,
+  "high": null,
+  "low": null,
+  "outcome": "unread",
+  "refused": []
+ },
+ "QCOM": {
+  "floor": false,
+  "high": null,
+  "low": null,
+  "outcome": "unread",
+  "refused": []
+ },
+ "QLYS": {
+  "floor": false,
+  "high": 738900000.0,
+  "low": 736900000.0,
+  "outcome": "correct",
+  "refused": []
+ },
+ "QS": {
+  "floor": false,
+  "high": null,
+  "low": null,
+  "outcome": "unread",
+  "refused": []
+ },
+ "QTWO": {
+  "floor": false,
+  "high": null,
+  "low": null,
+  "outcome": "unread",
+  "refused": []
+ },
+ "RBLX": {
+  "floor": false,
+  "high": null,
+  "low": null,
+  "outcome": "unread",
+  "refused": []
+ },
+ "RCL": {
+  "floor": false,
+  "high": null,
+  "low": null,
+  "outcome": "unread",
+  "refused": []
+ },
+ "RDDT": {
+  "floor": false,
+  "high": null,
+  "low": null,
+  "outcome": "unread",
+  "refused": []
+ },
+ "REGN": {
+  "floor": false,
+  "high": null,
+  "low": null,
+  "outcome": "unread",
+  "refused": []
+ },
+ "RGEN": {
+  "floor": false,
+  "high": null,
+  "low": null,
+  "outcome": "unread",
+  "refused": []
+ },
+ "RIVN": {
+  "floor": false,
+  "high": null,
+  "low": null,
+  "outcome": "unread",
+  "refused": []
+ },
+ "RIVN:rivn_q3_2021": {
+  "floor": false,
+  "high": null,
+  "low": null,
+  "outcome": "unread",
+  "refused": []
+ },
+ "RMBS": {
+  "floor": false,
+  "high": null,
+  "low": null,
+  "outcome": "correct_none",
+  "refused": []
+ },
+ "RNG": {
+  "floor": false,
+  "high": 2657000000.0,
+  "low": 2650000000.0,
+  "outcome": "correct",
+  "refused": []
+ },
+ "ROG": {
+  "floor": false,
+  "high": null,
+  "low": null,
+  "outcome": "correct_none",
+  "refused": []
+ },
+ "ROK": {
+  "floor": false,
+  "high": null,
+  "low": null,
+  "outcome": "unread",
+  "refused": []
+ },
+ "ROST": {
+  "floor": false,
+  "high": null,
+  "low": null,
+  "outcome": "unread",
+  "refused": []
+ },
+ "RPD": {
+  "floor": false,
+  "high": 843000000.0,
+  "low": 841000000.0,
+  "outcome": "correct",
+  "refused": []
+ },
+ "RTX": {
+  "floor": false,
+  "high": null,
+  "low": null,
+  "outcome": "unread",
+  "refused": []
+ },
+ "RUN": {
+  "floor": false,
+  "high": null,
+  "low": null,
+  "outcome": "unread",
+  "refused": []
+ },
+ "S": {
+  "floor": false,
+  "high": 1209000000.0,
+  "low": 1209000000.0,
+  "outcome": "correct",
+  "refused": []
+ },
+ "SAIL": {
+  "floor": false,
+  "high": 1272000000.0,
+  "low": 1268000000.0,
+  "outcome": "correct",
+  "refused": []
+ },
+ "SANM": {
+  "floor": false,
+  "high": 19500000000.0,
+  "low": 17500000000.0,
+  "outcome": "correct",
+  "refused": []
+ },
+ "SBUX": {
+  "floor": false,
+  "high": null,
+  "low": null,
+  "outcome": "correct_none",
+  "refused": []
+ },
+ "SEDG": {
+  "floor": false,
+  "high": null,
+  "low": null,
+  "outcome": "unread",
+  "refused": []
+ },
+ "SEDG:sedg_q2_2023": {
+  "floor": false,
+  "high": null,
+  "low": null,
+  "outcome": "unread",
+  "refused": []
+ },
+ "SHAK": {
+  "floor": false,
+  "high": null,
+  "low": null,
+  "outcome": "unread",
+  "refused": []
+ },
+ "SHLS": {
+  "floor": false,
+  "high": 685000000.0,
+  "low": 665000000.0,
+  "outcome": "correct",
+  "refused": []
+ },
+ "SITM": {
+  "floor": false,
+  "high": null,
+  "low": null,
+  "outcome": "unread",
+  "refused": []
+ },
+ "SLAB": {
+  "floor": false,
+  "high": null,
+  "low": null,
+  "outcome": "unread",
+  "refused": []
+ },
+ "SLB": {
+  "floor": false,
+  "high": null,
+  "low": null,
+  "outcome": "unread",
+  "refused": []
+ },
+ "SMCI": {
+  "floor": false,
+  "high": 82000000000.0,
+  "low": 72000000000.0,
+  "outcome": "correct",
+  "refused": []
+ },
+ "SMTC": {
+  "floor": false,
+  "high": null,
+  "low": null,
+  "outcome": "unread",
+  "refused": []
+ },
+ "SNAP": {
+  "floor": false,
+  "high": null,
+  "low": null,
+  "outcome": "unread",
+  "refused": []
+ },
+ "SNOW": {
+  "floor": false,
+  "high": null,
+  "low": null,
+  "outcome": "correct_none",
+  "refused": []
+ },
+ "SNPS": {
+  "floor": false,
+  "high": 11200000000.0,
+  "low": 11100000000.0,
+  "outcome": "correct",
+  "refused": []
+ },
+ "SO": {
+  "floor": false,
+  "high": null,
+  "low": null,
+  "outcome": "unread",
+  "refused": []
+ },
+ "SOFI": {
+  "floor": false,
+  "high": null,
+  "low": null,
+  "outcome": "unread",
+  "refused": []
+ },
+ "SONO": {
+  "floor": false,
+  "high": null,
+  "low": null,
+  "outcome": "unread",
+  "refused": []
+ },
+ "SOUN": {
+  "floor": false,
+  "high": null,
+  "low": null,
+  "outcome": "missed",
+  "refused": []
+ },
+ "SPGI": {
+  "floor": false,
+  "high": null,
+  "low": null,
+  "outcome": "unread",
+  "refused": []
+ },
+ "SPSC": {
+  "floor": false,
+  "high": 788900000.0,
+  "low": 786900000.0,
+  "outcome": "correct",
+  "refused": []
+ },
+ "SPT": {
+  "floor": false,
+  "high": 495700000.0,
+  "low": 494700000.0,
+  "outcome": "correct",
+  "refused": []
+ },
+ "STAA": {
+  "floor": false,
+  "high": null,
+  "low": null,
+  "outcome": "correct_none",
+  "refused": []
+ },
+ "STEM": {
+  "floor": false,
+  "high": null,
+  "low": null,
+  "outcome": "unread",
+  "refused": []
+ },
+ "STX": {
+  "floor": false,
+  "high": null,
+  "low": null,
+  "outcome": "correct_none",
+  "refused": []
+ },
+ "SWKS": {
+  "floor": false,
+  "high": null,
+  "low": null,
+  "outcome": "unread",
+  "refused": []
+ },
+ "SYK": {
+  "floor": false,
+  "high": null,
+  "low": null,
+  "outcome": "unread",
+  "refused": []
+ },
+ "SYNA": {
+  "floor": false,
+  "high": null,
+  "low": null,
+  "outcome": "unread",
+  "refused": []
+ },
+ "T": {
+  "floor": false,
+  "high": null,
+  "low": null,
+  "outcome": "correct_none",
+  "refused": []
+ },
+ "TDOC": {
+  "floor": false,
+  "high": 2441000000.0,
+  "low": 2395000000.0,
+  "outcome": "correct",
+  "refused": []
+ },
+ "TDY": {
+  "floor": false,
+  "high": null,
+  "low": null,
+  "outcome": "unread",
+  "refused": []
+ },
+ "TEAM": {
+  "floor": false,
+  "high": null,
+  "low": null,
+  "outcome": "correct_none",
+  "refused": []
+ },
+ "TEL": {
+  "floor": false,
+  "high": null,
+  "low": null,
+  "outcome": "unread",
+  "refused": []
+ },
+ "TENB": {
+  "floor": false,
+  "high": 1087000000.0,
+  "low": 1084000000.0,
+  "outcome": "correct",
+  "refused": []
+ },
+ "TER": {
+  "floor": false,
+  "high": null,
+  "low": null,
+  "outcome": "unread",
+  "refused": []
+ },
+ "TGT": {
+  "floor": false,
+  "high": null,
+  "low": null,
+  "outcome": "correct_none",
+  "refused": []
+ },
+ "TJX": {
+  "floor": false,
+  "high": null,
+  "low": null,
+  "outcome": "correct_none",
+  "refused": []
+ },
+ "TMO": {
+  "floor": false,
+  "high": null,
+  "low": null,
+  "outcome": "unread",
+  "refused": []
+ },
+ "TNDM": {
+  "floor": false,
+  "high": 1085000000.0,
+  "low": 1065000000.0,
+  "outcome": "correct",
+  "refused": []
+ },
+ "TOST": {
+  "floor": false,
+  "high": null,
+  "low": null,
+  "outcome": "correct_none",
+  "refused": []
+ },
+ "TRIP": {
+  "floor": false,
+  "high": null,
+  "low": null,
+  "outcome": "correct_none",
+  "refused": []
+ },
+ "TRMB": {
+  "floor": false,
+  "high": 3940000000.0,
+  "low": 3910000000.0,
+  "outcome": "correct",
+  "refused": []
+ },
+ "TRU": {
+  "floor": false,
+  "high": null,
+  "low": null,
+  "outcome": "unread",
+  "refused": []
+ },
+ "TSLA": {
+  "floor": false,
+  "high": null,
+  "low": null,
+  "outcome": "unread",
+  "refused": []
+ },
+ "TTD": {
+  "floor": false,
+  "high": null,
+  "low": null,
+  "outcome": "correct_none",
+  "refused": []
+ },
+ "TTMI": {
+  "floor": false,
+  "high": null,
+  "low": null,
+  "outcome": "unread",
+  "refused": []
+ },
+ "TTWO": {
+  "floor": false,
+  "high": null,
+  "low": null,
+  "outcome": "missed",
+  "refused": []
+ },
+ "TWLO": {
+  "floor": false,
+  "high": null,
+  "low": null,
+  "outcome": "correct_none",
+  "refused": []
+ },
+ "TXN": {
+  "floor": false,
+  "high": null,
+  "low": null,
+  "outcome": "correct_none",
+  "refused": []
+ },
+ "TXRH": {
+  "floor": false,
+  "high": null,
+  "low": null,
+  "outcome": "unread",
+  "refused": []
+ },
+ "TYL": {
+  "floor": false,
+  "high": 2565000000.0,
+  "low": 2535000000.0,
+  "outcome": "correct",
+  "refused": []
+ },
+ "U": {
+  "floor": false,
+  "high": null,
+  "low": null,
+  "outcome": "correct_none",
+  "refused": []
+ },
+ "UAL": {
+  "floor": false,
+  "high": null,
+  "low": null,
+  "outcome": "correct_none",
+  "refused": []
+ },
+ "UBER": {
+  "floor": false,
+  "high": null,
+  "low": null,
+  "outcome": "correct_none",
+  "refused": []
+ },
+ "UCTT": {
+  "floor": false,
+  "high": null,
+  "low": null,
+  "outcome": "unread",
+  "refused": []
+ },
+ "UI": {
+  "floor": false,
+  "high": null,
+  "low": null,
+  "outcome": "unread",
+  "refused": []
+ },
+ "ULTA": {
+  "floor": false,
+  "high": null,
+  "low": null,
+  "outcome": "unread",
+  "refused": []
+ },
+ "UNH": {
+  "floor": false,
+  "high": null,
+  "low": null,
+  "outcome": "unread",
+  "refused": []
+ },
+ "UNP": {
+  "floor": false,
+  "high": null,
+  "low": null,
+  "outcome": "unread",
+  "refused": []
+ },
+ "UPS": {
+  "floor": false,
+  "high": 92600000000.0,
+  "low": 92600000000.0,
+  "outcome": "correct",
+  "refused": []
+ },
+ "UPST": {
+  "floor": false,
+  "high": 1350000000.0,
+  "low": 1350000000.0,
+  "outcome": "correct",
+  "refused": []
+ },
+ "URBN": {
+  "floor": false,
+  "high": null,
+  "low": null,
+  "outcome": "unread",
+  "refused": []
+ },
+ "V": {
+  "floor": false,
+  "high": null,
+  "low": null,
+  "outcome": "unread",
+  "refused": []
+ },
+ "VECO": {
+  "floor": false,
+  "high": 820000000.0,
+  "low": 790000000.0,
+  "outcome": "correct",
+  "refused": []
+ },
+ "VEEV": {
+  "floor": false,
+  "high": 3717000000.0,
+  "low": 3714000000.0,
+  "outcome": "correct",
+  "refused": []
+ },
+ "VERX": {
+  "floor": false,
+  "high": 830900000.0,
+  "low": 828900000.0,
+  "outcome": "correct",
+  "refused": []
+ },
+ "VIAV": {
+  "floor": false,
+  "high": null,
+  "low": null,
+  "outcome": "unread",
+  "refused": []
+ },
+ "VICR": {
+  "floor": false,
+  "high": null,
+  "low": null,
+  "outcome": "unread",
+  "refused": []
+ },
+ "VRNS": {
+  "floor": false,
+  "high": null,
+  "low": null,
+  "outcome": "unread",
+  "refused": []
+ },
+ "VRSK": {
+  "floor": false,
+  "high": 3240000000.0,
+  "low": 3190000000.0,
+  "outcome": "correct",
+  "refused": []
+ },
+ "VRTX": {
+  "floor": false,
+  "high": null,
+  "low": null,
+  "outcome": "unread",
+  "refused": []
+ },
+ "VSH": {
+  "floor": false,
+  "high": null,
+  "low": null,
+  "outcome": "unread",
+  "refused": []
+ },
+ "VZ": {
+  "floor": false,
+  "high": null,
+  "low": null,
+  "outcome": "unread",
+  "refused": []
+ },
+ "W": {
+  "floor": false,
+  "high": null,
+  "low": null,
+  "outcome": "unread",
+  "refused": []
+ },
+ "WAT": {
+  "floor": false,
+  "high": null,
+  "low": null,
+  "outcome": "unread",
+  "refused": []
+ },
+ "WDAY": {
+  "floor": false,
+  "high": null,
+  "low": null,
+  "outcome": "unread",
+  "refused": []
+ },
+ "WDC": {
+  "floor": false,
+  "high": null,
+  "low": null,
+  "outcome": "correct_none",
+  "refused": []
+ },
+ "WEX": {
+  "floor": false,
+  "high": 2990000000.0,
+  "low": 2970000000.0,
+  "outcome": "correct",
+  "refused": []
+ },
+ "WING": {
+  "floor": false,
+  "high": null,
+  "low": null,
+  "outcome": "unread",
+  "refused": []
+ },
+ "WK": {
+  "floor": false,
+  "high": 1044000000.0,
+  "low": 1041000000.0,
+  "outcome": "correct",
+  "refused": []
+ },
+ "WMT": {
+  "floor": false,
+  "high": null,
+  "low": null,
+  "outcome": "correct_none",
+  "refused": []
+ },
+ "WOLF": {
+  "floor": false,
+  "high": null,
+  "low": null,
+  "outcome": "unread",
+  "refused": []
+ },
+ "XOM": {
+  "floor": false,
+  "high": null,
+  "low": null,
+  "outcome": "unread",
+  "refused": []
+ },
+ "XRX": {
+  "floor": false,
+  "high": 7600000000.0,
+  "low": 7600000000.0,
+  "outcome": "correct",
+  "refused": []
+ },
+ "XYL": {
+  "floor": false,
+  "high": 8950000000.0,
+  "low": 8950000000.0,
+  "outcome": "correct",
+  "refused": []
+ },
+ "YELP": {
+  "floor": false,
+  "high": 1460000000.0,
+  "low": 1455000000.0,
+  "outcome": "correct",
+  "refused": []
+ },
+ "YEXT": {
+  "floor": false,
+  "high": null,
+  "low": null,
+  "outcome": "unread",
+  "refused": []
+ },
+ "YUM": {
+  "floor": false,
+  "high": null,
+  "low": null,
+  "outcome": "correct_none",
+  "refused": []
+ },
+ "Z": {
+  "floor": false,
+  "high": null,
+  "low": null,
+  "outcome": "correct_none",
+  "refused": []
+ },
+ "ZBH": {
+  "floor": false,
+  "high": null,
+  "low": null,
+  "outcome": "unread",
+  "refused": []
+ },
+ "ZBRA": {
+  "floor": false,
+  "high": null,
+  "low": null,
+  "outcome": "unread",
+  "refused": []
+ },
+ "ZETA": {
+  "floor": false,
+  "high": 1857000000.0,
+  "low": 1853000000.0,
+  "outcome": "correct",
+  "refused": []
+ },
+ "ZG": {
+  "floor": false,
+  "high": null,
+  "low": null,
+  "outcome": "unread",
+  "refused": []
+ },
+ "ZIP": {
+  "floor": false,
+  "high": null,
+  "low": null,
+  "outcome": "unread",
+  "refused": []
+ },
+ "ZM": {
+  "floor": false,
+  "high": 5105000000.0,
+  "low": 5100000000.0,
+  "outcome": "correct",
+  "refused": []
+ },
+ "ZS": {
+  "floor": false,
+  "high": null,
+  "low": null,
+  "outcome": "correct_none",
+  "refused": []
+ }
+}

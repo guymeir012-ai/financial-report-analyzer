@@ -21,7 +21,7 @@ from backend.app import create_app
 from backend.reaction import build_reaction
 from backend.sec_client import SecClient
 from backend.stage_history import build_history
-from backend.views import _niv_change, build_guidance_view, build_niv_view, format_millions, format_move
+from backend.views import _annual_view, _niv_change, build_guidance_view, build_niv_view, format_millions, format_move
 from tests import guidance_corpus as corpus
 from tests.conftest import TEST_UA
 from tests.test_accounts import main_of, saved_page
@@ -232,8 +232,28 @@ NEAR = dict(change=-0.1, low=-4.2, top=4.0, near=True, growth=27.7, year_ago=36.
 NOT_GIVEN = {"status": g.NONE}          # the announcement was read, and it gives no revenue guidance
 
 
+def year_shown(low, high=None, previous=4.0, floor=False):
+    """The guidance for the full year as the guidance block shows it: what `views._annual_view` writes for these
+    amounts (in billions of dollars), with the change of its middle, or of its single figure, against the year before."""
+    low, high, previous = low * 1e9, (high if high is not None else low) * 1e9, previous * 1e9
+    middle = (low + high) / 2
+    view = _annual_view({"low": low, "high": high, "middle": middle, "floor": floor, "quote": None, "exhibit_url": None,
+                         "previous": {"revenue": previous, "end": "2025-12-31"}, "change_pct": (middle / previous - 1) * 100},
+                        "25.08.2026")
+    assert view is not None, "the block would not show this year"
+    return view
+
+
 def shown_of(guidance):
-    """The guidance block as the page shows this result (for a real one, what `build_guidance_view` gives)."""
+    """The guidance block as the page shows this result (for a real one, what `build_guidance_view` gives). A
+    `year` in the result is the guidance for the full year as the block shows it under the quarter."""
+    view = _quarter_shown(guidance)
+    if view and guidance.get("year"):
+        view["annual"] = guidance["year"]
+    return view
+
+
+def _quarter_shown(guidance):
     if not guidance:
         return None
     if guidance.get("status") != g.FOUND:
@@ -515,11 +535,13 @@ def test_a_weak_report_and_a_rise_is_not_a_candidate_only_when_the_guidance_is_a
         assert candidate(weak, reaction=reaction_of(change=0.244), guidance=guidance) is None   # that is the test of step 4
 
 
-def test_a_rise_after_a_report_that_is_not_weak_and_an_unchanged_close_say_nothing():
+def test_a_rise_with_a_guidance_that_points_down_and_an_unchanged_close_after_a_weak_report_say_nothing():
     assert candidate(comparison(), reaction=reaction_of(change=0.07), guidance=guidance_of(change=-9.0, breaks=True)) is None
-    assert candidate(comparison(), reaction=reaction_of(change=0.0)) is None
-    assert candidate(comparison(), reaction=reaction_of(change=0.00001)) is None             # shown as 0.0%: no direction
-    assert candidate(comparison(start=6, end=5), reaction=reaction_of(change=-0.00001)) is None
+    assert candidate(comparison(start=6, end=5), reaction=reaction_of(change=0.0)) is None
+    assert candidate(comparison(start=6, end=5), reaction=reaction_of(change=-0.00001)) is None    # shown as 0.0%: no direction
+    # a report that is not weak and a close that did not fall is its own line (tests/test_no_sign.py)
+    assert candidate(comparison(), reaction=reaction_of(change=0.0))["reason"] == sc.NO_SIGN
+    assert sc.build_candidate_view(candidate(comparison(), reaction=reaction_of(change=0.0)) | {"reaction": -0.05}) is None
 
 
 def test_there_is_no_threshold_for_the_size_of_the_fall():
@@ -745,6 +767,8 @@ WEAK = comparison(start=6, end=6, growth=-13.2)
 EARLY = comparison(start=1, end=3, growth=None, net=(-10.0, -40.0), efficiency=(None, 3.0))
 STAGE_3_FELL = comparison(start=3, end=3, growth=-84.2, net=(-2176.3, -567.2), efficiency=(1.9, 3.9))      # AMC, Q1 2021
 KINDS = {
+    "no_sign": (comparison(), guidance_of(), reaction_of(change=0.07)),
+    "no_sign_flat": (comparison(start=7, end=7, growth=0.0), NOT_GIVEN, reaction_of(change=0.0)),
     "stage": (comparison(start=6, end=5), None, reaction_of()),
     "revenue": (comparison(start=6, end=6, growth=-4.26), None, reaction_of()),
     "loss": (comparison(start=None, end=4, net=(20.0, -5.0)), None, reaction_of()),
@@ -760,6 +784,14 @@ KINDS = {
     "undecided_hair": (comparison(), guidance_of(change=-0.047), reaction_of()),
     "lower_flat": (comparison(start=5, end=6, growth=5.0), guidance_of(change=-9.0, growth=-0.04), reaction_of()),
     "undecided": (comparison(), guidance_of(), reaction_of()),
+    # the guidance for the full year beside the line: said as it is, and only one under the year before has a line of its own
+    "undecided_year": (comparison(), NOT_GIVEN | {"year": year_shown(0.15, previous=0.0882)}, reaction_of()),
+    "undecided_year_floor": (comparison(), guidance_of(year=year_shown(6.8, floor=True)), reaction_of()),
+    "undecided_year_around": (comparison(), NOT_GIVEN | {"year": year_shown(3.9, 4.2)}, reaction_of()),
+    "year_lower": (comparison(), NOT_GIVEN | {"year": year_shown(3.9, previous=4.02)}, reaction_of()),
+    "year_lower_read": (comparison(), guidance_of(year=year_shown(3.8, 4.0, previous=4.02)), reaction_of()),
+    "no_sign_year": (comparison(), NOT_GIVEN | {"year": year_shown(4.756)}, reaction_of(change=0.07)),
+    "no_sign_both": (comparison(), guidance_of(year=year_shown(4.0)), reaction_of(change=0.07)),
     "no_guidance": (comparison(), {"status": g.NONE}, reaction_of()),
     "unchecked": (comparison(start=6, end=6, growth=3.0), None, reaction_of()),
     "explains": (WEAK, guidance_of(change=52.9, growth=-13.2), reaction_of(change=0.2)),

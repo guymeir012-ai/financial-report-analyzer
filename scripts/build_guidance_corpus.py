@@ -54,6 +54,8 @@ def reduce_document(document: str, filed: str | None = None) -> str:
     for reported, period_end in [(quarter, None) for quarter in (None, 1, 2, 3, 4)] + [(None, end) for end in ends]:
         if reader.read_guidance(reduced, reported, period_end, filed) != reader.read_guidance(document, reported, period_end, filed):
             raise AssertionError("the reduced document does not read like the original")
+        if reader.read_year_guidance(reduced, reported, period_end, filed) != reader.read_year_guidance(document, reported, period_end, filed):
+            raise AssertionError("the reduced document does not read like the original for the full year")
     return reduced
 
 
