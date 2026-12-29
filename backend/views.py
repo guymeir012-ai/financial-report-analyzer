@@ -1340,6 +1340,8 @@ def _annual_agrees(view: dict[str, Any]) -> bool:
     size = _amount_value(written)
     if size is None or (size == 0) != (move["direction"] == "flat"):
         return False
+    if _shown_decimals(written) == 2 and size > 0.05:
+        return False                                         # two decimals are written only for a change too small for one
     signed = size * {"up": 1, "down": -1, "flat": 0}[move["direction"]]
     # the filings' figure is written as finely as the guidance beside it, and no more coarsely than the unit's own rounding
     places = max(2 if view["unit_he"] == GUIDANCE_UNITS_HE[1] else 1, _shown_decimals(view["low"]), _shown_decimals(view["high"] or ""),
@@ -1384,9 +1386,16 @@ def _annual_view(annual: Any, announced: str | None) -> dict[str, Any] | None:
         "change": _move(change / 100), "quote": _guidance_quote(annual.get("quote")),
         "url": _guidance_source_url(annual.get("exhibit_url")),
     }
-    while (view["change"]["direction"] != "flat" and beside < MAX_WRITTEN_DECIMALS
-           and _amount_value(view["middle"] or view["low"]) == _amount_value(view["previous"]["revenue"])):
-        # "4 billion against 4 billion, a fall of 0.1%": the year before is written finely enough to show the change
+    def reads_the_same() -> bool:
+        # "4 billion against 4 billion, a fall of 0.1%": the change is shown, and the two amounts read alike
+        written = _amount_value(view["previous"]["revenue"])
+        if view["change"]["direction"] != "flat" and _amount_value(view["middle"] or view["low"]) == written:
+            return True
+        # the low end of a range is under the year before, and rounding the year before hides it
+        return is_range and low < previous["revenue"] and not _amount_value(view["low"]) < written
+
+    while beside < MAX_WRITTEN_DECIMALS and reads_the_same():
+        # the year before is written finely enough to show what the guidance does against it
         beside += 1
         view["previous"]["revenue"] = _guidance_amount(previous["revenue"], unit, beside)
     return view if _annual_agrees(view) else None
